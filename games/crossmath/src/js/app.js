@@ -3,13 +3,13 @@
 import { DIFFICULTIES, DIFFICULTY_KEYS, generatePuzzle } from './crossmath/generator.js';
 import { OP_SYMBOL } from './crossmath/core.js';
 import {
-  createGame, restartGame, inputValue, toggleNote, erase, applyUndo, useHint, context,
+  createGame, inputValue, toggleNote, erase, applyUndo, useHint, context,
   isNumberCell, isGiven, isLocked, isWrong, isComplete, hintsLeft, hintQuota, remainingCounts,
   bankValues, equationsOf, completedEquations,
   firstTryScore,
 } from './game.js';
 import * as store from './storage.js';
-import { rewardHtml } from './learnReward.js';
+import { LEARN_REWARD, rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 前景出題逾時（毫秒）。 */
@@ -424,6 +424,16 @@ function hasTouchedGame() {
 }
 
 /**
+ * 換掉盤面前的提醒：累計幾盤判定獎勵的難度，已經填錯或用過提示的盤仍會計入。
+ * @returns {string} 提醒文字；不需要時為空字串。
+ */
+function abandonNote() {
+  const s = app.state || store.loadSave().state;
+  const counted = s && LEARN_REWARD.sets.crossmath[s.difficulty] && (s.mistakes || s.hintsUsed);
+  return counted ? '這一盤填錯或用過提示的格子，仍會算進獎勵的累計。' : '';
+}
+
+/**
  * 重設單局的執行期狀態。
  * @param {object} state 新的遊戲狀態。
  */
@@ -441,11 +451,11 @@ function setState(state) {
 /**
  * 開始指定難度的新局；目前有進度時先確認。
  * @param {string} difficulty 難度代碼。
- * @param {{skipConfirm?: boolean}} [options] 選項。
+ * @param {{skipConfirm?: boolean, restart?: boolean}} [options] 選項；restart 為重開本局（換一組題目，不另計一次開局）。
  */
-async function startNewGame(difficulty, { skipConfirm = false } = {}) {
+async function startNewGame(difficulty, { skipConfirm = false, restart = false } = {}) {
   if (!skipConfirm && hasTouchedGame()) {
-    const ok = await confirmDialog('開始新局？', '目前這一局的進度會被清除。', '開始新局');
+    const ok = await confirmDialog('開始新局？', `目前這一局的進度會被清除。${abandonNote()}`, '開始新局');
     if (!ok) return;
   }
   if (app.running) stopTimer();
@@ -454,8 +464,9 @@ async function startNewGame(difficulty, { skipConfirm = false } = {}) {
     if (app.screen === 'game' && app.state && !app.state.completed) startTimer();
     return;
   }
+  store.recordAbandon(app.state || store.loadSave().state);
   setState(createGame(data));
-  store.recordStart(difficulty);
+  if (!restart) store.recordStart(difficulty);
   store.addRecent(data.hash);
   persist();
   enterGame();
@@ -527,19 +538,14 @@ function resumeGame() {
   startTimer();
 }
 
-/** 重開本局；有進度時先確認。 */
+/** 重開本局：換一組新題目重新開始（同難度、同範圍，不另計一次開局）；有進度時先確認。 */
 async function restartCurrent() {
   if (!app.state) return;
   if (app.state.touched) {
-    const ok = await confirmDialog('重開本局？', '會清除所有輸入、筆記、提示，耗時與提示次數也會重設。', '重開本局');
+    const ok = await confirmDialog('重開本局？', `會換一個新的盤面，所有輸入、筆記與提示都會清除，耗時與提示次數也會重設。${abandonNote()}`, '重開本局');
     if (!ok) return;
   }
-  stopTimer(false);
-  setState(restartGame(app.state));
-  persist();
-  els.pauseCover.hidden = true;
-  render();
-  startTimer();
+  await startNewGame(app.state.difficulty, { skipConfirm: true, restart: true });
 }
 
 /** 完成一局：停止計時、更新統計、清除存檔並顯示結算。 */
@@ -895,7 +901,7 @@ async function openGameMenu() {
     title: '選單',
     menu: [
       { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },
       { label: '回首頁', value: 'home' },
     ],
@@ -958,6 +964,7 @@ function openRules() {
         <li>所有算式同時成立就完成了。</li>
       </ol>
       <p>填錯會立即以紅色和 ✕ 標示並記一次錯誤，數字留在盤面上供你修改；點選其他數字可直接替換，清除後數字會回到數字庫。</p>
+      <p>🎁 <b>口袋地城獎勵</b>：第一次就填對才算。<b>簡單</b>一盤全對得 1 顆星，5 盤內集滿 3 顆星就達標；<b>中等</b> 2 盤合計答對 60%；<b>困難</b>、<b>專家</b>每盤答對 60%。</p>
       <p><b>電腦鍵盤</b>：方向鍵移動、輸入 1～2 位數後按 Enter 填入、Backspace 清除、N 筆記、H 提示、P 或 Esc 暫停、Ctrl／⌘＋Z 復原。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
   });

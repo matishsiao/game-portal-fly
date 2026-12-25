@@ -1,9 +1,9 @@
 // 本機儲存：存檔、統計、獎勵紀錄、題目紀錄（間隔複習、錯題本與挑題用）、知識圖鑑與設定。所有讀寫都容錯。
 
-import { isValidSave, DIFFICULTY_KEYS } from './game.js';
+import { isValidSave, DIFFICULTY_KEYS, triesOf } from './game.js';
 import { SUBJECTS, ALL_SUBJECTS, TOPICS } from './social/bank.js';
 import { isDue } from './social/pick.js';
-import { countPass, grantRewards, isPass } from './learnReward.js';
+import { countPass, grantRewards, isPass, loadTries, noteTries, scoreTries } from './learnReward.js';
 
 const KEYS = {
   save: 'social.save',
@@ -15,6 +15,9 @@ const KEYS = {
 
 /** 遊戲目錄名稱（獲得紀錄的來源；獎勵規則見 learnReward.js）。 */
 const GAME_DIR = 'social';
+
+/** 共用獎勵模組讀寫本機資料用的函式。 */
+const IO = { read: readJson, write: writeJson };
 
 /** localStorage 無法使用時的記憶體備援。 */
 const memory = new Map();
@@ -91,20 +94,47 @@ export function loadSave(lookup) {
   const data = readJson(KEYS.save);
   if (data === undefined) return { status: 'none' };
   if (!isValidSave(data, lookup)) return { status: 'corrupt' };
+  // 加入「同一題只算第一次」之前的存檔沒有 noted：讀到時就把已作答的題目記下來。
+  if (!data.noted || typeof data.noted !== 'object') {
+    data.noted = {};
+    writeSave(data);
+  }
   return { status: 'ok', state: data };
 }
 
 /**
- * 寫入存檔。
+ * 寫入存檔，並把新有結果的題目記入今天作答過的題目（state.noted 避免隔天繼續時重複記錄）。
  * @param {object} state 遊戲狀態。
  */
 export function writeSave(state) {
+  if (state.noted) {
+    const fresh = triesOf(state).filter((t) => state.noted[t.id] !== t.level);
+    noteTries(IO, GAME_DIR, fresh);
+    for (const t of fresh) state.noted[t.id] = t.level;
+  }
   writeJson(KEYS.save, state);
 }
 
 /** 刪除存檔。 */
 export function clearSave() {
   remove(KEYS.save);
+}
+
+/**
+ * 一局的成績：同一題今天作答過時以第一次的結果計算（見 learnReward.js 的 scoreTries）。
+ * @param {object} state 已完成的遊戲狀態。
+ * @returns {{correct: number, total: number, repeat: number, ids: string[]}} 成績。
+ */
+export function scoreRound(state) {
+  return scoreTries(IO, GAME_DIR, triesOf(state));
+}
+
+/**
+ * 今天作答過的題目，出題時排在最後。
+ * @returns {string[]} 題目 id。
+ */
+export function triedToday() {
+  return Object.keys(loadTries(IO, GAME_DIR));
 }
 
 // ---------- 統計與獎勵 ----------
@@ -152,21 +182,21 @@ export function recordStart(difficulty) {
  * @param {string} difficulty 難度代碼。
  * @param {number} ms 耗時毫秒。
  * @param {boolean} perfect 是否全對（沒答錯、沒主動看解題重點）。
- * @param {{correct: number, total: number}} score 第一次作答就答對的數量與總數（game.js 的 firstTryScore）。
+ * @param {{correct: number, total: number}} score 第一次作答就答對的數量與總數（scoreRound）。
  * @returns {{newRecord: boolean, reward: object}} 是否刷新最佳時間，以及獎勵發放結果（給 rewardHtml 顯示）。
  */
 export function recordComplete(difficulty, ms, perfect, score) {
   const stats = loadStats();
   const s = stats[difficulty];
-  // 達標統計要在完成局數累加之前更新（改版前的完成局數視為達標）。
-  const first = countPass(s, isPass(score), perfect);
+  // 達標統計要在完成局數累加之前更新（改版前的完成局數視為達標）；有重複作答的題目時不算全對。
+  const first = countPass(s, isPass(score), perfect && !score.repeat);
   const newRecord = s.bestMs === null || ms < s.bestMs;
   s.completed++;
   s.totalMs += ms;
   if (newRecord) s.bestMs = ms;
   if (perfect) s.noHint++;
   writeJson(KEYS.stats, stats);
-  const reward = grantRewards({ read: readJson, write: writeJson }, { game: GAME_DIR, difficulty, score, ...first, perfectNote: '沒答錯、沒看解題重點' });
+  const reward = grantRewards(IO, { game: GAME_DIR, difficulty, score, ...first, perfectNote: '沒答錯、沒看解題重點' });
   return { newRecord, reward };
 }
 
@@ -177,7 +207,7 @@ export function recordComplete(difficulty, ms, perfect, score) {
  * @returns {{newRecord: boolean, reward: object}} 與 recordComplete 相同的格式。
  */
 export function recordReview(difficulty, score) {
-  return { newRecord: false, reward: grantRewards({ read: readJson, write: writeJson }, { game: GAME_DIR, difficulty, score, round: false, review: true }) };
+  return { newRecord: false, reward: grantRewards(IO, { game: GAME_DIR, difficulty, score, round: false, review: true }) };
 }
 
 /** 重設統計（不影響錯題本與題目紀錄）。 */

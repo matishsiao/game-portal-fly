@@ -20,10 +20,11 @@ const REROLL = 30;
  * @param {Array<{key: string}>} list 候選（含 key）。
  * @param {Record<string, {seen?: number, last?: number, review?: boolean}>} record 題目紀錄。
  * @param {() => number} rng 亂數產生器（同順位時隨機）。
+ * @param {Set<string>} tried 今天作答過的題目 id（排在最後）。
  * @param {boolean} reviewFirst 待複習是否排在從未出現之前（模板為 true，固定題為 false）。
  * @returns {Array<{key: string}>} 排序後的新陣列。
  */
-function byPriority(list, record, rng, reviewFirst) {
+function byPriority(list, record, rng, tried, reviewFirst) {
   /**
    * 計算排序順位（數字小的優先）。
    * @param {{key: string}} c 候選。
@@ -36,7 +37,7 @@ function byPriority(list, record, rng, reviewFirst) {
     let group;
     if (reviewFirst) group = review ? 0 : unseen ? 1 : 2;
     else group = unseen ? 0 : review ? 1 : 2;
-    return [group, r.last || 0];
+    return [tried.has(c.key) ? 3 : group, r.last || 0];
   };
   return shuffle(list, rng)
     .map((c) => ({ c, r: rank(c) }))
@@ -84,20 +85,22 @@ function freshTemplateQuestion(templateId, recent, rng) {
  * @param {string} options.difficulty 難度代碼。
  * @param {object[]} options.questions 固定題庫。
  * @param {Record<string, {seen?: number, last?: number, review?: boolean, recent?: string[]}>} [options.record] 題目紀錄（固定題以 id、模板以模板代碼為鍵）。
+ * @param {Iterable<string>} [options.tried] 今天作答過的題目 id，題庫足夠時不再出。
  * @param {() => number} [options.rng] 亂數產生器。
  * @returns {string[]} 題目 id（已打亂順序），最多 ROUND_SIZE 題。
  */
-export function pickRound({ difficulty, questions, record = {}, rng = Math.random }) {
+export function pickRound({ difficulty, questions, record = {}, tried = [], rng = Math.random }) {
+  const done = new Set(tried);
   const topicCount = {};
   const templates = Object.keys(TEMPLATES)
     .filter((key) => TEMPLATES[key].difficulty === difficulty)
     .map((key) => ({ key, topic: TEMPLATES[key].topic }));
-  const pickedTemplates = takeWithTopicLimit(byPriority(templates, record, rng, true), Math.min(TEMPLATE_PER_ROUND, templates.length), topicCount);
+  const pickedTemplates = takeWithTopicLimit(byPriority(templates, record, rng, done, true), Math.min(TEMPLATE_PER_ROUND, templates.length), topicCount);
   const fixed = questions.filter((q) => q.difficulty === difficulty).map((q) => ({ key: q.id, topic: q.topic }));
-  const pickedFixed = takeWithTopicLimit(byPriority(fixed, record, rng, false), ROUND_SIZE - pickedTemplates.length, topicCount);
+  const pickedFixed = takeWithTopicLimit(byPriority(fixed, record, rng, done, false), ROUND_SIZE - pickedTemplates.length, topicCount);
   const ids = [
     ...pickedFixed.map((c) => c.key),
-    ...pickedTemplates.map((c) => freshTemplateQuestion(c.key, (record[c.key] && record[c.key].recent) || [], rng).id),
+    ...pickedTemplates.map((c) => freshTemplateQuestion(c.key, [...((record[c.key] && record[c.key].recent) || []), ...done], rng).id),
   ];
   return shuffle(ids, rng);
 }

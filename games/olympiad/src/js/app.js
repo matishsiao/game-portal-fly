@@ -1,8 +1,7 @@
 // 主程式：畫面切換、作答與解題重點、詳解、完成畫面、錯題本、休息提醒、計時、Service Worker 與離線狀態。
 
 import {
-  DIFFICULTIES, DIFFICULTY_KEYS, createGame, restartGame, isOver, currentItem, hintsLeft, choose, showKey, nextQuestion, itemResult, isPerfect,
-  firstTryScore,
+  DIFFICULTIES, DIFFICULTY_KEYS, createGame, isOver, currentItem, hintsLeft, choose, showKey, nextQuestion, itemResult, isPerfect,
 } from './game.js';
 import { createBank, TOPIC_LABEL } from './olympiad/bank.js';
 import { pickRound } from './olympiad/pick.js';
@@ -306,9 +305,9 @@ function setState(state) {
 /**
  * 開始指定難度的新局；目前有進度時先確認。依題目紀錄挑出 10 題。
  * @param {string} difficulty 難度代碼。
- * @param {{skipConfirm?: boolean}} [options] 選項。
+ * @param {{skipConfirm?: boolean, restart?: boolean}} [options] 選項；restart 為重開本局（換一組題目，不另計一次開局）。
  */
-async function startNewGame(difficulty, { skipConfirm = false } = {}) {
+async function startNewGame(difficulty, { skipConfirm = false, restart = false } = {}) {
   if (!app.bank.questions.length) {
     showHomeNotice(['題庫尚未載入，請連網後重新開啟。']);
     return;
@@ -318,9 +317,9 @@ async function startNewGame(difficulty, { skipConfirm = false } = {}) {
     if (!ok) return;
   }
   if (app.running) stopTimer();
-  const ids = pickRound({ difficulty, questions: app.bank.questions, record: store.loadRecord() });
+  const ids = pickRound({ difficulty, questions: app.bank.questions, record: store.loadRecord(), tried: store.triedToday() });
   setState(createGame({ difficulty, ids }));
-  store.recordStart(difficulty);
+  if (!restart) store.recordStart(difficulty);
   store.markSeen(ids, Date.now());
   persist();
   enterGame(true);
@@ -400,19 +399,14 @@ function resumeGame() {
   startTimer();
 }
 
-/** 重開本局（同一組題目與選項順序）；有進度時先確認。 */
+/** 重開本局：換一組新題目重新開始（同難度、同範圍，不另計一次開局）；有進度時先確認。 */
 async function restartCurrent() {
   if (!app.state) return;
   if (app.state.touched) {
-    const ok = await confirmDialog('重開本局？', '會清除這一局的作答紀錄（題目不變），耗時、答錯次數與解題重點次數也會重設。', '重開本局');
+    const ok = await confirmDialog('重開本局？', '會換一組新題目，這一局的作答紀錄會清除，耗時、答錯次數與解題重點次數也會重設。', '重開本局');
     if (!ok) return;
   }
-  stopTimer(false);
-  setState(restartGame(app.state));
-  persist();
-  els.pauseCover.hidden = true;
-  render();
-  startTimer();
+  await startNewGame(app.state.difficulty, { skipConfirm: true, restart: true });
 }
 
 /**
@@ -447,7 +441,7 @@ async function finishGame() {
   const s = app.state;
   const cfg = DIFFICULTIES[s.difficulty];
   const perfect = isPerfect(s);
-  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, perfect, firstTryScore(s));
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, perfect, store.scoreRound(s));
   store.clearSave();
   render();
   const badges = [newRecord ? '<span class="record-badge">🏆 最佳時間</span>' : '', perfect ? '<span class="record-badge">⭐ 全對</span>' : ''].join(' ').trim();
@@ -609,7 +603,7 @@ async function openGameMenu() {
     title: '選單',
     menu: [
       { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },
       { label: '玩法', value: 'rules' },
       { label: '回首頁', value: 'home' },
@@ -696,7 +690,7 @@ function openRules() {
         <li>還沒作答也可以按「解題重點」先看提示，但每局次數有限。</li>
         <li><b>全對</b>：10 題都沒答錯、也沒看解題重點。</li>
       </ul>
-      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。沒達標沒關係，再試一局就好。</p>
+      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。同一題當天只算第一次作答，重開本局會換新題目。沒達標沒關係，再試一局就好。</p>
       <p>答錯或看過解題重點的題目會放進「錯題本」，可以隨時複習。</p>
       <p>👀 連續玩 20 分鐘會提醒你看看遠方休息一下（可在首頁關閉）。</p>
       <p><b>電腦鍵盤</b>：1～4 或 A～D 選答案、Enter 下一題、H 解題重點、P 或 Esc 暫停。</p>`,

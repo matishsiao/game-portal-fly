@@ -61,11 +61,13 @@ function byPriority(list, record, rng) {
  * @param {string[]} [options.topics] 選的主題（空陣列表示全部）。
  * @param {object[]} options.questions 題庫。
  * @param {Record<string, object>} [options.record] 題目紀錄（模板以模板代碼為鍵）。
+ * @param {Iterable<string>} [options.tried] 今天作答過的題目 id，題目足夠時不再出。
  * @param {number} [options.now] 目前時間（毫秒）。
  * @param {() => number} [options.rng] 亂數產生器。
  * @returns {{ids: string[], extra: object[], widened: boolean}} 題目 id（已打亂順序）、本局產生的模板題，以及是否因主題題數不足而放寬到同科目其他主題。
  */
-export function pickRound({ difficulty, subject, topics = [], questions, record = {}, now = Date.now(), rng = Math.random }) {
+export function pickRound({ difficulty, subject, topics = [], questions, record = {}, tried = [], now = Date.now(), rng = Math.random }) {
+  const done = new Set(tried);
   const inSubject = questions.filter((q) => q.difficulty === difficulty && (subject === ALL_SUBJECTS || q.subject === subject));
   const inTopics = topics.length ? inSubject.filter((q) => topics.includes(q.topic)) : inSubject;
   const tplKeys = templatesFor(difficulty, subject, topics);
@@ -95,13 +97,15 @@ export function pickRound({ difficulty, subject, topics = [], questions, record 
    */
   const ok = (q, strict) => !picked.includes(q) && (!strict || (!cards.has(q.card) && types[q.type] < MAX_PER_TYPE[q.type] && (topics.length > 0 || (topicCount[q.topic] || 0) < MAX_PER_TOPIC)));
   // 1. 到期的待複習題目（最早到期的優先），最多 MAX_DUE 題。
-  const due = pool.filter((q) => isDue(record[q.id], now)).sort((a, b) => record[a.id].due - record[b.id].due);
+  const due = pool.filter((q) => !done.has(q.id) && isDue(record[q.id], now)).sort((a, b) => record[a.id].due - record[b.id].due);
   for (const q of due) if (picked.length < MAX_DUE && ok(q, true)) add(q);
   const ordered = byPriority(pool.filter((q) => !picked.includes(q)), record, rng);
+  // 沒作答過的優先補滿，不足時才用今天作答過的。
+  const fresh = ordered.filter((q) => !done.has(q.id));
   // 2. 綜合時每個科目至少 MIN_PER_SUBJECT 題。
   if (subject === ALL_SUBJECTS) {
     for (const s of SUBJECTS) {
-      for (const q of ordered) {
+      for (const q of fresh) {
         if (subjectCount[s] >= MIN_PER_SUBJECT) break;
         if (q.subject === s && ok(q, true)) add(q);
       }
@@ -110,7 +114,7 @@ export function pickRound({ difficulty, subject, topics = [], questions, record 
   // 3. 排序題、分類題各至少 1 題。
   for (const type of ['order', 'sort']) {
     if (!types[type]) {
-      const q = ordered.find((c) => c.type === type && ok(c, true));
+      const q = fresh.find((c) => c.type === type && ok(c, true));
       if (q) add(q);
     }
   }
@@ -119,12 +123,12 @@ export function pickRound({ difficulty, subject, topics = [], questions, record 
   const tplOrder = shuffle(tplKeys, rng).sort((a, b) => Number(!!(record[b] && record[b].review)) - Number(!!(record[a] && record[a].review)) || ((record[a] && record[a].last) || 0) - ((record[b] && record[b].last) || 0));
   for (const key of tplOrder) {
     if (extra.length >= MAX_TEMPLATES || picked.length + extra.length >= ROUND_SIZE) break;
-    const q = generate(key, rng, new Set((record[key] && record[key].recent) || []));
+    const q = generate(key, rng, new Set([...((record[key] && record[key].recent) || []), ...done]));
     if (q) extra.push(q);
   }
   // 5. 依優先順序補滿；不足時放寬限制。
-  for (const strict of [true, false]) {
-    for (const q of ordered) {
+  for (const [list, strict] of [[fresh, true], [fresh, false], [ordered, true], [ordered, false]]) {
+    for (const q of list) {
       if (picked.length + extra.length >= ROUND_SIZE) break;
       if (ok(q, strict)) add(q);
     }

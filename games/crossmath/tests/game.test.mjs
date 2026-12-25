@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createGame, restartGame, isValidSave, inputValue, toggleNote, erase, applyUndo, useHint,
+  createGame, isValidSave, inputValue, toggleNote, erase, applyUndo, useHint,
   isComplete, hintsLeft, remainingCounts, isWrong, completedEquations, directCells, context, firstTryScore, bankValues,
 } from '../src/js/game.js';
 import { LAYOUT, SOLUTION, GIVENS } from './fixtures.mjs';
@@ -152,14 +152,6 @@ test('全部填對即完成，算式全部標示完成，數字庫歸零', () =>
   assert.equal(isComplete(g), true);
   assert.equal(completedEquations(g).size, 4);
   assert.ok(remainingCounts(g).every((c) => c === 0));
-});
-
-test('重開本局回到新局狀態', () => {
-  const g = newGame();
-  inputValue(g, 0, 2);
-  useHint(g, 18);
-  g.elapsedMs = 5000;
-  assert.deepEqual(restartGame(g), newGame());
 });
 
 test('存檔驗證會拒絕損毀資料', () => {

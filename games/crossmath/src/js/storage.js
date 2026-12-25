@@ -3,7 +3,7 @@
 import { isValidSave } from './game.js';
 import { DIFFICULTY_KEYS } from './crossmath/generator.js';
 import { isValidPuzzle } from './crossmath/core.js';
-import { countPass, grantRewards, isPass } from './learnReward.js';
+import { addToSet, countPass, grantRewards, isPass, setKey } from './learnReward.js';
 
 const KEYS = {
   save: 'crossmath.save',
@@ -17,6 +17,9 @@ const KEYS = {
 const GAME_DIR = 'crossmath';
 
 const RECENT_LIMIT = 50;
+
+/** 共用獎勵模組讀寫本機資料用的函式。 */
+const IO = { read: readJson, write: writeJson };
 
 /** localStorage 無法使用時的記憶體備援。 */
 const memory = new Map();
@@ -158,15 +161,39 @@ export function recordComplete(difficulty, ms, hintsUsed, score) {
   const stats = loadStats();
   const s = stats[difficulty];
   // 達標統計要在完成局數累加之前更新（改版前的完成局數視為達標）。
-  const first = countPass(s, isPass(score), hintsUsed === 0);
+  // 簡單、中等盤空格少，累計幾盤才判定一次達標（set 為 null 表示這個難度每盤判定）。
+  const set = addToSet(IO, GAME_DIR, difficulty, score, hintsUsed === 0);
+  const judged = set ? set.score : score;
+  const first = countPass(s, isPass(judged) && (!set || set.done), set ? set.clean : hintsUsed === 0);
   const newRecord = s.bestMs === null || ms < s.bestMs;
   s.completed++;
   s.totalMs += ms;
   if (newRecord) s.bestMs = ms;
   if (hintsUsed === 0) s.noHint++;
   writeJson(KEYS.stats, stats);
-  const reward = grantRewards({ read: readJson, write: writeJson }, { game: GAME_DIR, difficulty, score, ...first, perfectNote: '沒用提示' });
+  const reward = grantRewards(IO, { game: GAME_DIR, difficulty, score: judged, set, ...first, perfectNote: '沒用提示' });
   return { newRecord, reward };
+}
+
+/**
+ * 累計中、還沒結算的盤（簡單、中等盤）。
+ * @param {string} difficulty 難度代碼。
+ * @returns {object[]} 每一盤的成績；沒有時為空陣列。
+ */
+export function pendingSet(difficulty) {
+  const data = readJson(setKey(GAME_DIR));
+  return data && Array.isArray(data[difficulty]) ? data[difficulty] : [];
+}
+
+/**
+ * 換掉還沒完成的一盤：已經填錯過或用過提示時，把填錯與提示的格數計入累計，避免一填錯就換盤、只留下順利的盤面。
+ * 沒有錯誤的盤面、每盤判定的難度不記錄。
+ * @param {object | null | undefined} state 被換掉的遊戲狀態。
+ */
+export function recordAbandon(state) {
+  if (!state || state.completed || (!state.mistakes && !state.hintsUsed)) return;
+  const total = state.missed ? state.missed.filter((m, i) => m || state.hinted[i]).length : state.mistakes + state.hintsUsed;
+  addToSet(IO, GAME_DIR, state.difficulty, { correct: 0, total }, state.hintsUsed === 0, true);
 }
 
 /** 重設統計。 */

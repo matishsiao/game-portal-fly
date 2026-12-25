@@ -184,6 +184,7 @@ function priority(word, book) {
  * @param {string} opt.difficulty 難度代碼。
  * @param {Record<string, object>} [opt.book] 單字本。
  * @param {string[]} [opt.recent] 最近出過的單字 id。
+ * @param {Iterable<string>} [opt.tried] 今天作答過的單字 id，單字足夠時不再出。
  * @param {() => number} [opt.rng] 亂數。
  * @param {Map<string, object[]>} [opt.index] 中文意思索引（未提供時即時建立）。
  * @returns {{items: {id: string, tiles: string[]}[], widened: boolean}} 一局的單字與字母方塊；widened 表示放寬了長度或範圍。
@@ -194,6 +195,7 @@ export function generateRound(words, opt) {
   const rng = opt.rng || Math.random;
   const book = opt.book || {};
   const recent = new Set(opt.recent || []);
+  const tried = new Set(opt.tried || []);
   const index = opt.index || meaningIndex(words);
   let widened = false;
   let pool;
@@ -224,7 +226,7 @@ export function generateRound(words, opt) {
       break;
     }
   }
-  const ordered = shuffle(candidates, rng).sort((a, b) => priority(a, book) - priority(b, book));
+  const ordered = shuffle(candidates, rng).sort((a, b) => tried.has(a.id) - tried.has(b.id) || priority(a, book) - priority(b, book));
   const items = [];
   const chosen = [];
   for (const w of ordered) {

@@ -1,6 +1,7 @@
 // 一局的狀態與操作（純邏輯）：填入字母、退回、判定、提示、下一個單字、單字本更新與存檔驗證。
 
 import { DIFFICULTIES, lettersOf } from './deck.js';
+import { TRY } from './learnReward.js';
 
 /** 存檔格式版本。 */
 export const SAVE_VERSION = 1;
@@ -28,19 +29,10 @@ export function createGame({ range, difficulty, items }, getWord) {
     elapsedMs: 0,
     touched: false,
     completed: false,
+    noted: {},
   };
   setupWord(state, getWord);
   return state;
-}
-
-/**
- * 重開本局：同樣的單字與字母方塊，所有操作、錯誤、提示與耗時回到新局狀態。
- * @param {object} state 遊戲狀態。
- * @param {(id: string) => object} getWord 依 id 取得單字。
- * @returns {object} 新的遊戲狀態。
- */
-export function restartGame(state, getWord) {
-  return createGame({ range: state.range, difficulty: state.difficulty, items: state.items }, getWord);
 }
 
 /**
@@ -250,6 +242,18 @@ export function nextWord(state, getWord) {
   state.index++;
   setupWord(state, getWord);
   return true;
+}
+
+/**
+ * 這一局已經有結果的題目（同一題只算第一次作答用，見 learnReward.js 的 noteTries、scoreTries）。
+ * @param {object} state 遊戲狀態。
+ * @returns {{id: string, level: number}[]} 單字與結果等級。
+ */
+export function triesOf(state) {
+  const missed = (id) => !!state.flags[id] && (state.flags[id].wrong || state.flags[id].hint);
+  return state.items
+    .filter(({ id }, i) => missed(id) || i < state.index || (i === state.index && state.solved))
+    .map(({ id }) => ({ id, level: missed(id) ? TRY.MISS : TRY.CLEAN }));
 }
 
 /**

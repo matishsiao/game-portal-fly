@@ -17,7 +17,7 @@ game-portal/
 ├── README.md            專案說明、遊玩網址、指令、部署
 ├── src/                 大廳原始碼（portal.js 的 GAMES 為大廳遊戲清單）
 ├── scripts/             大廳建置、組合（assemble.mjs 的 GAMES 為組合清單）、預覽、圖示
-├── tests/               共用模組 src/playlog.js、src/learnReward.js 的測試（含各遊戲複本一致性與亂猜模擬）
+├── tests/               共用模組 src/playlog.js、src/learnReward.js 的測試（含各遊戲複本一致性、亂猜與重開模擬）
 ├── games/
 │   ├── spec.md          共用規格
 │   └── <目錄>/          每個遊戲是獨立專案：src/、scripts/、tests/、package.json、README.md、規格
@@ -58,7 +58,7 @@ game-portal/
 - 出題在 Web Worker（`src/js/worker.js`）執行，並有主程式退路。
 - 本機儲存集中在 `src/js/storage.js`，所有鍵以 `<目錄>.` 開頭，`.save`／`.stats` 格式須符合「大廳整合介面」。
 - 從大廳複製共用模組 `src/playlog.js` 到 `src/js/playlog.js`（不得修改複本），並在 `app.js` 的 `init()` 開頭啟用遊玩歷程與帳號凍結，詳見 `games/spec.md`「遊玩歷程與帳號凍結」。
-- **學習遊戲**才寫入共用的 `games.rewards`（第一次作答答對率達標才給第一次過關、第一次全對與每日入場卷）：從大廳複製共用模組 `src/learnReward.js` 到 `src/js/learnReward.js`（不得修改複本），在 `game.js` 加上 `firstTryScore()`，照抄現有學習遊戲（例如 `games/idiom/`）`storage.js` 的 `recordComplete()`，加上測試並在 `tests/guess.mjs` 加上亂猜機器人；益智遊戲不寫入。詳見 `games/spec.md`「跨遊戲獎勵紀錄」。
+- **學習遊戲**才寫入共用的 `games.rewards`（第一次作答答對率達標才給第一次過關、第一次全對與每日入場卷）：從大廳複製共用模組 `src/learnReward.js` 到 `src/js/learnReward.js`（不得修改複本），在 `game.js` 加上 `firstTryScore()` 與 `triesOf()`，照抄現有學習遊戲（例如 `games/idiom/`）`storage.js` 的 `recordComplete()`，加上測試並在 `tests/guess.mjs` 加上亂猜機器人、在 `tests/rounds.mjs` 加上作答函式；益智遊戲不寫入。詳見 `games/spec.md`「跨遊戲獎勵紀錄」。
 - `sw.js` 須支援 `CHECK_CACHE`（回覆 `{ ok, missing, version, label }`）與 `SKIP_WAITING`；`build.mjs` 負責填入版本號、版本標籤與預先快取清單。
 - 外觀採用「豐富色調」：選定兩色漸層的遊戲主色，做法參考現有遊戲 `src/css/style.css` 末尾的段落。
 

@@ -3,7 +3,6 @@
 import {
   DIFFICULTIES, DIFFICULTY_KEYS, createGame, restartGame, isOver, currentItem, hintsLeft, choose, placeOrder, unplaceOrder, placeSort, unplaceSort,
   canCheck, check, showKey, nextQuestion, itemResult, isPerfect,
-  firstTryScore,
 } from './game.js';
 import { createBank, SUBJECTS, SUBJECT_INFO, ALL_SUBJECTS, TOPIC_INFO, TOPICS } from './social/bank.js';
 import { pickRound, pickReview } from './social/pick.js';
@@ -357,9 +356,9 @@ function setState(state) {
 /**
  * 開始指定難度的新局（科目與主題用首頁目前選的）；目前有進度時先確認。
  * @param {string} difficulty 難度代碼。
- * @param {{skipConfirm?: boolean, subject?: string, topics?: string[]}} [options] 選項。
+ * @param {{skipConfirm?: boolean, restart?: boolean, subject?: string, topics?: string[]}} [options] 選項；restart 為重開本局（換一組題目，不另計一次開局）。
  */
-async function startNewGame(difficulty, { skipConfirm = false, subject = app.settings.subject, topics = app.settings.topics } = {}) {
+async function startNewGame(difficulty, { skipConfirm = false, restart = false, subject = app.settings.subject, topics = app.settings.topics } = {}) {
   if (!app.bank.questions.length) {
     showHomeNotice(['題庫尚未載入，請連網後重新開啟。']);
     return;
@@ -370,14 +369,14 @@ async function startNewGame(difficulty, { skipConfirm = false, subject = app.set
   }
   if (app.running) stopTimer();
   const chosen = subject === ALL_SUBJECTS ? [] : topics;
-  const { ids, extra, widened } = pickRound({ difficulty, subject, topics: chosen, questions: app.bank.questions, record: store.loadRecord(), now: Date.now() });
+  const { ids, extra, widened } = pickRound({ difficulty, subject, topics: chosen, questions: app.bank.questions, record: store.loadRecord(), now: Date.now(), tried: store.triedToday() });
   for (const q of extra) app.templateCache.set(q.id, q);
   if (!ids.length) {
     showHomeNotice(['這個科目的題目還不夠，請改選其他科目或「綜合」。']);
     return;
   }
   setState(createGame({ difficulty, subject, topics: widened ? [] : chosen, ids, lookup }));
-  store.recordStart(difficulty);
+  if (!restart) store.recordStart(difficulty);
   store.markSeen(ids, Date.now());
   persist();
   enterGame(true);
@@ -478,19 +477,24 @@ function resumeGame() {
   startTimer();
 }
 
-/** 重開本局（同一組題目與顯示順序）；有進度時先確認。 */
+/** 重開本局：換一組新題目重新開始（同難度、同範圍，不另計一次開局）；有進度時先確認。 */
 async function restartCurrent() {
   if (!app.state) return;
+  if (app.state.mode === 'review') {
+    // 今日複習只能出到期的題目，不能換題：題目不變，已有結果的題目仍以第一次作答計分。
+    if (app.state.touched && !(await confirmDialog('重開本局？', '複習的題目不變，耗時、答錯次數與解題重點次數會重設；獎勵仍以每題第一次作答的結果計算。', '重開本局'))) return;
+    stopTimer(false);
+    setState(restartGame(app.state, lookup));
+    persist();
+    enterGame(false);
+    return;
+  }
   if (app.state.touched) {
-    const ok = await confirmDialog('重開本局？', '會清除這一局的作答紀錄（題目不變），耗時、答錯次數與解題重點次數也會重設。', '重開本局');
+    const ok = await confirmDialog('重開本局？', '會換一組新題目，這一局的作答紀錄會清除，耗時、答錯次數與解題重點次數也會重設。題目不夠換時，今天答過的題目以第一次作答計分。', '重開本局');
     if (!ok) return;
   }
-  stopTimer(false);
-  setState(restartGame(app.state, lookup));
-  persist();
-  els.pauseCover.hidden = true;
-  render();
-  startTimer();
+  const { difficulty, subject, topics } = app.state;
+  await startNewGame(difficulty, { skipConfirm: true, restart: true, subject, topics });
 }
 
 /**
@@ -561,7 +565,7 @@ async function finishGame() {
   const s = app.state;
   const cfg = DIFFICULTIES[s.difficulty];
   const perfect = isPerfect(s);
-  const score = firstTryScore(s);
+  const score = store.scoreRound(s);
   // 今日複習不計入統計、禮包與入場卷（避免重複刷），達標時另給今日複習加給。
   const { newRecord, reward } = s.mode === 'review' ? store.recordReview(s.difficulty, score) : store.recordComplete(s.difficulty, s.elapsedMs, perfect, score);
   store.clearSave();
@@ -836,7 +840,7 @@ async function openGameMenu() {
     title: '選單',
     menu: [
       { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
+      { label: app.state.mode === 'review' ? '重開本局' : '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },
       { label: '玩法', value: 'rules' },
       { label: '回首頁', value: 'home' },
@@ -948,7 +952,7 @@ function openRules() {
       <p><b>答錯了沒關係</b>：會出現「💡 想一想」，告訴你剛剛的想法哪裡可以再想一想。排序和分類檢查後，對的會留下來，錯的會退回。</p>
       <p>每題答對後會看到詳解和一張<b>知識卡</b>，第一次看到的卡片會收進「知識圖鑑」。</p>
       <p>🔁 答錯或看過解題重點的題目，會在 1、3、7、14 天後出現在首頁的「今日複習」，幫你記得更牢。</p>
-      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。完成「今日複習」另有金幣（不給入場卷）。沒達標沒關係，再試一局就好。</p>
+      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。完成「今日複習」另有金幣（不給入場卷）。同一題當天只算第一次作答，重開本局會換新題目。沒達標沒關係，再試一局就好。</p>
       <p>👀 連續玩 20 分鐘會提醒你看看遠方休息一下（可在首頁關閉）。</p>
       <p><b>電腦鍵盤</b>：選擇題 1～4 或 A～D、Enter 檢查或下一題、H 解題重點、P 或 Esc 暫停。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],

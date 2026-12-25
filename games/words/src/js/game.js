@@ -1,6 +1,7 @@
 // 遊戲狀態邏輯（不含畫面）：選取、配對、答錯、提示、換盤與單字本更新。
 
 import { DIFFICULTIES } from './deck.js';
+import { TRY } from './learnReward.js';
 
 /** 存檔格式版本。 */
 export const SAVE_VERSION = 1;
@@ -25,16 +26,8 @@ export function createGame({ source, difficulty, boards }) {
     elapsedMs: 0,
     touched: false,
     completed: false,
+    noted: {},
   };
-}
-
-/**
- * 以同一組題目重開本局。
- * @param {object} state 目前狀態。
- * @returns {object} 新的遊戲狀態。
- */
-export function restartGame(state) {
-  return createGame(state);
 }
 
 /**
@@ -168,6 +161,19 @@ export function applyBoardToBook(book, ids, results, now) {
     book[id] = b;
   }
   return book;
+}
+
+/**
+ * 這一局已經有結果的題目（同一題只算第一次作答用，見 learnReward.js 的 noteTries、scoreTries）。
+ * @param {object} state 遊戲狀態。
+ * @returns {{id: string, level: number, skip: boolean}[]} 單字與結果等級；每一盤最後配對的那一組必定連對，skip 為 true。
+ */
+export function triesOf(state) {
+  return state.boards.flatMap((b, i) => {
+    const matched = state.matched[i];
+    const last = matched.length === b.ids.length ? matched[matched.length - 1] : null;
+    return b.ids.filter((id) => matched.includes(id) || state.results[id]).map((id) => ({ id, level: state.results[id] ? TRY.MISS : TRY.CLEAN, skip: id === last }));
+  });
 }
 
 /**

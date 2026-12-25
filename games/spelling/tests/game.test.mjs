@@ -7,7 +7,7 @@ import {
 } from '../src/js/deck.js';
 import {
   createGame, placeTile, removeAt, backspace, clearSlots, checkAnswer, useHint, hintsLeft, nextWord, isLastWord, spelled,
-  applyWordToBook, isValidSave, restartGame, usedTiles,
+  applyWordToBook, isValidSave, usedTiles,
 } from '../src/js/game.js';
 
 /**
@@ -181,7 +181,7 @@ test('提示：填入並鎖定下一個正確字母，錯的字母先退回；�
   assert.equal(useHint(s, getWord('apple-1')).ok, false);
 });
 
-test('下一個單字、最後一個與重開本局', () => {
+test('下一個單字與最後一個', () => {
   const s = gameWith('medium', [{ id: 'kite-1', tiles: ['e', 't', 'i', 'k'] }, { id: 'oclock', tiles: ['k', 'c', 'o', 'l', 'c', 'o'] }]);
   assert.equal(nextWord(s, getWord), false, '還沒拼對不能前往下一個');
   type(s, 'kite');
@@ -189,10 +189,6 @@ test('下一個單字、最後一個與重開本局', () => {
   assert.ok(nextWord(s, getWord));
   assert.ok(isLastWord(s));
   assert.equal(s.slots.length, 6, "o'clock 只需要拼 6 個字母");
-  const again = restartGame(s, getWord);
-  assert.equal(again.index, 0);
-  assert.equal(again.mistakes, 0);
-  assert.deepEqual(again.items, s.items);
 });
 
 test('單字本：沒錯、沒用提示 → 已學會並移出待複習；答錯或提示 → 待複習', () => {

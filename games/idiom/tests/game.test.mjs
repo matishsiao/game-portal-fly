@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from '../scripts/moe-source.mjs';
 import {
-  createGame, restartGame, answersFor, inputChar, erase, applyUndo, useHint, remainingChars,
+  createGame, answersFor, inputChar, erase, applyUndo, useHint, remainingChars,
   isWordDone, isBoardDone, isWrong, wordResult, nextEmpty, isValidSave, hintsLeft,
 } from '../src/js/game.js';
 
@@ -119,14 +119,6 @@ test('nextEmpty 依序找下一個未填的空格', () => {
   inputChar(state, board, answers, 3, '金');
   assert.equal(nextEmpty(board, 1), 6);
   assert.equal(nextEmpty(board, 14), 1);
-});
-
-test('重開本局回到新局狀態', () => {
-  const { state, board, answers } = newGame();
-  inputChar(state, board, answers, 1, '金');
-  useHint(state, board, answers, 3);
-  state.elapsedMs = 9000;
-  assert.deepEqual(restartGame(state), newGame().state);
 });
 
 test('存檔驗證：拒絕損毀或成語已不存在的存檔', () => {

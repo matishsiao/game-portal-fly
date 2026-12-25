@@ -11,6 +11,7 @@
 
 import { DIFFICULTIES } from './idiom/generator.js';
 import { answersOf, wordCells, cellWords, countChars } from './idiom/board.js';
+import { TRY } from './learnReward.js';
 
 /** 存檔格式版本。 */
 export const SAVE_VERSION = 1;
@@ -43,16 +44,8 @@ export function createGame({ difficulty, mode, boards }) {
     elapsedMs: 0,
     touched: false,
     completed: false,
+    noted: {},
   };
-}
-
-/**
- * 以同一題目重開本局，所有進度歸零。
- * @param {object} state 目前狀態。
- * @returns {object} 新的遊戲狀態。
- */
-export function restartGame(state) {
-  return createGame(state);
 }
 
 /**
@@ -312,6 +305,19 @@ export function useHint(state, board, answers, selected) {
 export function wordResult(board, w) {
   if (board.hint[w]) return 'hint';
   return board.wrong[w] ? 'wrong' : 'perfect';
+}
+
+/**
+ * 這一局已經有結果的題目（同一題只算第一次作答用，見 learnReward.js 的 noteTries、scoreTries）。
+ * @param {object} state 遊戲狀態。
+ * @returns {{id: string, level: number}[]} 成語 id 與結果等級。
+ */
+export function triesOf(state) {
+  return state.boards.flatMap((b) =>
+    b.words.map((w, k) => ({ id: w.id, level: wordResult(b, k) === 'perfect' ? TRY.CLEAN : TRY.MISS, decided: b.recorded[k] || b.wrong[k] || b.hint[k] }))
+      .filter((t) => t.decided)
+      .map(({ id, level }) => ({ id, level })),
+  );
 }
 
 /**

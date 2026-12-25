@@ -53,17 +53,18 @@ export function seededRng(seed) {
 }
 
 /**
- * 依出題優先順序排列成語：未完成過 → 待複習 → 較久未出現；同一層內隨機。
+ * 依出題優先順序排列成語：未完成過 → 待複習 → 較久未出現 → 今天作答過（priority.tried）；同一層內隨機。
  * @param {{id: string}[]} pool 成語。
- * @param {{seen?: Record<string, number>, review?: string[]}} priority 成語本摘要（seen：最後出現的序號）。
+ * @param {{seen?: Record<string, number>, review?: string[], tried?: string[]}} priority 成語本摘要（seen：最後出現的序號；tried：今天作答過的成語）。
  * @param {() => number} rng 亂數函式。
  * @returns {{id: string}[]} 排序後的新陣列。
  */
 export function rankPool(pool, priority, rng) {
   const seen = (priority && priority.seen) || {};
   const review = new Set((priority && priority.review) || []);
+  const tried = new Set((priority && priority.tried) || []);
   const keyed = pool.map((i) => {
-    const tier = !(i.id in seen) ? 0 : review.has(i.id) ? 1 : 2;
+    const tier = tried.has(i.id) ? 3 : !(i.id in seen) ? 0 : review.has(i.id) ? 1 : 2;
     // 第 3 層依最後出現的序號由舊到新，加上少量亂數讓順序不固定。
     const order = tier === 2 ? seen[i.id] + rng() * 5 : rng();
     return { i, tier, order };

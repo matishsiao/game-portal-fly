@@ -5,9 +5,8 @@ import { DIFFICULTIES, DIFFICULTY_KEYS, generateGame } from './idiom/generator.j
 import { wordCells, cellWords } from './idiom/board.js';
 import { maskRanges } from './idiom/mask.js';
 import {
-  createGame, restartGame, answersFor, currentIndex, inputChar, erase, applyUndo, useHint, remainingChars,
+  createGame, answersFor, currentIndex, inputChar, erase, applyUndo, useHint, remainingChars,
   bankOrder, nextEmpty, isBlank, isLocked, isWrong, isWordDone, isBoardDone, shownChar, wordResult, hintsLeft, hintQuota,
-  firstTryScore,
 } from './game.js';
 import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
@@ -357,6 +356,14 @@ async function loadData() {
 // ---------- 出題 ----------
 
 /**
+ * 目前這一局的成語 id；預先產生下一局時避開。
+ * @returns {string[]} 成語 id，沒有進行中的局時為空陣列。
+ */
+function currentIds() {
+  return app.state ? app.state.boards.flatMap((b) => b.words.map((w) => w.id)) : [];
+}
+
+/**
  * 出題：優先在 Web Worker 中執行；Worker 無法建立或載入失敗時，改用主程式已載入的詞庫與出題器。
  * @param {string} difficulty 難度代碼。
  * @param {number} timeoutMs Worker 出題逾時毫秒。
@@ -368,7 +375,7 @@ function createGenerateJob(difficulty, timeoutMs) {
   let settled = false;
   let resolveFn = null;
   let rejectFn = null;
-  const request = { difficulty, exclude: store.loadRecent(), priority: store.bookPriority() };
+  const request = { difficulty, exclude: store.loadRecent(), priority: { ...store.bookPriority(), tried: [...store.triedToday(), ...currentIds()] } };
   /** 結束工作並釋放 Worker。 */
   const cleanup = () => {
     clearTimeout(timer);
@@ -471,7 +478,9 @@ async function obtainPuzzle(difficulty) {
   cancelPregen();
   const recent = store.loadRecent();
   const pre = store.takePregen(difficulty, textOf);
-  if (pre && !recent.includes(pre.hash)) return pre;
+  // 預先產生之後才作答過的成語也不再出：有重複時改為即時出題。
+  const tried = new Set(store.triedToday());
+  if (pre && !recent.includes(pre.hash) && !pre.boards.some((b) => b.words.some((w) => tried.has(w.id)))) return pre;
   for (;;) {
     showLoading(true, `${DIFFICULTIES[difficulty].label}題目產生中…`);
     try {
@@ -544,9 +553,9 @@ function setState(state) {
 /**
  * 開始指定難度的新局；目前有進度時先確認。
  * @param {string} difficulty 難度代碼。
- * @param {{skipConfirm?: boolean}} [options] 選項。
+ * @param {{skipConfirm?: boolean, restart?: boolean}} [options] 選項；restart 為重開本局（換一組題目，不另計一次開局）。
  */
-async function startNewGame(difficulty, { skipConfirm = false } = {}) {
+async function startNewGame(difficulty, { skipConfirm = false, restart = false } = {}) {
   if (!app.index) return;
   if (!skipConfirm && hasTouchedGame()) {
     const ok = await confirmDialog('開始新局？', '目前這一局的進度會被清除。', '開始新局');
@@ -559,7 +568,7 @@ async function startNewGame(difficulty, { skipConfirm = false } = {}) {
     return;
   }
   setState(createGame({ difficulty, mode: data.mode, boards: data.boards }));
-  store.recordStart(difficulty);
+  if (!restart) store.recordStart(difficulty);
   store.addRecent(data.hash);
   persist();
   enterGame();
@@ -640,19 +649,14 @@ function resumeGame() {
   startTimer();
 }
 
-/** 重開本局；有進度時先確認。 */
+/** 重開本局：換一組新題目重新開始（同難度、同範圍，不另計一次開局）；有進度時先確認。 */
 async function restartCurrent() {
   if (!app.state) return;
   if (app.state.touched) {
-    const ok = await confirmDialog('重開本局？', '會清除所有填入的字與提示，耗時、錯誤次數與提示次數也會重設。', '重開本局');
+    const ok = await confirmDialog('重開本局？', '會換一組新的成語，填入的字與提示都會清除，耗時、錯誤次數與提示次數也會重設。', '重開本局');
     if (!ok) return;
   }
-  stopTimer(false);
-  setState(restartGame(app.state));
-  persist();
-  els.pauseCover.hidden = true;
-  render();
-  startTimer();
+  await startNewGame(app.state.difficulty, { skipConfirm: true, restart: true });
 }
 
 /** 完成一局：停止計時、更新統計並清除存檔。 */
@@ -660,7 +664,7 @@ function completeGame() {
   stopTimer(false);
   const s = app.state;
   s.completed = true;
-  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, firstTryScore(s));
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, store.scoreRound(s));
   app.newRecord = newRecord;
   app.reward = reward;
   store.clearSave();
@@ -1127,7 +1131,7 @@ async function openGameMenu() {
     title: '選單',
     menu: [
       { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },
       { label: '資料來源', value: 'source' },
       { label: '回首頁', value: 'home' },

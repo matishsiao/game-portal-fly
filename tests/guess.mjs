@@ -87,6 +87,9 @@ const spellById = new Map(spellWords.map((w) => [w.id, w]));
  */
 const socialLookup = (id) => cBank.lookup(id) || questionFromId(id);
 
+/** 真正的題庫與查詢函式，供其他測試共用。 */
+export const BANKS = { olympiad: oBank, writing: wBank, science: sBank, social: cBank, socialLookup, idioms, spellWords, spellById: (id) => spellById.get(id) };
+
 /** 每款學習遊戲：亂猜玩完一局並回傳成績。 */
 export const GUESSERS = {
   olympiad: (difficulty, rng) => {
@@ -178,6 +181,49 @@ export const GUESSERS = {
     return spellingGame.firstTryScore(s);
   },
 };
+
+/**
+ * 數學填字亂猜的達標比例：真的寫入 `storage.js`，以「結算次數」為分母（累計幾盤才結算一次的難度，累計中的盤不算一次）。
+ * @param {string} difficulty 難度代碼。
+ * @param {number} rounds 結算次數。
+ * @param {object} store 數學填字的 storage 模組（localStorage 須已備妥）。
+ * @param {{accuracy?: number, swap?: boolean}} [options] accuracy：每格第一次就會填對的機率（0 為亂猜，模擬認真作答的孩子）；
+ *   swap：一填錯就換一盤，只想留下順利的盤面。
+ * @returns {number} 達標比例。
+ */
+export function crossmathPassRate(difficulty, rounds, store, { accuracy = 0, swap = false } = {}) {
+  const rng = seededRng(20261225);
+  let ok = 0;
+  let settled = 0;
+  while (settled < rounds) {
+    const s = crossGame.createGame(generatePuzzle(difficulty, { rng }));
+    let dropped = false;
+    for (const i of crossGame.context(s).numberCells.filter((c) => !crossGame.isGiven(s, c))) {
+      const tried = new Set();
+      while (!dropped && !crossGame.isCorrect(s, i)) {
+        const left = crossGame.remainingCounts(s).map((n, v) => (n > 0 && !tried.has(v) ? v : 0)).filter(Boolean);
+        const v = !tried.size && rng() < accuracy ? s.solution[i] : any(left, rng);
+        tried.add(v);
+        if (crossGame.inputValue(s, i, v).wrong) {
+          crossGame.erase(s, i);
+          dropped = swap;
+        }
+      }
+    }
+    if (dropped) {
+      const before = JSON.stringify(store.pendingSet(difficulty));
+      store.recordAbandon(s);
+      // 換掉的盤讓累計提早結束（重新開始收集）時也算一次沒達標的結算。
+      if (before !== '[]' && store.pendingSet(difficulty).length === 0) settled++;
+      continue;
+    }
+    const { reward } = store.recordComplete(difficulty, 1000, 0, crossGame.firstTryScore(s));
+    if (reward.set && !reward.set.done) continue;
+    settled++;
+    if (reward.pass) ok++;
+  }
+  return ok / settled;
+}
 
 /**
  * 亂猜很多局的達標比例。
