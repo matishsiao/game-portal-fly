@@ -117,6 +117,7 @@ game-portal/
 - 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
 - HTTPS 憑證由 GitHub 自動提供與續期。
 - 首次使用需在 repo 的 **Settings → Pages** 把 Source 設為 **GitHub Actions**。公開 repo 使用 GitHub Actions 與 Pages 不需付費。
+- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run check:puzzles` 並組合網站（不部署）；全部通過才合併。
 - 也可在 Actions 分頁對「Deploy to GitHub Pages」按 **Run workflow** 手動重新部署。
 
 ## iPhone 注意

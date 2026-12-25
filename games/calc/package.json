@@ -5,7 +5,7 @@
   "description": "可離線使用的計算機：四則運算、括號、百分比與計算紀錄",
   "type": "module",
   "engines": {
-    "node": ">=16.17"
+    "node": ">=20"
   },
   "scripts": {
     "dev": "node scripts/serve.mjs",
@@ -13,7 +13,7 @@
     "build": "node scripts/build.mjs",
     "preview": "node scripts/build.mjs && node scripts/serve.mjs --dist",
     "preview:https": "node scripts/build.mjs && node scripts/serve.mjs --dist --https",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.mjs",
     "icons": "node scripts/make-icons.mjs"
   }
 }

@@ -5,7 +5,7 @@
   "description": "可離線遊玩的英文單字拼圖（拼字）PWA",
   "type": "module",
   "engines": {
-    "node": ">=16.17"
+    "node": ">=20"
   },
   "scripts": {
     "dev": "node scripts/build-words.mjs && node scripts/serve.mjs",
@@ -13,7 +13,7 @@
     "list": "node scripts/normalize-list.mjs",
     "build": "node scripts/build-words.mjs && node scripts/build.mjs",
     "preview": "node scripts/build-words.mjs && node scripts/build.mjs && node scripts/serve.mjs --dist",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.mjs",
     "validate": "node scripts/validate-words.mjs",
     "check:puzzles": "node scripts/check-puzzles.mjs",
     "icons": "node scripts/make-icons.mjs"

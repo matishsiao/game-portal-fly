@@ -41,7 +41,7 @@
   ```
 
 - 目錄名稱（以下稱 `<目錄>`）使用小寫英文字母，即部署網址的路徑（`/<目錄>/`）、localStorage 鍵的前綴與快取名稱的前綴，一經發布不得更改（更改會讓玩家的存檔與統計失聯）。
-- 不限定前端框架，但建置產物須為純靜態檔案；建議沿用現有遊戲的做法：不使用任何 npm 套件，只用 Node.js 內建模組（Node.js 16.17 以上）。
+- 不限定前端框架，但建置產物須為純靜態檔案；建議沿用現有遊戲的做法：不使用任何 npm 套件，只用 Node.js 內建模組（Node.js 20 以上）。
 - 所有資源以**相對路徑**引用，讓遊戲放在任意子目錄都能運作；不得引用網站根目錄的絕對路徑（`/` 開頭）。
 - 遊戲核心流程不得依賴外部 CDN、API 或遠端字型。
 - `package.json` 提供下列指令（名稱一致，方便大廳統一呼叫）：
@@ -227,7 +227,7 @@
 
 ## 部署與 HTTPS
 
-- 正式環境為 GitHub Pages：推送到 `game-portal-fly` repo 的 `main` 後，根目錄的 `.github/workflows/pages.yml` 執行 `npm test`、以 `scripts/assemble.mjs` 組合大廳與所有遊戲為 `site/`，並部署到 GitHub Pages。
+- 正式環境為 GitHub Pages：推送到 `game-portal-fly` repo 的 `main` 後，根目錄的 `.github/workflows/pages.yml` 執行 `npm test`、以 `scripts/assemble.mjs` 組合大廳與所有遊戲為 `site/`，並部署到 GitHub Pages。PR 由 `.github/workflows/ci.yml` 執行 `npm test`、`npm run check:puzzles` 與組合網站，通過後才合併。
   - 網址：大廳 `https://matishsiao.github.io/game-portal-fly/`，各遊戲 `https://matishsiao.github.io/game-portal-fly/<目錄>/`。
   - repo 須為公開，免費方案即可使用 GitHub Actions 與 GitHub Pages；repo 的 **Settings → Pages** 的 Source 設為 **GitHub Actions**。
   - 部署一律由根目錄的 workflow 執行，各遊戲目錄不另設 `.github` workflow。
