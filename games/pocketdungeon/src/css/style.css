@@ -1448,6 +1448,70 @@ button:focus-visible {
   transform: translate(-50%, 0) scale(1);
 }
 
+/* 第一趟探險的三步教學：角色下方的說明框，並以金色光圈標示要按的按鈕。 */
+.tutorial {
+  position: absolute;
+  left: 50%;
+  /* 角色（畫面高度 40%）下方、道具按鈕上方。 */
+  top: 47%;
+  z-index: 3;
+  transform: translateX(-50%);
+  width: min(350px, 94%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 6px 8px 14px;
+  border-radius: 14px;
+  background: rgba(30, 16, 44, 0.92);
+  border: 2px solid rgba(232, 184, 74, 0.9);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.tutorial[hidden] { display: none; }
+
+.tutorial b { color: #ffd77a; }
+
+.tutorial span { grid-column: 1; }
+
+.tutorial-skip {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #d9cbe8;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
+/* 說明框顯示時，拾取與升級訊息往上移，不互相遮住。 */
+.tutorial:not([hidden]) ~ .toast { top: 30%; }
+
+.stick.tut-focus,
+.act-btn.tut-focus {
+  box-shadow: 0 0 0 4px #ffd77a, 0 0 18px 8px rgba(255, 215, 122, 0.75);
+  opacity: 1;
+  animation: tut-pulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes tut-pulse {
+  from { box-shadow: 0 0 0 3px rgba(255, 215, 122, 0.6), 0 0 8px 2px rgba(255, 215, 122, 0.4); }
+  to { box-shadow: 0 0 0 5px #ffd77a, 0 0 20px 10px rgba(255, 215, 122, 0.8); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stick.tut-focus,
+  .act-btn.tut-focus { animation: none; }
+}
+
 .toast.r1 { color: #8af09a; }
 .toast.r2 { color: #8ac4ff; }
 .toast.r3 { color: #ffd77a; }

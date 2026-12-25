@@ -1,10 +1,12 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟的勝率。
 // 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
 
 import { CLASSES, AREAS, AREA_KEYS, MONSTERS, BOSSES, FLOORS, MAX_LEVEL, MAX_DEPTH, CRIT_MULT } from '../src/js/pd/data.js';
 import {
-  characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext,
+  characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext, seededRng,
 } from '../src/js/pd/rules.js';
+import { newCharacter } from '../src/js/storage.js';
+import { playRun } from './bot.mjs';
 
 const problems = [];
 
@@ -108,6 +110,32 @@ for (const area of AREA_KEYS) {
       const hit = damage(m.atk, s.def, 1.3, 1);
       if (hit * 3 >= s.hp) problems.push(`${AREAS[area].name} 菁英${MONSTERS[type].name} 3 下打倒 ${CLASSES[cls].name}（${hit}／${s.hp}）`);
     }
+  }
+}
+
+// 4. 新手第一趟（翠綠草原深度 1）：新角色與沒有武器的裸裝角色都不能太容易倒下，每個職業都要好上手。
+{
+  /** 每個職業的模擬趟數。 */
+  const RUNS = 40;
+  /** 失敗率上限：每個職業、所有職業平均。 */
+  const LIMIT = { start: { one: 0.25, all: 0.12 }, naked: { one: 0.35, all: 0.2 } };
+  for (const [kind, label] of [['start', '初始武器'], ['naked', '裸裝']]) {
+    let total = 0;
+    for (const cls of Object.keys(CLASSES)) {
+      const rng = seededRng(5);
+      let lost = 0;
+      for (let k = 0; k < RUNS; k++) {
+        const ch = newCharacter(cls, '');
+        if (kind === 'naked') ch.equipped.weapon = null;
+        if (playRun(ch, { area: 'grass', depth: 1, skill: 0.6, seed: k + 1, rng }).result !== 'victory') lost++;
+      }
+      total += lost;
+      console.log(`新手第一趟（${label}）${CLASSES[cls].name}：失敗 ${lost}／${RUNS}`);
+      if (lost / RUNS > LIMIT[kind].one) problems.push(`新手第一趟（${label}）${CLASSES[cls].name} 失敗率 ${Math.round((lost / RUNS) * 100)}% > ${LIMIT[kind].one * 100}%`);
+    }
+    const rate = total / (RUNS * Object.keys(CLASSES).length);
+    console.log(`新手第一趟（${label}）平均失敗率 ${Math.round(rate * 100)}%`);
+    if (rate > LIMIT[kind].all) problems.push(`新手第一趟（${label}）平均失敗率 ${Math.round(rate * 100)}% > ${LIMIT[kind].all * 100}%`);
   }
 }
 

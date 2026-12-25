@@ -31,9 +31,9 @@ export const CLASSES = {
   },
   thief: {
     name: '盜賊',
-    base: { hp: 95, atk: 11, def: 5, spd: 125 },
+    base: { hp: 105, atk: 11, def: 6, spd: 125 },
     growth: { hp: 8.5, atk: 2.1, def: 0.9, spd: 1.2 },
-    attack: { kind: 'arc', range: 1.25, angle: 90, mult: 0.8, rate: 0.75, crit: 0.1 },
+    attack: { kind: 'arc', range: 1.35, angle: 100, mult: 0.8, rate: 0.75, crit: 0.1 },
     weapon: ['匕首', '雙匕'],
   },
   monk: {
@@ -102,10 +102,11 @@ export const REBIRTH = {
  * 出現的怪物與 Boss、建議等級、地圖色調、可挑戰的最大深度（maxDepth，省略時為 MAX_DEPTH）。
  * 深淵的 Boss 從十一個 Boss 中隨機選一個強化版；深淵接在魔王城之後，給 Lv.52 以上挑戰（深度 5 的 Boss 層為地城等級上限 Lv.60）。
  * 死靈墓地之後的五個區域（黃沙神殿～魔王城）銜接 Lv.27～52，每個區域涵蓋約 5 級，深度 5 的地城等級比下一區的起點再高一些。
+ * bossBasic（選用）調整這一區 Boss 的近身普攻：傷害倍率、蓄力秒數與間隔倍率；第一個 Boss 較弱，讓新手有時間反應。
  * easy、medium、hard、expert 四個鍵沿用最初的區域代碼，以相容既有存檔。
  */
 export const AREAS = {
-  grass: { name: '翠綠草原', code: 'easy', baseLevel: 1, monsters: ['slime', 'mushroom', 'boar', 'hornet', 'scarecrow', 'goblin'], boss: ['bullKing'], recommend: [1, 4], theme: 'grass' },
+  grass: { name: '翠綠草原', bossBasic: { mult: 0.25, wind: 0.55, every: 1.5 }, code: 'easy', baseLevel: 1, monsters: ['slime', 'mushroom', 'boar', 'hornet', 'scarecrow', 'goblin'], boss: ['bullKing'], recommend: [1, 4], theme: 'grass' },
   easy: { name: '苔蘚遺跡', code: 'easy', baseLevel: 5, monsters: ['slime', 'bat', 'skeleton', 'skelArcher', 'mushroom', 'vineflower'], boss: ['treant'], recommend: [5, 9], theme: 'moss' },
   medium: { name: '熔岩礦坑', code: 'medium', baseLevel: 9, monsters: ['bat', 'goblin', 'lavaWorm', 'fireSpirit', 'spider', 'bomber', 'magmaSlime'], boss: ['golem'], recommend: [9, 14], theme: 'lava' },
   hard: { name: '冰晶要塞', code: 'hard', baseLevel: 14, monsters: ['skeleton', 'iceWolf', 'wraith', 'crystal', 'yeti', 'frostSprite', 'gargoyle'], boss: ['lich'], recommend: [14, 19], theme: 'ice' },
@@ -197,6 +198,9 @@ export const BOSSES = {
   redDragon: { name: '炎龍', hp: 720, atk: 17, def: 7, r: 1.05, speed: 1.4, kind: 'redDragon', status: ['poison', 0.25] },
   demonLord: { name: '魔王', hp: 700, atk: 17, def: 7, r: 1.0, speed: 1.4, kind: 'demonLord', status: ['sleep', 0.1] },
 };
+
+/** Boss 近身普攻：傷害倍率、蓄力秒數、出手間隔倍率（區域可用 bossBasic 調整）。 */
+export const BOSS_BASIC = { mult: 0.45, wind: 0.35, every: 1 };
 
 /** Boss 回復：觸發的 HP 比例、機率、蓄力秒數、回復量、每場次數（深淵強化版另計）、打斷所需傷害與打斷後的暈眩秒數。 */
 export const BOSS_HEAL = { below: 0.7, chance: 0.35, channel: 2, pct: 0.15, abyssPct: 0.2, times: 2, abyssTimes: 3, breakPct: 0.08, stun: 1 };
