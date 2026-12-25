@@ -2790,7 +2790,7 @@ button:focus-visible {
   filter: grayscale(0.8);
 }
 
-/* 分頁中的子頁面切換（鐵匠：製作／強化）。 */
+/* 分頁中的子頁面切換（鐵匠：製作／強化／重鑄）。 */
 .sub-tabs {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -2799,6 +2799,11 @@ button:focus-visible {
   margin-bottom: 12px;
   border-radius: 12px;
   background: var(--surface-2);
+}
+
+/* 鐵匠：製作、強化・升級、重鑄三個子頁面排成一列。 */
+.sub-tabs.smith-tabs {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .sub-tabs button {
