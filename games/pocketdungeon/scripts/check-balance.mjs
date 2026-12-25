@@ -1,4 +1,4 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，以及每趟的強化石產出。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，以及「看破與破綻」加入前後的勝率。
 // 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
 
 import { availableParallelism } from 'node:os';
@@ -207,6 +207,61 @@ const ALL = Object.keys(CLASSES);
     const mean = (key) => rows.reduce((a, r) => a + r[key] * r.won, 0) / Math.max(1, won);
     console.log(`${AREAS[area].name} 每趟掉落（破關 ${won} 趟平均）：強化石 ${mean('stones').toFixed(1)} 顆、金幣 ${Math.round(mean('gold'))}G`);
     if (mean('stones') < LOW || mean('stones') > HIGH) problems.push(`${AREAS[area].name} 每趟強化石 ${mean('stones').toFixed(1)} 顆（應為 ${LOW}～${HIGH}）`);
+  }
+}
+
+// 7. 看破與破綻：和關閉這個機制（加入之前的規則與 Boss 血量）比較。不閃避的玩家不能因此更容易過關、前四區不能變難、會閃避仍然穩贏。
+//    兩邊都取最不利的假設：不閃避的玩家題目全部答對，其他檢查全部答錯。
+{
+  /** 每個職業、每個區域的模擬場數。 */
+  const runs = 30;
+  /** 不閃避、閃開六成、閃開九成。 */
+  const [STAND, SOME, DODGE] = [0, 0.6, 0.9];
+  /** 不能變難的前幾區。 */
+  const EARLY = AREA_KEYS.slice(0, 4);
+  /** 抽樣誤差的下限（勝率接近 100% 時，公式算出的誤差會是 0）。 */
+  const FLOOR = 0.03;
+  /** 三種規則：加入之前、題目全部答對、題目全部答錯。 */
+  const RULES = { old: { brk: false }, right: { quiz: 1 }, wrong: { quiz: 0 } };
+  const jobs = [['old', STAND], ['old', SOME], ['old', DODGE], ['right', STAND], ['wrong', STAND], ['wrong', SOME], ['wrong', DODGE]]
+    .flatMap(([rule, skill]) => AREA_KEYS.flatMap((area) => ALL.map((cls) => ({ kind: 'boss', rule, ...RULES[rule], cls, area, depth: 1, skill, runs, from: 100 }))));
+  const list = await simulateAll(jobs);
+  /**
+   * 一組區域的平均結果。
+   * @param {string} rule 規則。
+   * @param {number} skill 閃避機率。
+   * @param {string[]} areas 區域。
+   * @returns {{rate: number, n: number, time: number, breaks: number}} 勝率、場數、平均耗時與破綻次數。
+   */
+  const sum = (rule, skill, areas) => {
+    const rows = list.filter((r) => r.rule === rule && r.skill === skill && areas.includes(r.area));
+    const mean = (key) => rows.reduce((a, r) => a + r[key], 0) / rows.length;
+    return { rate: mean('won') / runs, n: runs * rows.length, time: mean('time'), breaks: mean('breaks') };
+  };
+  /**
+   * 兩個勝率差的容許誤差（標準誤的倍數，有下限）。
+   * @param {{rate: number, n: number}} a 結果。
+   * @param {{rate: number, n: number}} b 結果。
+   * @param {number} k 倍數。
+   * @returns {number} 容許誤差。
+   */
+  const margin = (a, b, k) => Math.max(FLOOR, k * Math.sqrt((a.rate * (1 - a.rate)) / a.n + (b.rate * (1 - b.rate)) / b.n));
+  for (const area of AREA_KEYS) {
+    const [old, right, wrong] = [sum('old', STAND, [area]), sum('right', STAND, [area]), sum('wrong', DODGE, [area])];
+    const before = sum('old', DODGE, [area]);
+    console.log(`看破與破綻 ${AREAS[area].name}：不閃避 ${percent(old.rate)} → ${percent(right.rate)}；閃避九成 ${percent(before.rate)} → ${percent(wrong.rate)}（破綻 ${wrong.breaks.toFixed(1)} 次，${before.time.toFixed(0)} → ${wrong.time.toFixed(0)} 秒）`);
+    if (right.rate > old.rate + margin(old, right, 3)) problems.push(`${AREAS[area].name} 加入看破與破綻後，不閃避的勝率 ${percent(old.rate)} → ${percent(right.rate)}`);
+    if (wrong.rate < 0.9) problems.push(`${AREAS[area].name} 加入看破與破綻後，閃避九成的勝率 ${percent(wrong.rate)} < 90%`);
+    if (!EARLY.includes(area)) continue;
+    for (const skill of [STAND, SOME, DODGE]) {
+      const [a, b] = [sum('old', skill, [area]), sum('wrong', skill, [area])];
+      if (b.rate < a.rate - margin(a, b, 2)) problems.push(`${AREAS[area].name} 加入看破與破綻後變難（閃避 ${percent(skill)}）：${percent(a.rate)} → ${percent(b.rate)}`);
+    }
+  }
+  for (const [name, areas] of [['前四區', EARLY], ['天空之城以後', AREA_KEYS.slice(4)]]) {
+    const [a, b] = [sum('old', STAND, areas), sum('right', STAND, areas)];
+    console.log(`看破與破綻 ${name}平均：不閃避 ${(a.rate * 100).toFixed(1)}% → ${(b.rate * 100).toFixed(1)}%；閃避六成 ${(sum('old', SOME, areas).rate * 100).toFixed(1)}% → ${(sum('wrong', SOME, areas).rate * 100).toFixed(1)}%（全部答錯）`);
+    if (b.rate > a.rate + margin(a, b, 2)) problems.push(`${name}加入看破與破綻後，不閃避的平均勝率 ${percent(a.rate)} → ${percent(b.rate)}`);
   }
 }
 

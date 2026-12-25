@@ -11,6 +11,7 @@ import {
   characterStats, speedProfile, damage, defenceBase, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
 } from './rules.js';
 import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js';
+import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp } from './break.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
 /** 玩家半徑（格）。 */
@@ -72,7 +73,7 @@ export class World {
   /**
    * 建立探險。
    * @param {object} character 角色資料（會被修改：經驗、等級、金幣、背包）。
-   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean}} run 探險設定（meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
+   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean}} run 探險設定（brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
    * @param {() => number} [rng=Math.random] 戰鬥用亂數。
    */
   constructor(character, run, rng = Math.random) {
@@ -83,6 +84,8 @@ export class World {
     this.seed = run.seed;
     /** 進化 Boss 挑戰（區域地圖的第 6 關）：沒有一般樓層，一進去就是進化 Boss。 */
     this.evo = !!run.evo;
+    /** 看破與破綻的進度（見 break.js）；null 表示關閉。 */
+    this.brk = run.brk === false ? null : newBreak();
     this.floorIndex = run.floor ?? (this.evo ? FLOORS : 0);
     this.elapsed = 0;
     this.time = 0;
@@ -110,6 +113,8 @@ export class World {
    */
   makePlayer(potions, scroll, cures) {
     const p = {
+      // 最近一次被打到、最近一次翻滾的時間（判定看破用）。
+      hitAt: -9, rolledAt: -9,
       x: 0, y: 0, r: PLAYER_R, facing: { x: 0, y: 1 }, moving: false,
       atkCd: 0, dodgeCd: 0, dodgeT: 0, dodgeDir: { x: 0, y: 1 }, dodgeSpeed: 12, dashHit: null, invuln: 0, potionCd: 0, hurt: 0, attackAnim: 0,
       skillCd: [0, 0, 0, 0], buffT: 0, buffPct: 0, skillAnim: 0,
@@ -250,7 +255,7 @@ export class World {
     const s = monsterStats(type, this.level, this.depth, { ...opts, rebirth: this.rebirth() });
     const scale = opts.small ? 0.4 : 1;
     // Boss 的血量依區域加成（經驗與金幣不變）。
-    const hp = Math.max(1, Math.round(s.hp * scale * (opts.boss ? AREAS[this.area].bossPower.hp : 1)));
+    const hp = Math.max(1, Math.round(s.hp * scale * (opts.boss ? AREAS[this.area].bossPower.hp * (this.brk ? breakHp(this.area) : 1) : 1)));
     const m = {
       id: this.nextId++, type, x, y, boss: !!opts.boss, elite: !!opts.elite, small: !!opts.small, abyss: !!opts.abyss,
       name: (opts.elite ? '菁英' : '') + (opts.evolved ? '進化・' : '') + base.name,
@@ -485,11 +490,13 @@ export class World {
   // ---------- 主迴圈 ----------
 
   /**
-   * 推進一個時間步。
+   * 推進一個時間步（等待破綻的題目作答時不推進）。
    * @param {number} dt 秒（固定時間步 1/60）。
    * @param {{mx: number, my: number, attack: boolean, dodge: boolean, potion: boolean, cure?: boolean, skill1?: boolean, skill2?: boolean, skill3?: boolean, skill4?: boolean, gem1?: boolean, gem2?: boolean}} input 輸入：移動向量（長度 ≤ 1）、攻擊按住、閃避、藥水、淨化藥水、技能與主動寶石按下。
    */
   update(dt, input) {
+    // 等待作答時整個世界停住，直到 answerBreak() 收到結果。
+    if (this.brk && this.brk.asking) return;
     this.time += dt;
     this.elapsed += dt;
     this.updateFlow();
@@ -504,6 +511,7 @@ export class World {
     this.updateEffects(dt);
     this.checkTiles();
     this.reveal();
+    if (this.brk) stepBreak(this, dt);
   }
 
   /**
@@ -580,6 +588,7 @@ export class World {
     const boost = (1 + DIAGONAL_BOOST * diag) * (p.hasteT > 0 ? 1 + p.hastePct : 1);
     if (input.dodge && p.dodgeCd <= 0 && !asleep && !stunned) {
       p.dodgeT = 0.25;
+      p.rolledAt = this.elapsed;
       p.dodgeSpeed = 12;
       p.dashHit = null;
       p.dodgeDir = { ...p.facing };
@@ -1497,6 +1506,7 @@ export class World {
   hurtPlayer(dmg, fromX, fromY, status) {
     const p = this.player;
     if (p.invuln > 0 || p.hp <= 0) return;
+    p.hitAt = this.elapsed;
     if (p.guardT > 0) dmg = Math.max(1, Math.round(dmg * (1 - p.guardPct)));
     if (p.pb.dmgReduce) dmg = Math.max(1, Math.round(dmg * (1 - p.pb.dmgReduce / 100)));
     if (p.status.sleep > 0 && ++p.sleepHits >= STATUS.sleep.wake) {
@@ -1542,7 +1552,7 @@ export class World {
 
   /**
    * 建立預警：時間到時判定玩家是否在範圍內並造成傷害。
-   * @param {{shape: 'circle' | 'ring' | 'line' | 'arc', x: number, y: number, r?: number, angle?: number, len?: number, width?: number, arc?: number, t: number, dmg: number, delay?: number, after?: string, hidden?: boolean}} tg 預警（hidden 為普通攻擊，不畫出預警範圍）。
+   * @param {{shape: 'circle' | 'ring' | 'line' | 'arc', x: number, y: number, r?: number, angle?: number, len?: number, width?: number, arc?: number, t: number, dmg: number, delay?: number, after?: string, hidden?: boolean, dash?: boolean}} tg 預警（dash 為 Boss 衝撞的路線，傷害由身體造成；hidden 為普通攻擊，不畫出預警範圍）。
    */
   telegraph(tg) {
     if (this.telegraphs.length > MAX_ENTITIES) return;
@@ -1590,12 +1600,14 @@ export class World {
         continue;
       }
       tg.t -= dt;
+      if (this.brk) readWarning(this, tg);
       if (tg.t > 0) continue;
       this.telegraphs.splice(this.telegraphs.indexOf(tg), 1);
       // 普通攻擊（沒有預警）只畫出揮砍；技能畫出整個範圍的爆發。
       if (tg.hidden) this.effect('slash', tg.x, tg.y, { angle: tg.angle, range: tg.r, arc: tg.arc, enemy: true, src: tg.src, boss: tg.boss });
       else this.effect('blast', tg.x, tg.y, { shape: tg.shape, r: tg.r, angle: tg.angle, len: tg.len, width: tg.width, arc: tg.arc, src: tg.src, boss: tg.boss });
       if (tg.dmg && this.inShape(tg, p.x, p.y, p.r)) this.hurtPlayer(tg.dmg, tg.x, tg.y, tg.status);
+      if (this.brk) judgeWarning(this, tg);
       if (tg.after === 'land') {
         // 雷鳥俯衝：落在預警位置並現身。
         const m = this.monsters.find((o) => o.id === tg.owner);
@@ -2178,7 +2190,7 @@ export class World {
       area: this.area, depth: this.depth, seed: this.seed, floor: this.floorIndex, elapsed: this.elapsed, time: this.time,
       loot: { ...this.loot, items: this.loot.items.map((i) => i.id) },
       player: { x: p.x, y: p.y, hp: p.hp, potions: p.potions, scroll: p.scroll, cures: p.cures, facing: p.facing },
-      meal: this.meal, evo: this.evo,
+      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this),
       monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged })),
       pickups: this.pickups.map((it) => ({ ...it })),
       chests: this.chests.map((c) => ({ ...c })),
@@ -2204,6 +2216,8 @@ export class World {
       const n = w.spawnMonster(m.type, m.x, m.y, { boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: m.evolved, affix: m.affix });
       Object.assign(n, { hp: m.hp, maxHp: m.maxHp, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, enraged: !!m.enraged });
     }
+    // 看破與破綻：加入之前的存檔沒有這個欄位，從 0 開始（Boss 的血量沿用存檔）。
+    restoreBreak(w, snap.brk);
     // 舊存檔中掉進牆裡的掉落物也移回可走的位置。
     w.pickups = [];
     for (const it of snap.pickups) w.addPickup(it);
@@ -2814,7 +2828,7 @@ World.prototype.ai = {
       m.dashAngle = Math.atan2(p.y - m.y, p.x - m.x);
       m.state = 'charge';
       m.t = 0.8;
-      this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.8, dmg: 0 });
+      this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.8, dmg: 0, dash: true });
     } else if (move === 'fissure') {
       // 地裂：朝玩家方向放射出 3 道（第二階段 5 道）裂縫。
       const base = Math.atan2(p.y - m.y, p.x - m.x);
@@ -2939,7 +2953,7 @@ World.prototype.ai = {
           m.dashAngle = Math.atan2(p.y - m.y, p.x - m.x);
           m.state = 'charge';
           m.t = 0.6;
-          this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.6, dmg: 0 });
+          this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.6, dmg: 0, dash: true });
         } else {
           m.state = 'attacking';
           m.t = 0.8;
@@ -2964,7 +2978,7 @@ World.prototype.ai = {
       m.charges = 1;
       m.state = 'charge';
       m.t = 0.8;
-      this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.8, dmg: 0 });
+      this.telegraph({ shape: 'line', x: m.x, y: m.y, angle: m.dashAngle, len: 9, width: 1.8, t: 0.8, dmg: 0, dash: true });
     } else if (move === 'gore') {
       // 角擊連段：朝玩家連續橫掃 2 次（第二階段 3 次），間隔 0.45 秒。
       const base = Math.atan2(p.y - m.y, p.x - m.x);
