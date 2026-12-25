@@ -455,18 +455,28 @@ export function buyTicket(ch, tier, day = localDay()) {
 }
 
 /**
- * 出發時用掉 1 張該區域等級的入場卷。
+ * 出發時會用哪一種入場卷：先用該區域等級的；沒有時用等級最接近的高階入場卷抵（低階不能抵高階）。
+ * @param {object} ch 角色。
+ * @param {string} area 區域代碼。
+ * @returns {number} 等級（1～5）；沒有可用的入場卷時為 0。
+ */
+export function usableTicket(ch, area) {
+  for (let tier = ticketTier(area); tier <= TICKET.names.length; tier++) if (ticketCount(ch, tier) > 0) return tier;
+  return 0;
+}
+
+/**
+ * 出發時用掉 1 張入場卷（見 usableTicket）。
  * @param {object} ch 角色（會被修改）。
  * @param {string} area 區域代碼。
  * @returns {{ok: boolean, message: string}} 結果。
  */
 export function useTicket(ch, area) {
-  const tier = ticketTier(area);
-  if (ticketCount(ch, tier) > 0) {
-    addTickets(ch, tier, -1);
-    return { ok: true, message: `用掉 1 張${TICKET.names[tier - 1]}（剩 ${ticketCount(ch, tier)} 張）` };
-  }
-  return { ok: false, message: `需要 1 張${TICKET.names[tier - 1]}（商店 ${TICKET.price[tier - 1]}G）` };
+  const need = ticketTier(area);
+  const tier = usableTicket(ch, area);
+  if (!tier) return { ok: false, message: `需要 1 張${TICKET.names[need - 1]}（商店 ${TICKET.price[need - 1]}G）` };
+  addTickets(ch, tier, -1);
+  return { ok: true, message: `用掉 1 張${TICKET.names[tier - 1]}（剩 ${ticketCount(ch, tier)} 張）` };
 }
 
 /**

@@ -591,7 +591,7 @@ function gatePanel(ch) {
 }
 
 /**
- * 區域需要的入場卷：等級圖示、名稱與持有張數（沒有時標紅）。
+ * 區域需要的入場卷：等級圖示、名稱與持有張數（可用高階抵時註明，都沒有時標紅）。
  * @param {object} ch 角色。
  * @param {string} area 區域代碼。
  * @returns {string} HTML。
@@ -599,7 +599,8 @@ function gatePanel(ch) {
 function ticketNeed(ch, area) {
   const t = village.ticketTier(area);
   const n = village.ticketCount(ch, t);
-  return `<span class="ticket-need${n ? '' : ' lack'}"><img src="${itemDataUrl(`ticket${t}`)}" alt="">每趟 1 張${TICKET.names[t - 1]}・持有 ${n} 張</span>`;
+  const use = village.usableTicket(ch, area);
+  return `<span class="ticket-need${use ? '' : ' lack'}"><img src="${itemDataUrl(`ticket${t}`)}" alt="">每趟 1 張${TICKET.names[t - 1]}・持有 ${n} 張${use > t ? `（可用${TICKET.names[use - 1]}抵）` : ''}</span>`;
 }
 
 /** 地圖上各區域的主題色（區域周圍的暈染）。 */
@@ -726,28 +727,30 @@ async function openMapNode(ch, key) {
   const evo = evoStage
     ? `<p class="evo-note">🔥 直接在 Boss 房間挑戰進化 Boss：血量 ×${EVOLVE.hp}、攻擊 ×${EVOLVE.atk}。打倒後必掉 ${EVOLVE.items} 件等級 +${EVOLVE.levelBonus} 的裝備、2 顆寶石和技能書，金幣 ×${EVOLVE.gold}、經驗 ×${EVOLVE.xp}。</p>`
     : clears >= EVOLVE.clears ? `<p class="evo-note">🔥 打倒 Boss 時有 ${Math.round(EVOLVE.chance * 100)}% 機率復活成進化 Boss（獎勵更好）</p>` : `<p class="muted small">再破關 ${EVOLVE.clears - clears} 次後，Boss 有機會進化。</p>`;
-  // 入場卷：有就出發（用掉 1 張）；沒有但金幣夠時可以「購買並出發」；都沒有時提示到其他遊戲過關拿禮包（禮包一定有入場卷）。
+  // 入場卷：有就出發（用掉 1 張）；沒有但有高階的就用高階的抵（買得到時也可以改用買的）；都沒有但金幣夠時可以「購買並出發」；都沒有時提示到其他遊戲過關拿禮包（禮包一定有入場卷）。
   const tier = village.ticketTier(area);
-  const have = village.ticketCount(ch, tier);
+  const use = village.usableTicket(ch, area);
+  const have = use > 0;
   const price = TICKET.price[tier - 1];
   const pending = store.loadRewards().filter((r) => !app.claimed.includes(r.id)).length;
   // 商店每種入場卷每天限購，今天賣完時不能「購買並出發」，改提示到學習遊戲拿禮包。
   const soldOut = village.ticketShopLeft(ch, tier) <= 0;
   const hint = `<p class="ticket-hint">🎁 ${pending ? `你有 ${pending} 筆獲得紀錄還沒領取，裡面有入場卷！` : learnTicketHint()}</p>`;
   const ticketLine = have
-    ? `<p class="ticket-line"><img src="${itemDataUrl(`ticket${tier}`)}" alt="">出發時用掉 1 張${TICKET.names[tier - 1]}（持有 ${have} 張）</p>`
+    ? `<p class="ticket-line"><img src="${itemDataUrl(`ticket${use}`)}" alt="">${use > tier ? `沒有${TICKET.names[tier - 1]}，改用 1 張${TICKET.names[use - 1]}抵` : `出發時用掉 1 張${TICKET.names[tier - 1]}`}（持有 ${village.ticketCount(ch, use)} 張）</p>`
     : soldOut
       ? `<p class="ticket-line lack"><img src="${itemDataUrl(`ticket${tier}`)}" alt="">需要 1 張${TICKET.names[tier - 1]}（持有 0 張），商店今天的已經賣完</p>${hint}`
       : ch.gold >= price
         ? `<p class="ticket-line lack"><img src="${itemDataUrl(`ticket${tier}`)}" alt="">需要 1 張${TICKET.names[tier - 1]}（持有 0 張），可以花 ${price}G 購買並出發（商店每天限購 ${TICKET.shopDaily} 張）</p>`
         : `<p class="ticket-line lack"><img src="${itemDataUrl(`ticket${tier}`)}" alt="">需要 1 張${TICKET.names[tier - 1]}（持有 0 張），金幣也不足 ${price}G</p>${hint}`;
   const goLabel = have ? '出發' : `購買並出發（${price}G）`;
-  const canGo = have || (!soldOut && ch.gold >= price);
+  const canBuy = !soldOut && ch.gold >= price;
+  const canGo = have || canBuy;
   const stuck = pending ? { label: `領取禮包（${pending}）`, value: 'gift', className: 'primary' } : soldOut ? { label: '知道了', value: false, className: 'primary' } : { label: '前往商店', value: 'shop', className: 'primary' };
   const go = await openModal({
     title,
     html: `${boss}<div class="mini-tiles"><span class="mini-tile"><small>樓層</small><b>${evoStage ? '只有 Boss' : '3＋Boss'}</b></span><span class="mini-tile"><small>${evoStage ? '打倒' : '破關'}</small><b>${clears} 次</b></span><span class="mini-tile"><small>地城等級</small><b>${evoStage ? evoLevel : Math.round(dungeonLevel(area, depth, 0))}</b></span></div>${ticketLine}${evo}${app.run ? '<p class="notice-inline">有探險尚未結束，請先完成或放棄那一趟。</p>' : ''}`,
-    actions: [{ label: '取消', value: false }, canGo ? { label: goLabel, value: true, className: 'primary' } : stuck],
+    actions: [{ label: '取消', value: false }, ...(use > tier && canBuy ? [{ label: `購買並出發（${price}G）`, value: 'buy' }] : []), canGo ? { label: goLabel, value: true, className: 'primary' } : stuck],
   });
   if (go === 'gift') {
     await openRewards(ch);
@@ -760,7 +763,7 @@ async function openMapNode(ch, key) {
     return;
   }
   if (!go || app.run) return;
-  if (!have) {
+  if (!have || go === 'buy') {
     const r = village.buyTicket(ch, tier);
     if (!r.ok) {
       villageMessage(r.message, true);
@@ -1982,7 +1985,7 @@ async function openGoodsCell(ch, kind, id) {
     const t = Number(id);
     const areas = Object.keys(TICKET.area).filter((a) => TICKET.area[a] === t && AREAS[a]).map((a) => AREAS[a].name).join('、');
     title = `${TICKET.names[t - 1]} ×${village.ticketCount(ch, t)}`;
-    html = `<div class="tip-head"><span class="inv-cell stack static"><img src="${itemDataUrl(`ticket${t}`)}" alt=""></span><b>進入地城每一關用掉 1 張</b></div><p>用在：${areas || '—'}。玩學習遊戲每天可以領，也可以在商店購買（每種每天限購 1 張）。</p>`;
+    html = `<div class="tip-head"><span class="inv-cell stack static"><img src="${itemDataUrl(`ticket${t}`)}" alt=""></span><b>進入地城每一關用掉 1 張</b></div><p>用在：${areas || '—'}。${t > 1 ? '沒有較低階的入場卷時，也可以拿這張來抵。' : ''}玩學習遊戲每天可以領，或在商店購買（每種每天限購 1 張）。</p>`;
     go = ['去地城', 'gate'];
   } else {
     const [name, icon, n, text, link] = info[kind];
@@ -2442,7 +2445,7 @@ const INFO = {
   // 入場卷說明：ticket1～ticket5。
   ...Object.fromEntries(TICKET.names.map((name, k) => [`ticket${k + 1}`, {
     title: name,
-    html: `<p>每趟探險出發時用掉 1 張。用在：${Object.keys(TICKET.area).filter((a) => TICKET.area[a] === k + 1).map((a) => AREAS[a].name).join('、')}。</p>
+    html: `<p>每趟探險出發時用掉 1 張。用在：${Object.keys(TICKET.area).filter((a) => TICKET.area[a] === k + 1).map((a) => AREAS[a].name).join('、')}。${k ? '沒有較低階的入場卷時，也可以拿這張來抵。' : ''}</p>
       <ul><li>商店售價 ${TICKET.price[k]}G（解鎖用得到的區域後才會販售，每天限購 ${TICKET.shopDaily} 張）</li><li>每個獎勵禮包都會開出入場卷（依目前進度的等級）</li><li>每天在學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）達標（第一次作答答對 ${PASS_TEXT} 以上），前 ${LEARN_REWARD.dailyTickets.length} 局最多可以領 ${DAILY_TICKET_MAX} 張（依目前進度的等級）</li><li>新角色送 ${TICKET.start} 張銅入場卷</li></ul>
       <p class="muted small">入場卷用完又沒有金幣時，到學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）達標：每天可以領入場卷，第一次過關或第一次全對還有獎勵禮包。</p>`,
   }])),
