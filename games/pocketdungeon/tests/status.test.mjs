@@ -1038,3 +1038,21 @@ test('獲得紀錄：讀取其他遊戲寫入的紀錄（一般遊戲之前的�
   assert.deepEqual(loadRewards().map((r) => r.id), ['idiom:hard:clear']);
   delete globalThis.localStorage;
 });
+
+test('入場卷：高階可以抵低階，先用同等級、再用最接近的高階；低階不能抵高階', () => {
+  const ch = newCharacter('warrior', '測試');
+  ch.tickets = { 1: 1, 3: 1, 5: 2 };
+  assert.equal(v.usableTicket(ch, 'grass'), 1);
+  assert.ok(v.useTicket(ch, 'grass').ok);
+  assert.deepEqual(ch.tickets, { 3: 1, 5: 2 }, '有同等級時先用同等級');
+  const r = v.useTicket(ch, 'grass');
+  assert.ok(r.ok);
+  assert.match(r.message, new RegExp(TICKET.names[2]));
+  assert.deepEqual(ch.tickets, { 5: 2 }, '沒有時用最接近的高階，只扣 1 張');
+  assert.ok(v.useTicket(ch, 'medium').ok);
+  assert.deepEqual(ch.tickets, { 5: 1 });
+  ch.tickets = { 1: 9, 4: 9 };
+  assert.equal(v.usableTicket(ch, 'expert'), 0);
+  assert.equal(v.useTicket(ch, 'expert').ok, false, '低階不能抵高階');
+  assert.deepEqual(ch.tickets, { 1: 9, 4: 9 }, '不能出發時不扣入場卷');
+});
