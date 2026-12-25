@@ -1,9 +1,6 @@
 // 麥克風錄音：以 AudioWorklet 擷取原始取樣（WAV），同時以 MediaRecorder 產生壓縮檔（m4a 等）。
 
-import { measure, toDb, toInt16, wavHeader, downsample, pickFormat } from './audio.js';
-
-/** 存檔波形的最多格數。 */
-const WAVE_POINTS = 600;
+import { measure, toDb, toInt16, wavHeader, downsample, pickFormat, WAVE_POINTS } from './audio.js';
 
 /**
  * 開始錄音。須由使用者點按觸發，會要求麥克風權限。
@@ -119,6 +116,53 @@ export async function startCapture(ctx, onLevel, onLost) {
         wav: new Blob([wavHeader(samples, ctx.sampleRate), ...chunks], { type: 'audio/wav' }),
         packed: pack,
       };
+    },
+  };
+}
+
+/**
+ * 將 WAV 轉成壓縮檔。瀏覽器只能邊播放邊編碼，所以需要與錄音等長的時間；過程不會發出聲音。
+ * @param {AudioContext} ctx 音訊環境。
+ * @param {Blob} wav WAV 檔。
+ * @param {{mime: string, ext: string}} format 格式。
+ * @param {(seconds: number) => void} onProgress 已處理的秒數。
+ * @returns {{done: Promise<{blob: Blob, ext: string} | null>, cancel: () => void}} 結果（取消時為 null）與取消函式。
+ */
+export function convert(ctx, wav, format, onProgress) {
+  const url = URL.createObjectURL(wav);
+  const player = new Audio(url);
+  const source = ctx.createMediaElementSource(player);
+  const output = ctx.createMediaStreamDestination();
+  output.channelCount = 1;
+  source.connect(output);
+  const packer = new MediaRecorder(output.stream, { mimeType: format.mime, audioBitsPerSecond: 128000 });
+  const parts = [];
+  let cancelled = false;
+  const done = new Promise((resolve, reject) => {
+    packer.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    packer.onstop = () => resolve(cancelled ? null : { blob: new Blob(parts, { type: format.mime.split(';')[0] }), ext: format.ext });
+    packer.onerror = () => reject(new Error('瀏覽器無法編碼'));
+    player.onerror = () => reject(new Error('無法讀取錄音'));
+    player.ontimeupdate = () => onProgress(player.currentTime);
+    player.onended = () => packer.state !== 'inactive' && packer.stop();
+    // 切到背景等狀況讓播放中斷時，壓縮檔會不完整，視為失敗。
+    player.onpause = () => {
+      if (!player.ended && !cancelled) reject(new Error('轉檔時被中斷，請讓畫面保持開啟再試一次'));
+    };
+    packer.start(1000);
+    player.play().catch(reject);
+  }).finally(() => {
+    player.pause();
+    if (packer.state !== 'inactive') packer.stop();
+    source.disconnect();
+    URL.revokeObjectURL(url);
+  });
+  return {
+    done,
+    /** 取消轉檔。 */
+    cancel() {
+      cancelled = true;
+      if (packer.state !== 'inactive') packer.stop();
     },
   };
 }

@@ -1,7 +1,8 @@
 // 錄音程式畫面：錄音、播放、即時聲波與分貝、錄音列表、下載與分享。
 
-import { measure, toDb, meterRatio, formatDb, formatTime, formatSize, defaultName, fileName, DB_FLOOR } from './audio.js';
-import { startCapture } from './capture.js';
+import { measure, toDb, meterRatio, formatDb, formatTime, formatSize, defaultName, fileName, buildRecording, pickFormat, DB_FLOOR } from './audio.js';
+import { startCapture, convert } from './capture.js';
+import { createEditor } from './editor.js';
 import { drawLive, drawOverview, LIVE_LIMIT } from './wave.js';
 import { loadAll, save, remove, saveSummary } from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
@@ -19,7 +20,10 @@ const CLIP_DB = -0.5;
  */
 const $ = (id) => document.getElementById(id);
 
-/** 錄音狀態：idle、starting、recording、paused、saving。 */
+/** 匯入檔案的大小上限（位元組）；解碼後會放大約 10 倍。 */
+const MAX_IMPORT = 60e6;
+
+/** 狀態：idle、starting、recording、paused、saving、converting（轉檔）、importing（匯入）。 */
 let mode = 'idle';
 let capture = null;
 let list = [];
@@ -126,14 +130,16 @@ function startTicking() {
 function renderMode() {
   const busy = mode === 'recording' || mode === 'paused';
   $('rec-btn').classList.toggle('active', busy);
-  $('rec-btn').disabled = mode === 'starting' || mode === 'saving';
+  $('rec-btn').disabled = !busy && mode !== 'idle';
+  for (const id of ['edit-btn', 'import-btn', 'delete-btn']) $(id).disabled = mode !== 'idle';
+  $('convert-btn').disabled = mode !== 'idle' && mode !== 'converting';
   $('rec-label').textContent = busy ? '停止並儲存' : mode === 'starting' ? '準備中…' : mode === 'saving' ? '儲存中…' : '開始錄音';
   $('pause-btn').hidden = !busy;
   $('pause-btn').textContent = mode === 'paused' ? '繼續錄音' : '暫停';
   $('play-btn').disabled = mode !== 'idle';
   $('seek').disabled = mode !== 'idle';
   const playing = !audio.paused;
-  $('state').textContent = { recording: '● 錄音中', paused: '錄音已暫停', starting: '等待麥克風', saving: '儲存中' }[mode] || (playing ? '▶ 播放中' : '待命');
+  $('state').textContent = { recording: '● 錄音中', paused: '錄音已暫停', starting: '等待麥克風', saving: '儲存中', converting: '轉檔中', importing: '匯入中' }[mode] || (playing ? '▶ 播放中' : '待命');
   $('state').classList.toggle('rec', mode === 'recording');
 }
 
@@ -220,25 +226,99 @@ async function stopRecording(message = '') {
       notice('沒有錄到聲音。');
       return;
     }
-    const now = new Date();
-    const rec = { id: `${now.getTime()}`, name: defaultName(now), at: now.getTime(), ...data };
-    list.unshift(rec);
-    select(rec);
-    try {
-      await save(rec);
-      saveSummary(list);
-      notice(message);
-      // 請瀏覽器不要在空間不足時自動清除錄音。
-      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-    } catch {
-      rec.unsaved = true;
-      renderList();
-      notice('錄音無法存入這個瀏覽器（空間不足或私密瀏覽），關閉頁面後會消失，請立即下載。');
-    }
+    notice(message);
+    await addRecording(data, defaultName(new Date()));
   } catch (e) {
     notice(`錄音儲存失敗（${e.message}）。`);
   } finally {
     setMode('idle');
+  }
+}
+
+/**
+ * 加入一段新錄音、選取並存檔；存檔失敗時保留到關閉頁面為止。
+ * @param {object} data 錄音內容。
+ * @param {string} name 名稱。
+ */
+async function addRecording(data, name) {
+  const at = Date.now();
+  const rec = { id: `${at}`, name, at, ...data };
+  list.unshift(rec);
+  select(rec);
+  try {
+    await save(rec);
+    saveSummary(list);
+    // 請瀏覽器不要在空間不足時自動清除錄音。
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  } catch {
+    rec.unsaved = true;
+    renderList();
+    notice('錄音無法存入這個瀏覽器（空間不足或私密瀏覽），關閉頁面後會消失，請立即下載。');
+  }
+}
+
+/**
+ * 匯入音檔：解碼並混成單聲道，存成新錄音。
+ * @param {File} file 音檔。
+ */
+async function importFile(file) {
+  if (mode !== 'idle') return;
+  notice('');
+  if (file.size > MAX_IMPORT) {
+    notice(`檔案太大（${formatSize(file.size)}），上限為 ${formatSize(MAX_IMPORT)}。`);
+    return;
+  }
+  audio.pause();
+  setMode('importing');
+  try {
+    ensureContext();
+    const decoded = await ctx.decodeAudioData(await file.arrayBuffer());
+    if (decoded.duration > MAX_SECONDS) throw new Error('長度超過 30 分鐘');
+    const mono = new Float32Array(decoded.length);
+    for (let c = 0; c < decoded.numberOfChannels; c++) {
+      const channel = decoded.getChannelData(c);
+      for (let i = 0; i < mono.length; i++) mono[i] += channel[i] / decoded.numberOfChannels;
+    }
+    await addRecording(buildRecording(mono, decoded.sampleRate), file.name.replace(/\.[^.]+$/, '').slice(0, 60) || defaultName(new Date()));
+  } catch (e) {
+    notice(e.name === 'EncodingError' ? '無法讀取這個音檔，請改用 WAV、MP3 或 M4A。' : `無法匯入（${e.message}）。`);
+  } finally {
+    setMode('idle');
+  }
+}
+
+/** 這個瀏覽器可產生的壓縮格式；不支援時為 null。 */
+const packFormat = window.MediaRecorder ? pickFormat((t) => MediaRecorder.isTypeSupported(t)) : null;
+let cancelConvert = null;
+
+/** 將沒有壓縮檔的錄音（編輯結果、匯入的檔案）轉成 M4A；轉檔中再按一次則取消。 */
+async function convertSelected() {
+  if (cancelConvert) {
+    cancelConvert();
+    return;
+  }
+  const rec = selected;
+  if (mode !== 'idle' || !packFormat) return;
+  audio.pause();
+  notice('');
+  setMode('converting');
+  ensureContext();
+  const job = convert(ctx, rec.wav, packFormat, (seconds) => {
+    if (rec === selected) $('convert-btn').textContent = `取消轉檔（${Math.min(99, Math.floor((seconds / rec.seconds) * 100))}%）`;
+  });
+  cancelConvert = job.cancel;
+  try {
+    const packed = await job.done;
+    if (packed) {
+      rec.packed = packed;
+      if (!rec.unsaved) await save(rec);
+    }
+  } catch (e) {
+    notice(`轉檔失敗（${e.message}）。`);
+  } finally {
+    cancelConvert = null;
+    setMode('idle');
+    if (selected) renderFiles(selected);
   }
 }
 
@@ -267,6 +347,25 @@ function renderPosition() {
 }
 
 /**
+ * 更新下載、轉檔與分享按鈕。
+ * @param {object} rec 錄音。
+ */
+function renderFiles(rec) {
+  $('wav-btn').textContent = `下載 WAV・${formatSize(rec.wav.size)}`;
+  $('packed-btn').hidden = !rec.packed;
+  if (rec.packed) $('packed-btn').textContent = `下載 ${rec.packed.ext.toUpperCase()}・${formatSize(rec.packed.blob.size)}`;
+  $('convert-btn').hidden = !!rec.packed || !packFormat;
+  if (packFormat) $('convert-btn').textContent = `轉成 ${packFormat.ext.toUpperCase()}・約 ${formatTime(rec.seconds)}`;
+  $('share-btn').hidden = !(navigator.canShare && navigator.canShare({ files: [shareFile(rec)] }));
+}
+
+/** 將播放速度套用到播放器；換錄音時瀏覽器會重設速度。 */
+function applyRate() {
+  audio.defaultPlaybackRate = Number($('rate').value);
+  audio.playbackRate = audio.defaultPlaybackRate;
+}
+
+/**
  * 選取要播放的錄音並載入播放器。
  * @param {object | null} rec 錄音；null 表示沒有錄音。
  */
@@ -282,10 +381,7 @@ function select(rec) {
     $('player-name').textContent = rec.name;
     $('player-info').textContent = `平均 ${formatDb(rec.avgDb)}・最大 ${formatDb(rec.maxDb)} dBFS`;
     $('seek').max = String(rec.seconds);
-    $('wav-btn').textContent = `下載 WAV・${formatSize(rec.wav.size)}`;
-    $('packed-btn').hidden = !rec.packed;
-    if (rec.packed) $('packed-btn').textContent = `下載 ${rec.packed.ext.toUpperCase()}・${formatSize(rec.packed.blob.size)}`;
-    $('share-btn').hidden = !(navigator.canShare && navigator.canShare({ files: [shareFile(rec)] }));
+    renderFiles(rec);
     renderPosition();
   }
   renderList();
@@ -333,7 +429,7 @@ function renderList() {
     btn.lastChild.textContent = `${formatTime(rec.seconds)}・${new Date(rec.at).toLocaleString('zh-TW', { dateStyle: 'short', timeStyle: 'short' })}${rec.unsaved ? '・⚠ 尚未儲存' : ''}`;
     if (rec === selected) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => {
-      if (rec !== selected) select(rec);
+      if (rec !== selected && mode === 'idle') select(rec);
     });
     li.append(btn);
     ul.append(li);
@@ -400,6 +496,38 @@ async function removeSelected() {
   else renderList();
 }
 
+const editor = createEditor({
+  /** @returns {{ctx: AudioContext, analyser: AnalyserNode}} 可播放的音訊環境。 */
+  audio() {
+    setSession('playback');
+    ensureContext();
+    return { ctx, analyser };
+  },
+  notice,
+  save: addRecording,
+  download,
+  /** 回到錄音列表。 */
+  onClose() {
+    $('home').hidden = false;
+    window.scrollTo(0, 0);
+    if (selected) renderPosition();
+  },
+});
+
+/** 以編輯畫面開啟目前選取的錄音。 */
+async function openEditor() {
+  if (mode !== 'idle') return;
+  audio.pause();
+  notice('');
+  try {
+    $('home').hidden = true;
+    await editor.open(selected);
+  } catch (e) {
+    $('home').hidden = false;
+    notice(`無法開啟（${e.message}）。`);
+  }
+}
+
 /** 綁定所有事件。 */
 function bindEvents() {
   $('rec-btn').addEventListener('click', () => (mode === 'idle' ? startRecording() : stopRecording()));
@@ -413,6 +541,15 @@ function bindEvents() {
   audio.addEventListener('seeked', renderPosition);
   $('wav-btn').addEventListener('click', () => download(selected.wav, fileName(selected.name, 'wav')));
   $('packed-btn').addEventListener('click', () => download(selected.packed.blob, fileName(selected.name, selected.packed.ext)));
+  $('convert-btn').addEventListener('click', convertSelected);
+  $('edit-btn').addEventListener('click', openEditor);
+  $('rate').addEventListener('change', applyRate);
+  $('import-btn').addEventListener('click', () => $('import-file').click());
+  $('import-file').addEventListener('change', () => {
+    const [file] = $('import-file').files;
+    $('import-file').value = '';
+    if (file) importFile(file);
+  });
   $('share-btn').addEventListener('click', () => navigator.share({ files: [shareFile(selected)] }).catch(() => {}));
   $('rename-btn').addEventListener('click', rename);
   $('delete-btn').addEventListener('click', removeSelected);
@@ -423,7 +560,7 @@ function bindEvents() {
     } else if (mode === 'recording' || mode === 'paused') keepAwake();
   });
   window.addEventListener('beforeunload', (e) => {
-    if (mode !== 'idle' || list.some((r) => r.unsaved)) e.preventDefault();
+    if (mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved)) e.preventDefault();
   });
   new ResizeObserver(() => {
     renderLive();
@@ -435,10 +572,11 @@ function bindEvents() {
 async function init() {
   const play = trackPlay('recorder');
   setupShell('recorder', () => {
-    const ok = mode === 'idle';
-    if (!ok) notice('錄音中無法更新，請先停止錄音。');
+    const ok = mode === 'idle' && !editor.isDirty();
+    if (!ok) notice('請先停止錄音或另存編輯結果，再更新。');
     return ok;
   });
+  if (window.history.state === 'editor') window.history.replaceState(null, '');
   bindEvents();
   renderMode();
   guardFreeze({
@@ -446,6 +584,7 @@ async function init() {
     onLock: () => {
       play.flush();
       audio.pause();
+      editor.stop();
       stopRecording();
     },
     onUnlock: play.resume,

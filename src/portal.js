@@ -26,7 +26,7 @@ const GAMES = [
   { dir: 'social', title: '社會科學', desc: '國小到國中歷史、地理與公民，預習與複習', tags: [['layers', '小三到國中'], ['book', '知識卡・今日複習']], reward: true },
   { dir: 'codebreaker', title: '密碼偵探', desc: '看回饋推理，破解保險箱的顏色密碼', tags: [['layers', '4 種難度'], ['lock', '推理回顧']] },
   { dir: 'calc', title: '計算機', desc: '四則運算、括號與百分比', tags: [['calc', '即時結果'], ['clock', '計算紀錄']], tool: true },
-  { dir: 'recorder', title: '錄音程式', desc: '錄音、播放，看聲波與分貝', tags: [['mic', '聲波・分貝'], ['download', 'WAV・M4A']], tool: true },
+  { dir: 'recorder', title: '錄音程式', desc: '錄音、聲音分析與剪輯，看聲波與分貝', tags: [['mic', '分析・降噪'], ['download', 'WAV・M4A']], tool: true },
 ];
 
 /** 難度代碼與名稱，依由易到難排列。 */

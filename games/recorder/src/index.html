@@ -27,9 +27,105 @@
     <h1>錄音程式</h1>
     <button type="button" id="theme-btn"></button>
   </header>
-  <main>
-    <p id="notice" class="notice" role="alert" hidden></p>
+  <p id="notice" class="notice" role="alert" hidden></p>
 
+  <main id="ed-screen" class="editor" hidden>
+    <div class="row">
+      <button type="button" id="ed-back">‹ 返回</button>
+      <button type="button" id="ed-save" class="primary">另存新錄音</button>
+    </div>
+    <h2 id="ed-name" class="ed-name"></h2>
+    <label id="ed-part-row" class="field" hidden>較長的錄音分段開啟<select id="ed-part"></select></label>
+    <div id="ed-panel" class="ed-panel">
+      <section class="card" aria-label="波形">
+        <div class="row">
+          <div class="seg">
+            <button type="button" id="ed-show-wave" aria-pressed="true">波形</button>
+            <button type="button" id="ed-show-gram" aria-pressed="false">聲譜圖</button>
+          </div>
+          <select id="ed-max-hz" aria-label="聲譜圖最高頻率" hidden>
+            <option value="8000">到 8 kHz</option>
+            <option value="20000">到 20 kHz</option>
+            <option value="4000">到 4 kHz</option>
+          </select>
+        </div>
+        <canvas id="ed-canvas" role="img" aria-label="波形：點一下移動游標，左右拖曳選取範圍"></canvas>
+        <input type="range" id="ed-pan" min="0" step="1" aria-label="捲動波形">
+        <div class="tools">
+          <button type="button" id="ed-zoom-in">＋ 放大</button>
+          <button type="button" id="ed-zoom-out">− 縮小</button>
+          <button type="button" id="ed-zoom-sel">看選取</button>
+          <button type="button" id="ed-zoom-all">看全部</button>
+        </div>
+        <div class="row">
+          <button type="button" id="ed-play" class="primary">▶ 播放</button>
+          <span id="ed-db" class="play-db" aria-label="播放分貝"></span>
+          <span id="ed-position" class="position"></span>
+        </div>
+        <div class="range-row">
+          <label class="field">起點（秒）<input type="number" id="ed-from" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="field">終點（秒）<input type="number" id="ed-to" min="0" step="0.01" inputmode="decimal"></label>
+          <button type="button" id="ed-all">全選</button>
+        </div>
+        <p id="ed-sel-text" class="info"></p>
+      </section>
+
+      <section class="card">
+        <div class="seg" role="tablist" aria-label="功能">
+          <button type="button" id="ed-tab-analysis" role="tab" aria-controls="ed-panel-analysis" aria-selected="true">分析</button>
+          <button type="button" id="ed-tab-edit" role="tab" aria-controls="ed-panel-edit" aria-selected="false">編輯</button>
+          <button type="button" id="ed-tab-effect" role="tab" aria-controls="ed-panel-effect" aria-selected="false">效果</button>
+        </div>
+        <div id="ed-panel-analysis" class="stack" role="tabpanel" aria-labelledby="ed-tab-analysis">
+          <label class="field">分析項目<select id="ed-analysis">
+            <option value="inspect">完整健檢（雜訊、消波、前景／背景）</option>
+            <option value="layers">前景與背景</option>
+            <option value="spectrum">頻譜分析</option>
+            <option value="stats">音量統計</option>
+            <option value="clipping">尋找消波</option>
+            <option value="sounds">標記有聲段</option>
+            <option value="silences">標記靜音段</option>
+            <option value="beats">尋找節拍</option>
+            <option value="contrast">對比（手動指定前景／背景）</option>
+          </select></label>
+          <label id="ed-fft-row" class="field">頻率解析度（FFT）<select id="ed-fft">
+            <option value="4096">4096（一般）</option>
+            <option value="1024">1024（粗）</option>
+            <option value="2048">2048</option>
+            <option value="8192">8192</option>
+            <option value="16384">16384（細）</option>
+          </select></label>
+          <div id="ed-analysis-params" class="params"></div>
+          <button type="button" id="ed-analyze" class="primary">開始分析</button>
+          <div id="ed-result" class="stack" aria-live="polite"></div>
+        </div>
+        <div id="ed-panel-edit" class="tools" role="tabpanel" aria-labelledby="ed-tab-edit" hidden>
+          <button type="button" id="ed-undo">復原</button>
+          <button type="button" id="ed-redo">重做</button>
+          <button type="button" id="ed-cut">剪下</button>
+          <button type="button" id="ed-copy">複製</button>
+          <button type="button" id="ed-paste">貼上</button>
+          <button type="button" id="ed-delete">刪除</button>
+          <button type="button" id="ed-trim">只留選取</button>
+          <button type="button" id="ed-silence">靜音</button>
+          <button type="button" id="ed-export">下載 WAV</button>
+        </div>
+        <div id="ed-panel-effect" class="stack" role="tabpanel" aria-labelledby="ed-tab-effect" hidden>
+          <label class="field">效果<select id="ed-effect"></select></label>
+          <p id="ed-effect-help" class="info"></p>
+          <div id="ed-profile" class="row">
+            <button type="button" id="ed-profile-btn">取得噪音樣本</button>
+            <span id="ed-profile-state" class="info"></span>
+          </div>
+          <div id="ed-effect-params" class="params"></div>
+          <button type="button" id="ed-apply" class="primary">套用</button>
+        </div>
+      </section>
+    </div>
+    <p id="ed-busy" class="busy" role="status" hidden>處理中…</p>
+  </main>
+
+  <main id="home">
     <section class="card" aria-label="錄音與即時聲波">
       <div class="row">
         <span id="state" class="state" role="status">待命</span>
@@ -61,12 +157,22 @@
       </div>
       <div class="row">
         <button type="button" id="play-btn">▶ 播放</button>
+        <select id="rate" aria-label="播放速度">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+        </select>
         <span id="play-db" class="play-db" aria-label="播放分貝"></span>
         <span id="position" class="position"></span>
       </div>
+      <button type="button" id="edit-btn">分析與編輯</button>
       <div class="files">
         <button type="button" id="wav-btn"></button>
         <button type="button" id="packed-btn"></button>
+        <button type="button" id="convert-btn"></button>
       </div>
       <div class="manage">
         <button type="button" id="share-btn" hidden>分享</button>
@@ -76,7 +182,11 @@
     </section>
 
     <section class="card">
-      <h2 id="list-title">我的錄音</h2>
+      <div class="row">
+        <h2 id="list-title">我的錄音</h2>
+        <button type="button" id="import-btn">匯入音檔</button>
+        <input type="file" id="import-file" accept="audio/*,.m4a,.wav,.mp3" hidden>
+      </div>
       <p id="list-empty" class="info" hidden>還沒有錄音，按「開始錄音」錄下第一段。</p>
       <ul id="list" class="list"></ul>
       <p class="hint">錄音只存在這台裝置的瀏覽器，清除網站資料會一起刪除，重要的錄音請下載保存。</p>

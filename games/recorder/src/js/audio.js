@@ -167,3 +167,41 @@ export function fileName(name, ext) {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
   return `${safe || '錄音'}.${ext}`;
 }
+
+/** 存檔波形的最多格數。 */
+export const WAVE_POINTS = 600;
+
+/**
+ * 由整段取樣建立錄音內容（WAV、波形與音量），供編輯結果與匯入的音檔使用。
+ * @param {Float32Array} samples 取樣值。
+ * @param {number} rate 取樣率。
+ * @returns {{seconds: number, peaks: number[], maxDb: number, avgDb: number, wav: Blob, packed: null}} 錄音內容。
+ */
+export function buildRecording(samples, rate) {
+  const levels = [];
+  for (let i = 0; i < samples.length; i += 1024) levels.push(measure(samples.subarray(i, i + 1024)).peak);
+  const { peak, power } = measure(samples);
+  return {
+    seconds: samples.length / rate,
+    peaks: downsample(levels, WAVE_POINTS).map((p) => Math.round(p * 1000) / 1000),
+    maxDb: toDb(peak),
+    avgDb: toDb(Math.sqrt(power)),
+    wav: new Blob([wavHeader(samples.length, rate), toInt16(samples)], { type: 'audio/wav' }),
+    packed: null,
+  };
+}
+
+/**
+ * 讀取本程式產生的 WAV（單聲道 16 位元）的一段。
+ * @param {Blob} wav WAV 檔。
+ * @param {number} [from=0] 起點秒數。
+ * @param {number} [seconds=Infinity] 最多讀取秒數。
+ * @returns {Promise<{samples: Float32Array, rate: number}>} 取樣值與取樣率。
+ */
+export async function readWav(wav, from = 0, seconds = Infinity) {
+  const rate = new DataView(await wav.slice(0, 44).arrayBuffer()).getUint32(24, true);
+  const start = 44 + Math.round(from * rate) * 2;
+  const end = Math.min(wav.size, start + Math.round(seconds * rate) * 2);
+  const ints = new Int16Array(await wav.slice(start, end).arrayBuffer());
+  return { samples: Float32Array.from(ints, (v) => v / (v < 0 ? 32768 : 32767)), rate };
+}

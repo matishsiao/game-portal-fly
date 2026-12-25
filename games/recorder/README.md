@@ -1,6 +1,6 @@
 # 離線錄音程式
 
-可離線使用的錄音程式：錄音、播放、即時聲波與分貝，下載 WAV 或 M4A。規格見 [spec.md](spec.md)，共通要求見 [`games/spec.md`](../spec.md)。
+可離線使用的錄音程式：錄音、播放、即時聲波與分貝，下載 WAV 或 M4A；可分析聲音（雜訊、消波、前景／背景、頻譜、聲譜圖等）並編輯。規格見 [spec.md](spec.md)，共通要求見 [`games/spec.md`](../spec.md)。
 
 ## 指令
 
@@ -25,6 +25,10 @@ src/
   js/capture.js         麥克風錄音（AudioWorklet 與 MediaRecorder）
   js/capture-worklet.js 音訊擷取 AudioWorklet
   js/wave.js            聲波繪製
+  js/editor.js          分析與編輯畫面
+  js/edit.js            可復原的編輯緩衝（純邏輯）
+  js/dsp.js             分析與效果的運算（純邏輯）
+  js/dsp-worker.js      在背景執行 dsp.js
   js/storage.js         IndexedDB 錄音檔與大廳摘要
   js/shell.js           工具共用外殼：主題、返回大廳、離線狀態（與另一個工具逐字相同）
   js/playlog.js         遊玩歷程與帳號凍結（大廳 src/playlog.js 的複本）

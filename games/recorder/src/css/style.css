@@ -5,18 +5,21 @@
   --accent-ring: #d98bbb;
   --wave: #a8457f;
   --wave-rest: #c4c9d5;
+  --select: #f3d3e6;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --wave: #ec8ac2;
     --wave-rest: #4d566a;
+    --select: #5a3350;
   }
 }
 
 :root[data-theme="dark"] {
   --wave: #ec8ac2;
   --wave-rest: #4d566a;
+  --select: #5a3350;
 }
 
 main {
@@ -49,7 +52,12 @@ main {
 }
 
 .notice {
-  margin: 0;
+  position: sticky;
+  top: calc(8px + env(safe-area-inset-top));
+  z-index: 5;
+  width: calc(100% - 32px);
+  max-width: 528px;
+  margin: 12px auto 0;
   padding: 10px 14px;
   border-radius: 12px;
   background: #ffe9b8;
@@ -207,7 +215,11 @@ canvas {
 }
 
 #play-btn {
-  min-width: 112px;
+  min-width: 104px;
+}
+
+#play-btn,
+.primary {
   background: linear-gradient(135deg, var(--main-1), var(--main-2));
   color: #fff;
 }
@@ -263,4 +275,224 @@ canvas {
 .list small {
   color: var(--muted);
   font-weight: 400;
+}
+
+/* ---------- 分析與編輯 ---------- */
+
+select,
+input[type="number"] {
+  min-height: 44px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.ed-name {
+  margin: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.ed-panel,
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* 垂直滑動捲動頁面，水平拖曳選取範圍。 */
+#ed-canvas {
+  height: 200px;
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: text;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#ed-pan {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: var(--wave);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.field select,
+.field input,
+.params input {
+  width: 100%;
+  font-size: 16px;
+}
+
+.range-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.params {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.params:empty {
+  display: none;
+}
+
+.params label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+#ed-panel-edit {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tools button {
+  padding: 0 4px;
+  font-size: 15px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.seg {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.seg button {
+  flex: 1;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+}
+
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.plot {
+  height: 200px;
+  touch-action: pan-y;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.advice {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.advice p {
+  margin: 0;
+}
+
+.advice button {
+  justify-self: start;
+  background: var(--surface);
+}
+
+.ranges summary {
+  min-height: 44px;
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ranges summary::after {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border-radius: 3px;
+  background: var(--kind);
+  content: "";
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.chips button {
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.busy {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 6;
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 900px) {
+  main.editor {
+    max-width: 960px;
+  }
 }
