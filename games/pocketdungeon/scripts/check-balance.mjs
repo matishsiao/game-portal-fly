@@ -1,4 +1,4 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，以及每趟的強化石產出。
 // 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
 
 import { availableParallelism } from 'node:os';
@@ -191,6 +191,22 @@ const ALL = Object.keys(CLASSES);
     if (GENTLE.includes(area) && stand < 0.9) problems.push(`${AREAS[area].name} Boss 不閃避的勝率 ${percent(stand)} < 90%（前幾區要好上手）`);
     if (HARSH.includes(area) && stand > 0.7) problems.push(`${AREAS[area].name} Boss 不閃避的勝率 ${percent(stand)} > 70%（站著不動不該過關）`);
     if (HARSH.includes(area) && (hit < 0.17 || hit > 0.3)) problems.push(`${AREAS[area].name} Boss 最重一擊 ${percent(hit)} HP（應為 17%～30%，約 4～6 下倒下）`);
+  }
+}
+
+// 6. 強化石產出：從第一層打完整趟，破關平均約 3～4 顆，不能多到用不完，也不能少到無法強化。
+{
+  /** 每個職業、每個區域的模擬趟數。 */
+  const runs = 6;
+  /** 每趟平均顆數的範圍。 */
+  const [LOW, HIGH] = [2.5, 4.5];
+  const list = await simulateAll(['medium', 'expert'].flatMap((area) => ALL.map((cls) => ({ kind: 'loot', cls, area, depth: 1, skill: 0.9, runs }))));
+  for (const area of ['medium', 'expert']) {
+    const rows = list.filter((r) => r.area === area && r.won);
+    const won = rows.reduce((a, r) => a + r.won, 0);
+    const mean = (key) => rows.reduce((a, r) => a + r[key] * r.won, 0) / Math.max(1, won);
+    console.log(`${AREAS[area].name} 每趟掉落（破關 ${won} 趟平均）：強化石 ${mean('stones').toFixed(1)} 顆、金幣 ${Math.round(mean('gold'))}G`);
+    if (mean('stones') < LOW || mean('stones') > HIGH) problems.push(`${AREAS[area].name} 每趟強化石 ${mean('stones').toFixed(1)} 顆（應為 ${LOW}～${HIGH}）`);
   }
 }
 

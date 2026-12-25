@@ -3,7 +3,7 @@
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
-import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
+import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
 import { heroDataUrl, itemDataUrl, monsterDataUrl, itemArt, itemIconName, SLOT_ICONS } from './pd/sprites.js';
@@ -1753,6 +1753,10 @@ function smithPanel(ch) {
   const stoneU = village.stoneCount(ch, 'upgrade');
   const rows = list.length ? list.map((it) => {
     const worn = wornTag(ch, it);
+    if (app.smithTab === 'reforge') {
+      const c = reforgeCost(it);
+      return `<div class="shop-row smith-row">${itemHtml(it)}${worn}<div class="smith-btns"><button type="button" class="buy-btn${stoneE < c.stones || ch.gold < c.gold ? ' short' : ''}" data-reforge="${it.id}">重鑄<small>強化石 ${c.stones}・${c.gold}G</small></button></div></div>`;
+    }
     // 強化：強化石與金幣、成功率；升級：升級石與金幣、升級後的等級（已達角色等級時不能升級）。
     let enh;
     if (it.enhance >= ENHANCE.max) enh = `<span class="muted small">已達 +${ENHANCE.max}</span>`;
@@ -1772,9 +1776,12 @@ function smithPanel(ch) {
   }).join('') : '<p class="muted">還沒有可以強化的裝備。</p>';
   // 強化石與升級石的持有數量。
   const stones = ['enhance', 'upgrade'].map((k) => `<span class="inv-cell stack static" title="${STONES[k].name}"><img src="${itemDataUrl(`${k}Stone`)}" alt="${STONES[k].name}"><b class="cell-count">${village.stoneCount(ch, k)}</b><small class="cell-name">${STONES[k].name}</small></span>`).join('');
-  // 子頁面：製作、強化。
-  const tabs = [['craft', '製作'], ['enhance', '強化・升級']].map(([k, name]) => `<button type="button" role="tab" data-smith-tab="${k}" aria-selected="${app.smithTab === k}">${name}</button>`).join('');
-  const body = app.smithTab === 'enhance'
+  // 子頁面：製作、強化、重鑄。
+  const tabs = [['craft', '製作'], ['enhance', '強化・升級'], ['reforge', '重鑄']].map(([k, name]) => `<button type="button" role="tab" data-smith-tab="${k}" aria-selected="${app.smithTab === k}">${name}</button>`).join('');
+  const body = app.smithTab === 'reforge'
+    ? `<div class="inv-grid craft-grid">${stones}</div>
+    <p class="muted small">重鑄：重新隨機裝備的款式、屬性與武器附帶的異常狀態，等級、稀有度、強化值與寶石都不變。看過結果再決定要不要換，不喜歡可以保留原本的（強化石與金幣不退）。</p>${rows}`
+    : app.smithTab === 'enhance'
     ? `<div class="inv-grid craft-grid">${stones}</div>
     <p class="muted small">強化：每級主屬性 +8%，每次消耗強化石與金幣；+6 起可能失敗，失敗時強化值不變，強化石與金幣照樣消耗。<br>
     升級：消耗升級石與金幣，裝備等級 +${UPGRADE.step} 級（最高到角色等級），基礎屬性依新等級提升，強化值與寶石保留，一定成功。<br>
@@ -1782,7 +1789,7 @@ function smithPanel(ch) {
     : `<h3>材料</h3><div class="inv-grid craft-grid">${mats}</div>
     <h3>製作書 <small class="muted">（點製作書選品質合成）</small></h3><div class="inv-grid craft-grid">${craft}</div>
     <p class="muted small">製作書 1 本＋同品質材料 ${CRAFT.cost} 個，做出保證該品質、等級為角色等級的裝備。材料來自分解裝備（在倉庫點裝備選「分解」）；製作書從打怪、寶箱或商店取得。</p>`;
-  return `<div class="sub-tabs" role="tablist">${tabs}</div>${body}`;
+  return `<div class="sub-tabs smith-tabs" role="tablist">${tabs}</div>${body}`;
 }
 
 /**
@@ -2734,6 +2741,7 @@ async function onVillageClick(e) {
   else if (d.skillUp) r = skills.upgradeSkill(ch, d.skillUp);
   else if (d.skillSlot !== undefined) r = skills.equipSkill(ch, d.skill, Number(d.skillSlot));
   else if (d.skillReset) r = skills.resetSkills(ch);
+  else if (d.reforge) r = await openReforge(ch, d.reforge);
   else if (d.enhance) r = village.enhance(ch, d.enhance, Math.random);
   else if (d.upgrade) r = village.upgradeItem(ch, d.upgrade);
   else if (d.rebirth) {
@@ -2893,6 +2901,34 @@ async function openRewards(ch) {
   const parts = [gifts ? `${gifts} 個獎勵禮包（到倉庫開啟）` : '', tickets ? `${tickets} 張${TICKET.names[tier - 1]}` : '', gold ? `${gold}G` : ''].filter(Boolean).join('、');
   villageMessage(got === pending.length ? `領取了 ${parts}` : `背包已滿，領取了 ${got}／${pending.length} 筆：${parts}`, got < pending.length);
   renderVillage();
+}
+
+/**
+ * 重鑄裝備：扣除材料後並列原本與新的結果，讓玩家選擇保留、換成新的或再重鑄一次。每次扣除後立即存檔。
+ * @param {object} ch 角色（會被修改）。
+ * @param {string} id 裝備 id。
+ * @returns {Promise<{ok: boolean, message: string}>} 結果。
+ */
+async function openReforge(ch, id) {
+  for (;;) {
+    const r = village.reforge(ch, id, Math.random);
+    if (!r.ok) return r;
+    await store.saveProgress(ch);
+    const c = reforgeCost(r.item);
+    const again = village.stoneCount(ch, 'enhance') >= c.stones && ch.gold >= c.gold;
+    const act = await openModal({
+      title: '重鑄結果',
+      html: `<h3>原本</h3>${itemHtml(r.item)}<h3>重鑄後</h3>${itemHtml(r.next)}<p class="muted small">持有強化石 ${village.stoneCount(ch, 'enhance')} 顆、${ch.gold}G。</p>`,
+      actions: [
+        { label: '保留原本', value: 'keep' },
+        ...(again ? [{ label: `再重鑄（${c.gold}G）`, value: 'again' }] : []),
+        { label: '換成新的', value: 'use', className: 'primary' },
+      ],
+      dismissValue: 'keep',
+    });
+    if (act === 'use') return village.applyReforge(ch, r.next);
+    if (act !== 'again') return { ok: true, message: `保留原本的${r.item.name}` };
+  }
 }
 
 /**

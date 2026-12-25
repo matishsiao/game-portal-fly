@@ -4,18 +4,18 @@
 import { AREAS, AREA_KEYS, LIMITS, MAX_DEPTH, RARITIES, ENHANCE, EQUIP_SLOTS, SHARED_SLOTS, CLASSES, REBIRTH, GEMS, GEM_RULES, MATERIALS, CRAFT, ITEM_SLOTS, BAG_EXPAND, SKILL_BOOK, GIFT, TICKET, STONES } from './data.js';
 import { giftHome } from './home.js';
 import { learnBook, SKILLS, bookSkillIds, passiveBonus } from './skills.js';
-import { makeItem, itemValue, sellPrice, enhanceCost, tryEnhance, enhanceStones, upgradeTarget, upgradeCost, setItemLevel, rollRarity, dungeonLevel, levelCap, parseGem, gemName, socketCount, weaponHands, characterStats, powerScore } from './rules.js';
+import { makeItem, itemValue, sellPrice, enhanceCost, tryEnhance, enhanceStones, upgradeTarget, upgradeCost, setItemLevel, reforgeCost, reforgeItem, rollRarity, dungeonLevel, levelCap, parseGem, gemName, socketCount, weaponHands, characterStats, powerScore } from './rules.js';
 
 /** 商店一次陳列的裝備數。 */
 export const SHOP_SIZE = 8;
 
 /**
- * 角色目前可挑戰的最高地城等級（決定商店裝備的等級）。
+ * 商店裝備的等級：跟著角色等級（轉職後最高 Lv.60）。
  * @param {object} ch 角色。
  * @returns {number} 等級。
  */
 function shopLevel(ch) {
-  return Math.max(1, Math.min(ch.level, 30));
+  return Math.max(1, ch.level);
 }
 
 /**
@@ -1039,6 +1039,40 @@ export function upgradeItem(ch, id) {
   const from = item.level;
   setItemLevel(item, to);
   return { ok: true, message: `升級成功：${item.name} Lv.${from} → Lv.${to}` };
+}
+
+/**
+ * 在鐵匠重鑄裝備：先扣強化石與金幣，回傳新的結果；角色的裝備還沒改變，玩家決定採用時再呼叫 applyReforge。
+ * @param {object} ch 角色（會被修改）。
+ * @param {string} id 裝備 id（背包或裝備欄）。
+ * @param {() => number} rng 亂數函式。
+ * @returns {{ok: boolean, message: string, item?: object, next?: object}} 結果；item 為原本的裝備，next 為重鑄後的裝備。
+ */
+export function reforge(ch, id, rng) {
+  const found = findItem(ch, id);
+  if (!found) return { ok: false, message: '找不到這件裝備' };
+  const cost = reforgeCost(found.item);
+  const have = stoneCount(ch, 'enhance');
+  if (have < cost.stones) return { ok: false, message: `強化石不足（需要 ${cost.stones} 顆，持有 ${have} 顆）` };
+  if (ch.gold < cost.gold) return { ok: false, message: `金幣不足（需要 ${cost.gold}G）` };
+  ch.gold -= cost.gold;
+  addStones(ch, 'enhance', -cost.stones);
+  return { ok: true, message: '重鑄完成', item: found.item, next: reforgeItem(found.item, rng) };
+}
+
+/**
+ * 採用重鑄結果：原本的裝備換成新的款式與屬性（強化值、寶石與所在的欄位不變）。
+ * @param {object} ch 角色（會被修改）。
+ * @param {object} next 重鑄後的裝備（見 reforge）。
+ * @returns {{ok: boolean, message: string}} 結果。
+ */
+export function applyReforge(ch, next) {
+  const found = findItem(ch, next.id);
+  if (!found) return { ok: false, message: '找不到這件裝備' };
+  const { item } = found;
+  for (const k of ['variant', 'status']) delete item[k];
+  Object.assign(item, { name: next.name, stats: next.stats }, next.variant ? { variant: next.variant } : {}, next.status ? { status: next.status } : {});
+  return { ok: true, message: `重鑄成功：${item.name}` };
 }
 
 /**

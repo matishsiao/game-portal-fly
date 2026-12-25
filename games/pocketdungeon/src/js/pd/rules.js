@@ -1,6 +1,6 @@
 // 成長與裝備規則（純邏輯）：亂數、經驗曲線、角色屬性、傷害公式、怪物強度、裝備產生與強化、獎勵。
 
-import { CLASSES, MONSTER_POWER, MAX_LEVEL, MAX_DUNGEON_LEVEL, AREAS, MONSTERS, BOSSES, RARITIES, ACCESSORY_STATS, ITEM_NAMES, ITEM_VARIANTS, VARIANT_STYLES, VARIANT_CHANCE, ENHANCE, UPGRADE, EVOLVE, REBIRTH, STATUS, GEMS, GEM_RULES, WEAPON_HANDS, ONE_HAND_ATK } from './data.js';
+import { CLASSES, MONSTER_POWER, REFORGE, MAX_LEVEL, MAX_DUNGEON_LEVEL, AREAS, MONSTERS, BOSSES, RARITIES, ACCESSORY_STATS, ITEM_NAMES, ITEM_VARIANTS, VARIANT_STYLES, VARIANT_CHANCE, ENHANCE, UPGRADE, EVOLVE, REBIRTH, STATUS, GEMS, GEM_RULES, WEAPON_HANDS, ONE_HAND_ATK } from './data.js';
 
 /**
  * 建立可重現的亂數產生器（mulberry32）。
@@ -549,6 +549,28 @@ export function upgradeTarget(item, cap) {
  */
 export function upgradeCost(item) {
   return { stones: 1 + Math.floor(item.level / UPGRADE.stonePer), gold: UPGRADE.gold + item.level * UPGRADE.goldPer };
+}
+
+/**
+ * 重鑄一次的消耗。
+ * @param {object} item 裝備。
+ * @returns {{stones: number, gold: number}} 強化石與金幣。
+ */
+export function reforgeCost(item) {
+  return { stones: REFORGE.stones + item.rarity, gold: item.level * REFORGE.goldPer * (item.rarity + 1) };
+}
+
+/**
+ * 產生重鑄後的裝備（不修改原本的裝備）：同部位、類型、等級與稀有度，重新隨機款式、屬性與附帶狀態，保留代碼、強化值與寶石。
+ * @param {object} item 原本的裝備。
+ * @param {() => number} rng 亂數函式。
+ * @returns {object} 重鑄後的裝備。
+ */
+export function reforgeItem(item, rng) {
+  // 其他職業的武器也可以重鑄：由武器類型找出職業，類型維持不變。
+  const cls = Object.keys(CLASSES).find((k) => CLASSES[k].weapon.includes(item.type));
+  const next = makeItem({ slot: item.slot, cls, level: item.level, rarity: item.rarity, type: item.type }, rng);
+  return { ...next, id: item.id, enhance: item.enhance, gems: [...(item.gems || [])] };
 }
 
 /**

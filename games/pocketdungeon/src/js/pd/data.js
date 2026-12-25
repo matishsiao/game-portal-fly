@@ -357,11 +357,17 @@ export const ENHANCE = {
 export const UPGRADE = { step: 5, stonePer: 20, gold: 50, goldPer: 10 };
 
 /**
+ * 重鑄（長期消耗）：重新隨機一件裝備的款式、屬性浮動與武器附帶的異常狀態；等級、稀有度、強化值與寶石不變。
+ * 每次消耗強化石 stones ＋ 稀有度 顆，與裝備等級 × goldPer ×（稀有度 ＋ 1）金幣；結果可以不採用，但材料不退。
+ */
+export const REFORGE = { stones: 1, goldPer: 40 };
+
+/**
  * 強化石與升級石：名稱、商店售價、持有上限，以及地城的掉落機率（一般怪物、菁英、Boss、寶箱；Boss 與寶箱每次掉 n 顆）。
  * 撿到時直接放進角色的石頭袋（不佔背包格）。
  */
 export const STONES = {
-  enhance: { name: '強化石', price: 150, drop: { monster: 0.04, elite: 0.3, boss: 1, chest: 0.35 }, n: { boss: 3, chest: 1 } },
+  enhance: { name: '強化石', price: 150, drop: { monster: 0.015, elite: 0.12, boss: 1, chest: 0.12 }, n: { boss: 2, chest: 1 } },
   upgrade: { name: '升級石', price: 600, drop: { monster: 0.006, elite: 0.06, boss: 0.5, chest: 0.08 }, n: { boss: 1, chest: 1 } },
   hold: 9999,
   /** 新角色與舊存檔第一次讀取時贈送的數量。 */

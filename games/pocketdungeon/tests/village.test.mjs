@@ -3,10 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as v from '../src/js/pd/village.js';
-import { seededRng, makeItem, characterStats, levelCap, gainXp, dungeonLevel, setItemLevel } from '../src/js/pd/rules.js';
+import { seededRng, makeItem, characterStats, levelCap, gainXp, dungeonLevel, setItemLevel, reforgeCost } from '../src/js/pd/rules.js';
 import { skillLevel, skillPoints, bookSkillIds } from '../src/js/pd/skills.js';
 import { World } from '../src/js/pd/world.js';
-import { LIMITS, AREAS, ENHANCE, STONES } from '../src/js/pd/data.js';
+import { LIMITS, AREAS, ENHANCE, STONES, REFORGE } from '../src/js/pd/data.js';
 
 /**
  * 建立測試用角色。
@@ -481,4 +481,48 @@ test('共用倉庫也能存堆疊類道具：同種疊成 1 格、和裝備共�
   assert.equal(shared.stacks.gifts['3'], undefined);
   assert.equal(v.sharedUsed(shared), 19);
   assert.equal(v.withdrawStack(b, shared, 'gifts', '3').ok, false);
+});
+
+test('商店裝備等級跟著角色等級，轉職後超過 Lv.30 也一樣', () => {
+  for (const level of [1, 12, 30, 45, 60]) {
+    const ch = { ...hero(), level };
+    v.refreshShop(ch, seededRng(1));
+    assert.ok(ch.shop.every((s) => (s.item || s).level === level), `Lv${level}`);
+  }
+});
+
+test('重鑄：扣強化石與金幣，等級、稀有度、類型、強化值與寶石不變；採用前原本的裝備不變', () => {
+  const ch = hero();
+  const item = makeItem({ slot: 'weapon', cls: 'mage', level: 40, rarity: 3 }, seededRng(2));
+  Object.assign(item, { enhance: 7, gems: ['atk:2'], variant: item.variant || 'x', status: ['burn', 0.1] });
+  ch.equipped.weapon = item;
+  const cost = reforgeCost(item);
+  assert.deepEqual(cost, { stones: REFORGE.stones + 3, gold: 40 * REFORGE.goldPer * 4 });
+  ch.gold = cost.gold * 40;
+  ch.stones = { enhance: cost.stones * 40, upgrade: 2 };
+  const before = structuredClone(item);
+  const r = v.reforge(ch, item.id, seededRng(5));
+  assert.ok(r.ok);
+  assert.deepEqual(ch.equipped.weapon, before);
+  assert.equal(ch.gold, cost.gold * 39);
+  assert.deepEqual(ch.stones, { enhance: cost.stones * 39, upgrade: 2 });
+  assert.notDeepEqual(r.next.stats, before.stats);
+  for (const k of ['id', 'slot', 'type', 'level', 'rarity', 'enhance', 'gems']) assert.deepEqual(r.next[k], before[k], k);
+  assert.ok(v.applyReforge(ch, r.next).ok);
+  assert.deepEqual(ch.equipped.weapon, r.next);
+});
+
+test('重鑄：強化石、金幣不足或找不到裝備時不扣任何東西', () => {
+  const ch = hero();
+  const item = makeItem({ slot: 'armor', cls: 'warrior', level: 20, rarity: 2 }, seededRng(2));
+  ch.bag.push(item);
+  const cost = reforgeCost(item);
+  ch.gold = cost.gold;
+  ch.stones = { enhance: cost.stones - 1 };
+  assert.match(v.reforge(ch, item.id, seededRng(1)).message, /強化石不足/);
+  ch.stones = { enhance: cost.stones };
+  ch.gold = cost.gold - 1;
+  assert.match(v.reforge(ch, item.id, seededRng(1)).message, /金幣不足/);
+  assert.equal(v.reforge(ch, 'none', seededRng(1)).ok, false);
+  assert.deepEqual([ch.gold, ch.stones], [cost.gold - 1, { enhance: cost.stones }]);
 });
