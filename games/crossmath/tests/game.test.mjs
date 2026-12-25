@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createGame, restartGame, isValidSave, inputValue, toggleNote, erase, applyUndo, useHint,
-  isComplete, hintsLeft, remainingCounts, isWrong, completedEquations, directCells,
+  isComplete, hintsLeft, remainingCounts, isWrong, completedEquations, directCells, context, firstTryScore, bankValues,
 } from '../src/js/game.js';
 import { LAYOUT, SOLUTION, GIVENS } from './fixtures.mjs';
 
@@ -173,4 +173,24 @@ test('存檔驗證會拒絕損毀資料', () => {
   assert.equal(isValidSave({ ...g, values: g.values.map((v, i) => (i === 18 || i === 30 ? 3 : v)) }), false, '數字庫數量不一致');
   assert.equal(isValidSave({ ...g, notes: g.notes.map((n, i) => (i === 18 ? [9] : n)) }), false);
   assert.equal(isValidSave({ ...g, layout: g.layout.replace('+', '.') }), false);
+});
+
+test('第一次作答成績：填錯或用提示的格子不算；只剩一種數字的必然格不列入；沒有逐格紀錄的舊存檔可讀取並以錯誤次數估計', () => {
+  const s = newGame();
+  const blanks = context(s).numberCells.filter((i) => !s.givens[i]);
+  for (const i of blanks) inputValue(s, i, s.solution[i]);
+  const all = firstTryScore(s);
+  assert.equal(all.correct, all.total);
+  assert.equal(all.total, blanks.length - blanks.filter((i) => s.forced[i]).length || blanks.length);
+  const bad = newGame();
+  const wrong = bankValues(bad).find((v) => v !== bad.solution[blanks[0]]);
+  inputValue(bad, blanks[0], wrong);
+  inputValue(bad, blanks[0], bad.solution[blanks[0]]);
+  assert.equal(firstTryScore(bad).correct, firstTryScore(bad).total - 1);
+  const old = structuredClone(bad);
+  delete old.missed;
+  delete old.forced;
+  assert.ok(isValidSave(old), '改版前的存檔照常讀取');
+  assert.deepEqual(firstTryScore(old), { correct: blanks.length - 1, total: blanks.length });
+  assert.ok(inputValue(old, blanks[1], old.solution[blanks[1]]));
 });

@@ -4,6 +4,7 @@
 // 遊玩歷程（`games.history`）與帳號凍結（`games.freeze`）由共用模組 playlog.js 處理。
 
 import { loadHistory, guardFreeze, validateFreeze, freezeAccount, formatClock, HISTORY_LIMIT } from './playlog.js';
+import { REWARD_KEY, dailyProgress } from './learnReward.js';
 
 /**
  * 遊戲清單：新增遊戲時加一筆，並把建置結果放到同名目錄。
@@ -893,16 +894,18 @@ function rememberPortal() {
 }
 
 /**
- * 作答獎勵提示：顯示今天的每日練習是否完成（各遊戲過關時在 `games.rewards` 寫入 `daily:日期`）。
+ * 作答獎勵提示：顯示今天已經達標幾局（各遊戲達標時在 `games.rewards` 寫入 `daily:日期:n`，見 learnReward.js）。
  */
 function renderRewardTip() {
   const el = document.getElementById('reward-daily');
   if (!el) return;
-  const d = new Date();
-  const id = `daily:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const list = readJson('games.rewards');
-  const done = Array.isArray(list) && list.some((r) => r && r.id === id);
-  el.textContent = done ? '✓ 今天的每日練習完成了，到口袋地城點 🎁 領入場卷' : '今天還沒過關，玩一題學習遊戲就能拿到今天的入場卷';
+  const { rounds, max } = dailyProgress(readJson(REWARD_KEY));
+  const done = rounds >= max;
+  el.textContent = done
+    ? `✓ 今天 ${max} 局都達標了，到口袋地城點 🎁 領入場卷`
+    : rounds
+      ? `今天達標 ${rounds}／${max} 局，再玩一局還能多拿 1 張入場卷`
+      : `今天還沒達標，玩一局學習遊戲就能拿到今天的入場卷（最多 ${max} 局）`;
   el.classList.toggle('done', done);
 }
 

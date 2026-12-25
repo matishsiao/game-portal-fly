@@ -15,6 +15,7 @@ import {
 } from './pd/homeData.js';
 import { homeArt, iconArt, cropArt, toDataUrl } from './pd/homeArt.js';
 import { HouseView, HOUSE_HD } from './houseView.js';
+import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
 import { pendingTips, tipText } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
@@ -768,12 +769,15 @@ async function openMapNode(ch, key) {
   startRun(area, depth, evoStage);
 }
 
+/** 達標需要的第一次作答答對率（顯示用）。 */
+const PASS_TEXT = `${Math.round(LEARN_REWARD.passRate * 100)}%`;
+
 /**
  * 入場卷取得方式的提示：到學習遊戲過關，每天可以領入場卷，第一次過關或全對還能拿到獎勵禮包。
  * @returns {string} HTML。
  */
 function learnTicketHint() {
-  return `到學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）過關一題，<b>每天</b>可以領 ${TICKET.daily} 張入場卷；<b>第一次過關</b>或<b>第一次全對</b>還能拿到獎勵禮包，禮包裡一定有入場卷！`;
+  return `到學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）玩一局，第一次作答答對 ${PASS_TEXT} 以上就達標：<b>每天</b>前 ${LEARN_REWARD.dailyTickets.length} 局達標最多可以領 ${DAILY_TICKET_MAX} 張入場卷；<b>第一次過關</b>或<b>第一次全對</b>還能拿到獎勵禮包，禮包裡一定有入場卷！`;
 }
 
 /**
@@ -2431,8 +2435,8 @@ const INFO = {
   ...Object.fromEntries(TICKET.names.map((name, k) => [`ticket${k + 1}`, {
     title: name,
     html: `<p>每趟探險出發時用掉 1 張。用在：${Object.keys(TICKET.area).filter((a) => TICKET.area[a] === k + 1).map((a) => AREAS[a].name).join('、')}。</p>
-      <ul><li>商店售價 ${TICKET.price[k]}G（解鎖用得到的區域後才會販售，每天限購 ${TICKET.shopDaily} 張）</li><li>每個獎勵禮包都會開出入場卷（依目前進度的等級）</li><li>每天在學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）過關一題，可以領 ${TICKET.daily} 張（依目前進度的等級）</li><li>新角色送 ${TICKET.start} 張銅入場卷</li></ul>
-      <p class="muted small">入場卷用完又沒有金幣時，到學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）過關：每天可以領入場卷，第一次過關或第一次全對還有獎勵禮包。</p>`,
+      <ul><li>商店售價 ${TICKET.price[k]}G（解鎖用得到的區域後才會販售，每天限購 ${TICKET.shopDaily} 張）</li><li>每個獎勵禮包都會開出入場卷（依目前進度的等級）</li><li>每天在學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）達標（第一次作答答對 ${PASS_TEXT} 以上），前 ${LEARN_REWARD.dailyTickets.length} 局最多可以領 ${DAILY_TICKET_MAX} 張（依目前進度的等級）</li><li>新角色送 ${TICKET.start} 張銅入場卷</li></ul>
+      <p class="muted small">入場卷用完又沒有金幣時，到學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）達標：每天可以領入場卷，第一次過關或第一次全對還有獎勵禮包。</p>`,
   }])),
   leech: {
     title: '吸血',
@@ -2839,15 +2843,15 @@ function giftState() {
 async function openRewards(ch) {
   const list = store.loadRewards();
   const pending = list.filter((r) => !app.claimed.includes(r.id));
-  // 每日練習的紀錄給入場卷（等級依目前角色的進度），其他紀錄給禮包。
+  // 每日紀錄給入場卷（等級依目前角色的進度）或今日複習金幣，其他紀錄給禮包。
   const tier = village.progressTicketTier(ch);
   const row = (r, done) => (r.type === 'daily'
-    ? `<div class="reward-row${done ? ' done' : ''}"><span class="inv-cell stack static ticket-cell"><img src="${itemDataUrl(`ticket${tier}`)}" alt=""></span><div><b>每日練習 ${r.id.slice(6)}</b><small>${esc(GIFT.games[r.game])}・${esc(r.label)}</small></div><em>${done ? '已領取' : `${TICKET.short[tier - 1]} ×${TICKET.daily}`}</em></div>`
+    ? `<div class="reward-row${done ? ' done' : ''}"><span class="inv-cell stack static ticket-cell"><img src="${itemDataUrl(r.review ? 'coin' : `ticket${tier}`)}" alt=""></span><div><b>${r.review ? '今日複習' : '每日練習'} ${r.day}</b><small>${esc(GIFT.games[r.game])}・${esc(r.label)}</small></div><em>${done ? '已領取' : r.review ? `${r.gold * tier}G` : `${TICKET.short[tier - 1]} ×${r.tickets}`}</em></div>`
     : `<div class="reward-row${done ? ' done' : ''}"><span class="inv-cell stack static gift-cell tier${r.tier}"><img src="${itemDataUrl('gift')}" alt=""></span><div><b>${GIFT.games[r.game]}</b><small>${esc(r.label)}</small></div><em>${done ? '已領取' : GIFT.names[r.tier - 1]}</em></div>`);
   const shownAfter = Math.max(Date.now() - CLAIM_LOG_MS, app.claimCleared);
   const done = list.filter((r) => app.claimed.includes(r.id) && app.claimedAt[r.id] > shownAfter)
     .sort((a, b) => app.claimedAt[b.id] - app.claimedAt[a.id]);
-  const html = `<p class="muted small">在學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）<b>第一次過關</b>或<b>第一次全對</b>（沒用提示）時取得獎勵禮包，難度愈高，禮包等級愈高；重複過關不會再給。<b>每天</b>在學習遊戲過關一題，還可以領 ${TICKET.daily} 張入場卷（目前進度的等級）。每個紀錄只能領一次，領取後放進目前角色。</p>
+  const html = `<p class="muted small">在學習遊戲（${GIFT.learning.map((g) => GIFT.games[g]).join('、')}）<b>第一次過關</b>或<b>第一次全對</b>（沒用提示）時取得獎勵禮包，難度愈高，禮包等級愈高；重複過關不會再給。<b>每天</b>前 ${LEARN_REWARD.dailyTickets.length} 局達標，最多可以領 ${DAILY_TICKET_MAX} 張入場卷（目前進度的等級）；完成「今日複習」另有金幣。第一次作答答對 ${PASS_TEXT} 以上才算達標，沒達標可以再試一局。每個紀錄只能領一次，領取後放進目前角色。</p>
     ${pending.length ? pending.map((r) => row(r, false)).join('') : '<p class="muted">目前沒有可以領取的禮包。到大廳玩學習遊戲吧！</p>'}
     ${done.length ? `<h3>已領取</h3><p class="muted small">只保留最近 3 天的領取紀錄。</p>${done.map((r) => row(r, true)).join('')}` : ''}`;
   const act = await openModal({
@@ -2871,8 +2875,13 @@ async function openRewards(ch) {
   let got = 0;
   let gifts = 0;
   let tickets = 0;
+  let gold = 0;
   for (const r of pending) {
-    if (r.type === 'daily') tickets += village.addTickets(ch, tier, TICKET.daily);
+    if (r.type === 'daily') {
+      tickets += village.addTickets(ch, tier, r.tickets);
+      gold += r.gold * tier;
+      ch.gold += r.gold * tier;
+    }
     else if (village.addGift(ch, r.tier)) gifts++;
     else break;
     app.claimed.push(r.id);
@@ -2880,7 +2889,7 @@ async function openRewards(ch) {
     got++;
   }
   await store.saveClaimed(ch, giftState());
-  const parts = [gifts ? `${gifts} 個獎勵禮包（到倉庫開啟）` : '', tickets ? `${tickets} 張${TICKET.names[tier - 1]}` : ''].filter(Boolean).join('、');
+  const parts = [gifts ? `${gifts} 個獎勵禮包（到倉庫開啟）` : '', tickets ? `${tickets} 張${TICKET.names[tier - 1]}` : '', gold ? `${gold}G` : ''].filter(Boolean).join('、');
   villageMessage(got === pending.length ? `領取了 ${parts}` : `背包已滿，領取了 ${got}／${pending.length} 筆：${parts}`, got < pending.length);
   renderVillage();
 }

@@ -171,6 +171,17 @@ export function applyBoardToBook(book, ids, results, now) {
 }
 
 /**
+ * 第一次作答的成績（學習獎勵達標用）：第一次就連對、也沒用提示的算一次答對。
+ * 每一盤最後配對的那一組只剩一個選擇，亂猜也必定連對，所以不列入計算。
+ * @param {object} state 遊戲狀態。
+ * @returns {{correct: number, total: number}} 一次答對的組數與列入計算的組數。
+ */
+export function firstTryScore(state) {
+  const counted = state.matched.flatMap((ids) => ids.slice(0, -1));
+  return { correct: counted.filter((id) => !state.results[id]).length, total: counted.length };
+}
+
+/**
  * 驗證讀回的存檔。
  * @param {any} s 存檔。
  * @param {(id: string) => boolean} wordExists 判斷單字是否存在。

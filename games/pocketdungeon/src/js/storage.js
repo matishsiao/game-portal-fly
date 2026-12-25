@@ -4,6 +4,7 @@
 import { newHome, normalizeHome } from './pd/home.js';
 import { AREAS, AREA_KEYS, CLASS_KEYS, CLASSES, SHARED_SLOTS, STATUS, MATERIALS, CRAFT, LIMITS, GIFT, MAX_DEPTH, TICKET, STONES } from './pd/data.js';
 import { newSkills, SKILLS, SKILL_SLOTS, bookSkillIds } from './pd/skills.js';
+import { parseDaily, dailyTickets, passCount } from './learnReward.js';
 import { levelCap, parseGem, socketCount } from './pd/rules.js';
 
 /** IndexedDB 資料庫名稱。 */
@@ -375,19 +376,25 @@ const DIFF_NAME = { easy: '簡單', medium: '中等', hard: '困難', expert: '�
 /**
  * 讀取其他遊戲的獲得紀錄（第一次過關、第一次全對）：
  * 1. 其他遊戲過關時寫入共用鍵 `games.rewards` 的紀錄；
- * 2. 回補：從學習遊戲（GIFT.learning）的 `<目錄>.stats`（每個難度 completed／noHint）補上更新前就達成的紀錄。
+ * 2. 回補：從學習遊戲（GIFT.learning）的 `<目錄>.stats`（每個難度達標過關／達標全對的次數；改版前的統計用 completed／noHint）補上更新前就達成的紀錄。
  * 益智遊戲（數獨等）不再寫入新紀錄，也不回補；之前已寫入 `games.rewards` 的紀錄仍可領取。
  * 兩者以相同的 id 合併，同一個 id 只算一次。只讀取，不寫入其他遊戲的鍵。
- * @returns {{id: string, game: string, type: 'clear' | 'perfect', tier: number, label: string, at: number}[]} 紀錄（新的在前）。
+ * @returns {{id: string, game: string, type: 'clear' | 'perfect' | 'daily', tier: number, label: string, at: number, day?: string, review?: boolean, tickets?: number, gold?: number}[]} 紀錄（新的在前；每日紀錄附日期、入場卷張數與今日複習的金幣）。
  */
 export function loadRewards() {
   const out = new Map();
   const raw = readJson('games.rewards');
-  for (const r of Array.isArray(raw) ? raw : []) {
+  const rows = Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === 'string') : [];
+  const tickets = dailyTickets(rows);
+  for (const r of rows) {
     if (!r || typeof r.id !== 'string' || !GIFT.games[r.game] || !Number.isInteger(r.tier) || r.tier < 1 || r.tier > 5 || typeof r.label !== 'string') continue;
-    // 每日練習（daily:YYYY-MM-DD）：當天第一次在任何遊戲過關，領取時給入場卷而不是禮包。
+    // 每日紀錄：每個達標局給入場卷、今日複習給金幣（改版前一天一筆、3 張，照舊可以領）；同一天合計不超過上限，沒有內容的不列出。
     if (r.type === 'daily') {
-      if (/^daily:\d{4}-\d{2}-\d{2}$/.test(r.id)) out.set(r.id, { id: r.id, game: r.game, type: 'daily', tier: 1, label: r.label, at: Number(r.at) || 0 });
+      const d = parseDaily(r.id);
+      if (!d) continue;
+      const n = tickets.get(r.id) || 0;
+      const gold = d.kind === 'review' && Number.isFinite(r.gold) ? Math.max(0, Math.round(r.gold)) : 0;
+      if (n || gold) out.set(r.id, { id: r.id, game: r.game, type: 'daily', tier: 1, label: r.label, at: Number(r.at) || 0, day: d.day, review: d.kind === 'review', tickets: n, gold });
       continue;
     }
     out.set(r.id, { id: r.id, game: r.game, type: r.type === 'perfect' ? 'perfect' : 'clear', tier: r.tier, label: r.label, at: Number(r.at) || 0 });
@@ -399,10 +406,12 @@ export function loadRewards() {
     for (const diff of Object.keys(tiers)) {
       const s = stats[diff];
       if (!s) continue;
+      // 只補發達標的過關，避免亂猜過關的局數從統計拿到禮包。
+      const { passed, passedNoHint } = passCount(s);
       const clear = `${game}:${diff}:clear`;
       const perfect = `${game}:${diff}:perfect`;
-      if (s.completed > 0 && !out.has(clear)) out.set(clear, { id: clear, game, type: 'clear', tier: tiers[diff], label: `${DIFF_NAME[diff]} 第一次過關`, at: 0 });
-      if (s.noHint > 0 && !out.has(perfect)) out.set(perfect, { id: perfect, game, type: 'perfect', tier: tiers[diff] + 1, label: `${DIFF_NAME[diff]} 第一次全對（沒用提示）`, at: 0 });
+      if (passed > 0 && !out.has(clear)) out.set(clear, { id: clear, game, type: 'clear', tier: tiers[diff], label: `${DIFF_NAME[diff]} 第一次過關`, at: 0 });
+      if (passedNoHint > 0 && !out.has(perfect)) out.set(perfect, { id: perfect, game, type: 'perfect', tier: tiers[diff] + 1, label: `${DIFF_NAME[diff]} 第一次全對（沒用提示）`, at: 0 });
     }
   }
   return [...out.values()].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));

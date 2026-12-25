@@ -211,7 +211,7 @@
 ## 統計與獎勵禮包
 
 - 統計依共用規格，`noHint` 依「共用規格的例外」加嚴。
-- 獎勵禮包同奧數挑戰：`science:<難度代碼>:clear`（等級 1～4）、`science:<難度代碼>:perfect`（再 ＋1）與每日練習 `daily:YYYY-MM-DD`；完成畫面列出這次新得到的禮包。
+- 獎勵禮包同奧數挑戰：`science:<難度代碼>:clear`（等級 1～4）、`science:<難度代碼>:perfect`（再 ＋1）與每日入場卷 `daily:YYYY-MM-DD:n`；第一次就答對的題數達 60% 才算達標，沒達標不給獎勵。今日複習也算一局，另給今日複習金幣 `daily:YYYY-MM-DD:review`。完成畫面顯示答對率與這次新得到的獎勵。
 - 上架時：大廳 `GAMES` 加上 `reward: true`；口袋地城 `GIFT.games` 註冊 `science: '自然探險'` 並加入 `GIFT.learning`。
 
 ## 本機儲存

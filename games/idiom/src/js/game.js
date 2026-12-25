@@ -315,6 +315,16 @@ export function wordResult(board, w) {
 }
 
 /**
+ * 第一次作答的成績（學習獎勵達標用）：以成語為單位，沒填錯過、也沒用提示的算一次答對。
+ * @param {object} state 遊戲狀態。
+ * @returns {{correct: number, total: number}} 一次答對的成語數與總數。
+ */
+export function firstTryScore(state) {
+  const results = state.boards.flatMap((b) => b.words.map((_, w) => wordResult(b, w)));
+  return { correct: results.filter((r) => r === 'perfect').length, total: results.length };
+}
+
+/**
  * 驗證讀回的存檔是否完整可用：成語 id 存在、盤面結構與字庫數量一致。
  * @param {any} s 存檔物件。
  * @param {(id: string) => string | undefined} textOf 由成語 id 取得文字（不存在時為 undefined）。

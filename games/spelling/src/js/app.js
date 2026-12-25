@@ -4,10 +4,12 @@ import { DIFFICULTIES, DIFFICULTY_KEYS, RECOMMENDED, REVIEW, generateRound, mean
 import {
   createGame, restartGame, currentItem, usedTiles, isFull, placeTile, removeAt, backspace, clearSlots, checkAnswer, useHint, hintsLeft,
   nextWord, isLastWord, applyWordToBook,
+  firstTryScore,
 } from './game.js';
 import { LEVELS, LEVEL_DESC, loadLexicon, blankExample } from './lexicon.js';
 import { initSpeech, speechAvailable, speak, voiceOptions, currentVoiceName, configureSpeech } from './speech.js';
 import * as store from './storage.js';
+import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
@@ -757,12 +759,12 @@ async function finishRound() {
   const s = app.state;
   stopTimer(false);
   s.completed = true;
-  const { newRecord } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed);
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, firstTryScore(s));
   store.clearSave();
   const missed = s.items.map((it) => it.id).filter((id) => s.flags[id] && (s.flags[id].wrong || s.flags[id].hint));
   const choice = await openModal({
     title: '完成！',
-    html: `${newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : ''}
+    html: `${newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : ''}${rewardHtml(reward)}
       <dl class="result-list">
         <dt>範圍</dt><dd>${esc(rangeName(s.range))}</dd>
         <dt>難度</dt><dd>${DIFFICULTIES[s.difficulty].label}</dd>

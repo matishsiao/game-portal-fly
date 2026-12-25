@@ -1021,6 +1021,20 @@ test('獲得紀錄：讀取其他遊戲寫入的紀錄（一般遊戲之前的�
     { id: 'daily:bad', game: 'idiom', type: 'daily', tier: 1, label: 'x', at: 9 },
   ]));
   const daily = loadRewards().filter((r) => r.type === 'daily');
-  assert.deepEqual(daily.map((r) => r.id), ['daily:2026-10-27']);
+  assert.deepEqual(daily.map((r) => [r.id, r.tickets]), [['daily:2026-10-27', 3]], '改版前還沒領的一筆照舊是 3 張');
+  // 新版：每個達標局 1 張、今日複習只給金幣；同一天新舊版本的遊戲混用時合計最多 3 張。
+  store.set('games.rewards', JSON.stringify([
+    { id: 'daily:2026-12-26:1', game: 'idiom', type: 'daily', tier: 1, label: 'a', at: 1, tickets: 1 },
+    { id: 'daily:2026-12-26:2', game: 'words', type: 'daily', tier: 1, label: 'b', at: 2, tickets: 1 },
+    { id: 'daily:2026-12-26:review', game: 'social', type: 'daily', tier: 1, label: 'c', at: 3, gold: 50 },
+    { id: 'daily:2026-12-26', game: 'science', type: 'daily', tier: 1, label: 'd', at: 4 },
+  ]));
+  assert.deepEqual(Object.fromEntries(loadRewards().filter((r) => r.type === 'daily').map((r) => [r.id, [r.tickets, r.gold]])), {
+    'daily:2026-12-26:1': [1, 0], 'daily:2026-12-26:2': [1, 0], 'daily:2026-12-26': [1, 0], 'daily:2026-12-26:review': [0, 50],
+  });
+  // 補發只看達標的局數：沒達標的完成局不補發。
+  store.set('games.rewards', '[]');
+  store.set('idiom.stats', JSON.stringify({ easy: { started: 3, completed: 3, noHint: 2, passed: 0, passedNoHint: 0 }, hard: { started: 1, completed: 1, noHint: 1, passed: 1, passedNoHint: 0 } }));
+  assert.deepEqual(loadRewards().map((r) => r.id), ['idiom:hard:clear']);
   delete globalThis.localStorage;
 });

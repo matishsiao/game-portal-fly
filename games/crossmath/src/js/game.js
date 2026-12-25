@@ -22,6 +22,8 @@ export function createGame({ difficulty, size, layout, givens, solution }) {
     values: givens.slice(),
     notes: givens.map(() => []),
     hinted: givens.map(() => false),
+    missed: givens.map(() => false),
+    forced: givens.map(() => false),
     hintsUsed: 0,
     mistakes: 0,
     elapsedMs: 0,
@@ -63,6 +65,10 @@ export function isValidSave(s) {
     arr(s.values, (v) => Number.isInteger(v) && v >= 0 && v <= MAX_VALUE) &&
     arr(s.notes, (list) => Array.isArray(list) && list.every((v) => bank.has(v))) &&
     arr(s.hinted, (h) => typeof h === 'boolean') &&
+    // 曾填錯的格子：加入學習獎勵達標判定之前的存檔沒有這個欄位。
+    (s.missed === undefined || arr(s.missed, (h) => typeof h === 'boolean')) &&
+    // 數字庫只剩一種數字時才填的格子：同上，舊存檔沒有。
+    (s.forced === undefined || arr(s.forced, (h) => typeof h === 'boolean')) &&
     Number.isInteger(s.hintsUsed) &&
     s.hintsUsed >= 0 &&
     Number.isInteger(s.mistakes) &&
@@ -76,6 +82,23 @@ export function isValidSave(s) {
     if (s.hinted[i] && s.values[i] !== s.solution[i]) return false;
   }
   return remainingCounts(s).every((c) => c >= 0);
+}
+
+/**
+ * 第一次作答的成績（學習獎勵達標用）：以空格為單位，第一次就填對、也沒用提示的算一次答對。
+ * 數字庫只剩一種數字時才填對的格子不必計算就會對，不列入（全部都是這種格子時照算）。
+ * 加入 missed 之前的存檔沒有逐格紀錄，改以「空格數 − 錯誤次數 − 提示次數」估計。
+ * @param {object} state 遊戲狀態。
+ * @returns {{correct: number, total: number}} 一次填對的空格數與列入計算的空格數。
+ */
+export function firstTryScore(state) {
+  const blanks = context(state).numberCells.filter((i) => !isGiven(state, i));
+  if (!state.missed) return { correct: Math.max(0, blanks.length - state.mistakes - state.hintsUsed), total: blanks.length };
+  // 是否第一次就填對。
+  const clean = (i) => !state.missed[i] && !state.hinted[i];
+  const free = blanks.filter((i) => !(state.forced && state.forced[i] && clean(i)));
+  const scored = free.length ? free : blanks;
+  return { correct: scored.filter(clean).length, total: scored.length };
 }
 
 /**
@@ -249,12 +272,17 @@ function editable(state, i) {
 export function inputValue(state, i, v) {
   if (!editable(state, i) || state.values[i] === v) return null;
   if (remainingCounts(state)[v] <= 0) return null;
+  // 這一格原本是空的、數字庫又只剩一種數字：填什麼都一樣，不列入第一次作答的成績。
+  if (state.forced && state.values[i] === 0) state.forced[i] = remainingCounts(state).filter((n) => n > 0).length === 1;
   const undo = snapshot(state, i);
   state.values[i] = v;
   state.notes[i] = [];
   state.touched = true;
   const wrong = isWrong(state, i);
-  if (wrong) state.mistakes++;
+  if (wrong) {
+    state.mistakes++;
+    if (state.missed) state.missed[i] = true;
+  }
   return { undo, wrong };
 }
 

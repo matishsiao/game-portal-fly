@@ -447,7 +447,7 @@ export const MAT_DROP = { monster: 0.08, elite: 0.4, boss: 1, count: { monster: 
 /**
  * 入場卷（等級 1～5：銅、銀、金、白金、鑽石）：每趟探險出發時用掉 1 張該區域等級的入場卷，愈難的區域等級愈高、價格愈貴。
  * 新角色送 start 張銅入場卷；商店販售（只賣已解鎖區域用得到的等級，每個角色每種等級每天限購 shopDaily 張）；每個獎勵禮包都會開出入場卷（gift 為各禮包等級的張數）。
- * 每日練習：當天在其他遊戲完成任何一題，整個帳號可以領一次 daily 張入場卷（等級依領取角色目前的進度），禮包拿完後也有入場卷可用。
+ * 每日入場卷：在學習遊戲達標的局數給入場卷，張數與每日上限見 learnReward.js 的 LEARN_REWARD（等級依領取角色目前的進度），禮包拿完後也有入場卷可用。
  * 沒有免費入場：入場卷用完又沒有金幣時，要到其他遊戲過關取得獎勵禮包或每日練習的入場卷（鼓勵在其他遊戲學習）。
  */
 export const TICKET = {
@@ -457,7 +457,6 @@ export const TICKET = {
   area: { grass: 1, easy: 1, medium: 2, hard: 2, sky: 3, necro: 3, desert: 4, sea: 4, clock: 4, dragon: 5, demon: 5, expert: 5 },
   start: 5,
   gift: [1, 2, 2, 3, 4],
-  daily: 3,
   shopDaily: 1,
   max: 999,
 };

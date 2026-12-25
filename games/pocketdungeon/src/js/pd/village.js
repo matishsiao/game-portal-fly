@@ -443,7 +443,7 @@ export function ticketShopLeft(ch, tier, day = localDay()) {
 export function buyTicket(ch, tier, day = localDay()) {
   const price = TICKET.price[tier - 1];
   if (!price || tier > progressTicketTier(ch)) return { ok: false, message: '還沒有用得到這種入場卷的區域' };
-  if (ticketShopLeft(ch, tier, day) <= 0) return { ok: false, soldOut: true, message: `今天的${TICKET.names[tier - 1]}已經賣完，到學習遊戲過關拿獎勵禮包，禮包裡有入場卷` };
+  if (ticketShopLeft(ch, tier, day) <= 0) return { ok: false, soldOut: true, message: `今天的${TICKET.names[tier - 1]}已經賣完，到學習遊戲達標就能領入場卷` };
   if (ticketCount(ch, tier) >= TICKET.max) return { ok: false, message: `${TICKET.names[tier - 1]}最多持有 ${TICKET.max} 張` };
   if (ch.gold < price) return { ok: false, message: `金幣不足（需要 ${price}G）` };
   ch.gold -= price;
