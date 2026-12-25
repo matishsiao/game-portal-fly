@@ -1,6 +1,9 @@
 // 平衡檢查用的自動玩家：以真正的戰鬥邏輯（World）玩完一趟探險，可設定看到預警時會閃避的機率。只用在檢查與測試，不進遊戲。
 
-import { CLASSES, FLOORS } from '../src/js/pd/data.js';
+import { CLASSES, FLOORS, WEAPON_HANDS } from '../src/js/pd/data.js';
+import { makeItem } from '../src/js/pd/rules.js';
+import { SKILLS, classSkills, classPassives, skillLevel, skillSlotCount, equipSkill, upgradeSkill, upgradePassive } from '../src/js/pd/skills.js';
+import { newCharacter } from '../src/js/storage.js';
 import { World } from '../src/js/pd/world.js';
 import * as village from '../src/js/pd/village.js';
 
@@ -93,7 +96,8 @@ function explore(w) {
  * @param {object} ch 角色（會被修改）。
  * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number}} opts
  *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）。
- * @returns {{result: 'victory' | 'dead' | 'timeout', floor: number, time: number}} 結果、結束時的樓層與耗時（秒）。
+ * @returns {{result: 'victory' | 'dead' | 'timeout', floor: number, time: number, taken: number, maxHit: number, potions: number}}
+ *   結果、結束時的樓層、耗時（秒）、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水。
  */
 export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0 }) {
   const carry = village.packForRun(ch);
@@ -106,6 +110,7 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
   let think = 0;
   let side = 1;
   let result = null;
+  let maxHit = 0;
   while (!result && w.elapsed < MAX_TIME) {
     const p = w.player;
     const input = { mx: 0, my: 0, attack: false, dodge: false, potion: p.hp < p.maxHp * 0.45, cure: p.status.stun > 0 || p.status.sleep > 0 };
@@ -161,9 +166,46 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
     for (const e of w.events.splice(0)) {
       if (e.type === 'dead' || e.type === 'victory') result = e.type;
       else if (e.type === 'stairs') w.nextFloor();
+      else if (e.type === 'hurt') maxHit = Math.max(maxHit, e.dmg / p.maxHp);
     }
   }
-  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed };
+  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed };
   village.settleRun(ch, w, result || 'recall');
   return out;
+}
+
+/**
+ * 到達某個等級時的轉職次數（未轉職最高 Lv.30，每次轉職 +10）。
+ * @param {number} level 等級。
+ * @returns {number} 轉職次數。
+ */
+export const rebirthOf = (level) => Math.min(3, Math.max(0, Math.ceil((level - 30) / 10)));
+
+/**
+ * 建立穿戴同等級整套裝備的角色：7 個裝備欄都有、技能點已分配、藥水帶滿。
+ * @param {string} cls 職業。
+ * @param {number} level 等級（超過 30 時依等級轉職）。
+ * @param {number} rarity 裝備稀有度。
+ * @param {number} enhance 裝備強化值。
+ * @returns {object} 角色。
+ */
+export function gearedCharacter(cls, level, rarity, enhance) {
+  const ch = newCharacter(cls, '');
+  ch.level = level;
+  ch.rebirth = rebirthOf(level);
+  ch.potions = 10;
+  ch.cures = 5;
+  ch.stats.runs = 1;
+  for (const slot of Object.keys(ch.equipped)) {
+    // 雙手武器不能拿副手。
+    if (slot === 'offhand' && WEAPON_HANDS[CLASSES[cls].weapon[0]] === 2) continue;
+    const kind = slot.startsWith('acc') ? 'accessory' : slot;
+    ch.equipped[slot] = { ...makeItem({ slot: kind, cls, level, rarity, type: kind === 'weapon' ? CLASSES[cls].weapon[0] : undefined, variant: null }, () => 0.5), id: `bot-${slot}`, enhance };
+  }
+  // 傷害效率最高的技能裝進技能欄，技能點先給前兩招，其餘給被動技能。
+  const ids = classSkills(cls).filter((id) => skillLevel(ch, id) > 0 && SKILLS[id].mult).sort((a, b) => SKILLS[b].mult / SKILLS[b].cd - SKILLS[a].mult / SKILLS[a].cd);
+  for (let k = 0; k < skillSlotCount(ch); k++) if (ids[k]) equipSkill(ch, ids[k], k);
+  for (let k = 0; k < 5; k++) for (const id of ids.slice(0, 2)) upgradeSkill(ch, id);
+  for (let k = 0; k < 5; k++) for (const id of classPassives(cls)) upgradePassive(ch, id);
+  return ch;
 }

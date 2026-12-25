@@ -102,22 +102,24 @@ export const REBIRTH = {
  * 出現的怪物與 Boss、建議等級、地圖色調、可挑戰的最大深度（maxDepth，省略時為 MAX_DEPTH）。
  * 深淵的 Boss 從十一個 Boss 中隨機選一個強化版；深淵接在魔王城之後，給 Lv.52 以上挑戰（深度 5 的 Boss 層為地城等級上限 Lv.60）。
  * 死靈墓地之後的五個區域（黃沙神殿～魔王城）銜接 Lv.27～52，每個區域涵蓋約 5 級，深度 5 的地城等級比下一區的起點再高一些。
+ * bossPower 為這一區 Boss 的強度，逐區提高：heavy 有預警招式的傷害倍率（站著不動會倒下，看到紅色範圍就閃開則不受影響；普攻與投射物不乘）、
+ * pace 出招速度倍率、hp 血量倍率、potionCd Boss 層回復藥水的冷卻秒數（不能只靠喝藥水硬撐）。數值以 `npm run check:balance` 的模擬校正。
  * bossBasic（選用）調整這一區 Boss 的近身普攻：傷害倍率、蓄力秒數與間隔倍率；第一個 Boss 較弱，讓新手有時間反應。
  * easy、medium、hard、expert 四個鍵沿用最初的區域代碼，以相容既有存檔。
  */
 export const AREAS = {
-  grass: { name: '翠綠草原', bossBasic: { mult: 0.25, wind: 0.55, every: 1.5 }, code: 'easy', baseLevel: 1, monsters: ['slime', 'mushroom', 'boar', 'hornet', 'scarecrow', 'goblin'], boss: ['bullKing'], recommend: [1, 4], theme: 'grass' },
-  easy: { name: '苔蘚遺跡', code: 'easy', baseLevel: 5, monsters: ['slime', 'bat', 'skeleton', 'skelArcher', 'mushroom', 'vineflower'], boss: ['treant'], recommend: [5, 9], theme: 'moss' },
-  medium: { name: '熔岩礦坑', code: 'medium', baseLevel: 9, monsters: ['bat', 'goblin', 'lavaWorm', 'fireSpirit', 'spider', 'bomber', 'magmaSlime'], boss: ['golem'], recommend: [9, 14], theme: 'lava' },
-  hard: { name: '冰晶要塞', code: 'hard', baseLevel: 14, monsters: ['skeleton', 'iceWolf', 'wraith', 'crystal', 'yeti', 'frostSprite', 'gargoyle'], boss: ['lich'], recommend: [14, 19], theme: 'ice' },
-  sky: { name: '天空之城', code: 'hard', baseLevel: 19, monsters: ['harpy', 'thunderSprite', 'skyKnight', 'gargoyle', 'frostSprite', 'skelArcher'], boss: ['thunderbird'], recommend: [19, 23], theme: 'sky' },
-  necro: { name: '死靈墓地', code: 'expert', baseLevel: 23, monsters: ['zombie', 'boneMage', 'banshee', 'skeleton', 'wraith', 'shade'], boss: ['necromancer'], recommend: [23, 27], theme: 'necro' },
-  desert: { name: '黃沙神殿', code: 'expert', baseLevel: 27, monsters: ['scorpion', 'mummy', 'sandWorm', 'skelArcher', 'fireSpirit', 'bomber'], boss: ['pharaoh'], recommend: [27, 32], theme: 'desert' },
-  sea: { name: '沉沒神殿', code: 'expert', baseLevel: 32, monsters: ['crab', 'siren', 'jelly', 'frostSprite', 'wraith', 'skeleton'], boss: ['kraken'], recommend: [32, 37], theme: 'sea' },
-  clock: { name: '機械工坊', code: 'expert', baseLevel: 37, monsters: ['clockSoldier', 'turretBot', 'drone', 'bomber', 'gargoyle', 'crystal'], boss: ['steamTitan'], recommend: [37, 42], theme: 'clock' },
-  dragon: { name: '龍之峽谷', code: 'expert', baseLevel: 42, monsters: ['lizardman', 'drake', 'wyvern', 'lavaWorm', 'fireSpirit', 'magmaSlime'], boss: ['redDragon'], recommend: [42, 47], theme: 'dragon' },
-  demon: { name: '魔王城', code: 'expert', baseLevel: 47, monsters: ['imp', 'demonKnight', 'succubus', 'voidEye', 'shade', 'banshee'], boss: ['demonLord'], recommend: [47, 52], theme: 'demon' },
-  expert: { name: '深淵', code: 'expert', baseLevel: 52, monsters: ['skelArcher', 'fireSpirit', 'wraith', 'crystal', 'shade', 'voidEye', 'gargoyle'], boss: ['treant', 'golem', 'lich', 'bullKing', 'thunderbird', 'necromancer', 'pharaoh', 'kraken', 'steamTitan', 'redDragon', 'demonLord'], recommend: [52, 60], theme: 'abyss' },
+  grass: { name: '翠綠草原', bossPower: { heavy: 1, pace: 1, hp: 1, potionCd: 3 }, bossBasic: { mult: 0.25, wind: 0.55, every: 1.5 }, code: 'easy', baseLevel: 1, monsters: ['slime', 'mushroom', 'boar', 'hornet', 'scarecrow', 'goblin'], boss: ['bullKing'], recommend: [1, 4], theme: 'grass' },
+  easy: { name: '苔蘚遺跡', bossPower: { heavy: 1.6, pace: 1.1, hp: 1.1, potionCd: 3 }, code: 'easy', baseLevel: 5, monsters: ['slime', 'bat', 'skeleton', 'skelArcher', 'mushroom', 'vineflower'], boss: ['treant'], recommend: [5, 9], theme: 'moss' },
+  medium: { name: '熔岩礦坑', bossPower: { heavy: 2.6, pace: 1.2, hp: 1.2, potionCd: 5 }, code: 'medium', baseLevel: 9, monsters: ['bat', 'goblin', 'lavaWorm', 'fireSpirit', 'spider', 'bomber', 'magmaSlime'], boss: ['golem'], recommend: [9, 14], theme: 'lava' },
+  hard: { name: '冰晶要塞', bossPower: { heavy: 4, pace: 1.4, hp: 1.4, potionCd: 8 }, code: 'hard', baseLevel: 14, monsters: ['skeleton', 'iceWolf', 'wraith', 'crystal', 'yeti', 'frostSprite', 'gargoyle'], boss: ['lich'], recommend: [14, 19], theme: 'ice' },
+  sky: { name: '天空之城', bossPower: { heavy: 5, pace: 1.6, hp: 1.6, potionCd: 10 }, code: 'hard', baseLevel: 19, monsters: ['harpy', 'thunderSprite', 'skyKnight', 'gargoyle', 'frostSprite', 'skelArcher'], boss: ['thunderbird'], recommend: [19, 23], theme: 'sky' },
+  necro: { name: '死靈墓地', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 23, monsters: ['zombie', 'boneMage', 'banshee', 'skeleton', 'wraith', 'shade'], boss: ['necromancer'], recommend: [23, 27], theme: 'necro' },
+  desert: { name: '黃沙神殿', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 27, monsters: ['scorpion', 'mummy', 'sandWorm', 'skelArcher', 'fireSpirit', 'bomber'], boss: ['pharaoh'], recommend: [27, 32], theme: 'desert' },
+  sea: { name: '沉沒神殿', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 32, monsters: ['crab', 'siren', 'jelly', 'frostSprite', 'wraith', 'skeleton'], boss: ['kraken'], recommend: [32, 37], theme: 'sea' },
+  clock: { name: '機械工坊', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 37, monsters: ['clockSoldier', 'turretBot', 'drone', 'bomber', 'gargoyle', 'crystal'], boss: ['steamTitan'], recommend: [37, 42], theme: 'clock' },
+  dragon: { name: '龍之峽谷', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 42, monsters: ['lizardman', 'drake', 'wyvern', 'lavaWorm', 'fireSpirit', 'magmaSlime'], boss: ['redDragon'], recommend: [42, 47], theme: 'dragon' },
+  demon: { name: '魔王城', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 47, monsters: ['imp', 'demonKnight', 'succubus', 'voidEye', 'shade', 'banshee'], boss: ['demonLord'], recommend: [47, 52], theme: 'demon' },
+  expert: { name: '深淵', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 52, monsters: ['skelArcher', 'fireSpirit', 'wraith', 'crystal', 'shade', 'voidEye', 'gargoyle'], boss: ['treant', 'golem', 'lich', 'bullKing', 'thunderbird', 'necromancer', 'pharaoh', 'kraken', 'steamTitan', 'redDragon', 'demonLord'], recommend: [52, 60], theme: 'abyss' },
 };
 
 /** 區域代碼依解鎖順序排列。 */
@@ -198,6 +200,12 @@ export const BOSSES = {
   redDragon: { name: '炎龍', hp: 720, atk: 17, def: 7, r: 1.05, speed: 1.4, kind: 'redDragon', status: ['poison', 0.25] },
   demonLord: { name: '魔王', hp: 700, atk: 17, def: 7, r: 1.0, speed: 1.4, kind: 'demonLord', status: ['sleep', 0.1] },
 };
+
+/**
+ * 怪物攻擊的強度：defPer 為地城等級每 +1、玩家防禦折減常數（基礎 50）增加的量，讓高等區域的防禦不會把傷害壓到幾乎沒有；
+ * heavyCap 為有預警的重擊單次最多造成的傷害（最大 HP 的比例），裝備再差也能撐 3 下以上。
+ */
+export const MONSTER_POWER = { defBase: 50, defPer: 4, heavyCap: 0.28 };
 
 /** Boss 近身普攻：傷害倍率、蓄力秒數、出手間隔倍率（區域可用 bossBasic 調整）。 */
 export const BOSS_BASIC = { mult: 0.45, wind: 0.35, every: 1 };

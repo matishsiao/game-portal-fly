@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/js/pd/world.js';
 import { walkable } from '../src/js/pd/dungeon.js';
-import { seededRng, rarityWeights } from '../src/js/pd/rules.js';
-import { LIMITS, MONSTERS, BOSSES, BOSS_HEAL } from '../src/js/pd/data.js';
+import { seededRng, rarityWeights, damage, defenceBase } from '../src/js/pd/rules.js';
+import { newCharacter } from '../src/js/storage.js';
+import { LIMITS, MONSTERS, BOSSES, BOSS_HEAL, AREAS, AREA_KEYS, FLOORS, MONSTER_POWER } from '../src/js/pd/data.js';
 
 const IDLE = { mx: 0, my: 0, attack: false, dodge: false, potion: false };
 const DT = 1 / 60;
@@ -455,4 +456,39 @@ test('強化石與升級石掉落與拾取', () => {
   w.updatePickups(0);
   assert.deepEqual(w.ch.stones, { enhance: 3, upgrade: 1 });
   assert.deepEqual(w.loot.stones, { enhance: 3, upgrade: 1 });
+});
+
+test('Boss 強度：有預警的招式依區域加重且單次有上限，普攻不加重；Boss 層的藥水冷卻依區域加長', () => {
+  /**
+   * 讓某一區的 Boss 發出一次預警。
+   * @param {string} area 區域。
+   * @param {boolean} hidden 是否為普攻。
+   * @param {number} dmg 傷害。
+   * @returns {{w: World, dmg: number}} 探險與加重後的傷害。
+   */
+  const cast = (area, hidden, dmg) => {
+    const w = new World(newCharacter('warrior', 'a'), { area, depth: 1, seed: 3, floor: FLOORS }, seededRng(1));
+    w.acting = w.boss();
+    w.telegraphs = [];
+    w.telegraph({ shape: 'circle', x: 0, y: 0, r: 1, t: 1, dmg, hidden });
+    return { w, dmg: w.telegraphs[0].dmg };
+  };
+  assert.equal(cast('grass', false, 5).dmg, 5);
+  assert.equal(cast('hard', false, 5).dmg, 5 * AREAS.hard.bossPower.heavy);
+  assert.equal(cast('hard', true, 5).dmg, 5);
+  const { w, dmg } = cast('expert', false, 9999);
+  assert.equal(dmg, Math.ceil(w.player.maxHp * MONSTER_POWER.heavyCap));
+  assert.equal(w.potionCooldown(), AREAS.expert.bossPower.potionCd);
+  w.floorIndex = 0;
+  assert.equal(w.potionCooldown(), 3);
+  // 逐區提高，不能比前一區弱。
+  const list = AREA_KEYS.map((k) => AREAS[k].bossPower);
+  for (let k = 1; k < list.length; k++) for (const f of ['heavy', 'pace', 'hp', 'potionCd']) assert.ok(list[k][f] >= list[k - 1][f], `${AREA_KEYS[k]} ${f}`);
+});
+
+test('防禦折減常數隨地城等級提高：高等區域的防禦仍能減傷，但不會讓傷害幾乎歸零', () => {
+  assert.equal(defenceBase(1), 50);
+  assert.ok(defenceBase(50) > defenceBase(10));
+  assert.ok(damage(100, 200, 1, 0.5, defenceBase(50)) > damage(100, 200));
+  assert.ok(damage(100, 200, 1, 0.5, defenceBase(50)) < damage(100, 50, 1, 0.5, defenceBase(50)));
 });

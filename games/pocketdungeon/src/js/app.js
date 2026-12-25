@@ -3252,7 +3252,7 @@ function changeFloor() {
     app.transition = false;
     app.acc = 0;
     els.fade.classList.remove('on');
-    toast(w.floorIndex >= 3 ? 'Boss 層' : `第 ${w.floorIndex + 1} 層`);
+    toast(w.floorIndex >= FLOORS ? 'Boss 層！看到紅色範圍就快閃開' : `第 ${w.floorIndex + 1} 層`);
     saveRun();
   }, 280);
 }
@@ -3436,7 +3436,7 @@ function updateHud(force) {
     $('potion-btn').classList.toggle('empty', p.potions <= 0);
   });
   set('potionCd', Math.ceil(Math.max(0, p.potionCd) * 10), () => {
-    cooldown('potion', p.potionCd, 3, Math.ceil(p.potionCd));
+    cooldown('potion', p.potionCd, w.potionCooldown(), Math.ceil(p.potionCd));
   });
   set('cures', p.cures, () => {
     $('cure-count').textContent = p.cures;

@@ -5,16 +5,18 @@
 
 import { HOME_DROP, CROPS, MEAT, MEAL_BUFFS } from './homeData.js';
 import { addHomeMat, addSeed, addGood, gainRecipe, homeMatName, recipeName, rollHomeMat, rollRecipe, rollSeed, bossRecipe } from './home.js';
-import { AREAS, BOSS_BASIC, CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES } from './data.js';
+import { AREAS, BOSS_BASIC, MONSTER_POWER, CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES } from './data.js';
 import { generateFloor, walkable, STAIRS, SPIKES, WALL } from './dungeon.js';
 import {
-  characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
+  characterStats, speedProfile, damage, defenceBase, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
 } from './rules.js';
 import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
 /** 玩家半徑（格）。 */
 const PLAYER_R = 0.34;
+/** 一般樓層的回復藥水冷卻（秒）。 */
+const POTION_CD = 3;
 /** 怪物發現玩家的距離（格）。 */
 const AGGRO = 6.5;
 /** 斜走補償：45° 斜走時額外的速度比例。 */
@@ -247,11 +249,13 @@ export class World {
     const base = opts.boss ? BOSSES[type] : MONSTERS[type];
     const s = monsterStats(type, this.level, this.depth, { ...opts, rebirth: this.rebirth() });
     const scale = opts.small ? 0.4 : 1;
+    // Boss 的血量依區域加成（經驗與金幣不變）。
+    const hp = Math.max(1, Math.round(s.hp * scale * (opts.boss ? AREAS[this.area].bossPower.hp : 1)));
     const m = {
       id: this.nextId++, type, x, y, boss: !!opts.boss, elite: !!opts.elite, small: !!opts.small, abyss: !!opts.abyss,
       name: (opts.elite ? '菁英' : '') + (opts.evolved ? '進化・' : '') + base.name,
       r: base.r * (opts.elite ? 1.25 : 1) * (opts.small ? 0.7 : 1) * (opts.evolved ? EVOLVE.scale : 1), evolved: !!opts.evolved,
-      hp: Math.max(1, Math.round(s.hp * scale)), maxHp: Math.max(1, Math.round(s.hp * scale)), atk: s.atk, def: s.def,
+      hp, maxHp: hp, atk: s.atk, def: s.def,
       speed: base.speed, ai: opts.boss ? base.kind : base.ai, shot: base.shot, xpMult: (opts.boss ? 20 : opts.elite ? 3 : 1) * (base.xp || 1) * scale,
       state: 'idle', t: 0, cd: 1 + this.rng(), aggro: !!opts.boss, hurt: 0, facing: 0, invisible: false, intangible: false,
       vx: 0, vy: 0, phase2: false, pattern: 0, split: !!opts.small, summoned: false,
@@ -601,7 +605,7 @@ export class World {
     // 藥水、淨化藥水與主動寶石在睡眠或暈眩中也能使用。
     if (input.potion && p.potions > 0 && p.potionCd <= 0 && p.hp < p.maxHp) {
       p.potions--;
-      p.potionCd = 3;
+      p.potionCd = this.potionCooldown();
       const heal = Math.round(p.maxHp * 0.4);
       p.hp = Math.min(p.maxHp, p.hp + heal);
       this.loot.potionsUsed++;
@@ -1533,7 +1537,7 @@ export class World {
    * @returns {number} 傷害。
    */
   monsterDamage(m, mult = 1) {
-    return damage(m.atk, this.effDef(), mult, this.rng());
+    return damage(m.atk, this.effDef(), mult, this.rng(), defenceBase(this.level));
   }
 
   /**
@@ -1546,7 +1550,9 @@ export class World {
     const status = tg.status || (tg.dmg && this.acting ? statusOf(this.acting) : undefined);
     // 記下出招的怪物種類與是否為 Boss（只給畫面依屬性產生特效用，不影響判定）。
     const src = this.acting ? { src: this.acting.type, boss: !!this.acting.boss } : {};
-    this.telegraphs.push({ ...src, ...tg, status, total: tg.t, delay: tg.delay || 0 });
+    // 有預警的 Boss 招式依區域加重（單次有上限）；普攻（hidden）不加重。
+    const dmg = tg.dmg && !tg.hidden && this.acting && this.acting.boss ? Math.min(Math.round(tg.dmg * AREAS[this.area].bossPower.heavy), Math.ceil(this.player.maxHp * MONSTER_POWER.heavyCap)) : tg.dmg;
+    this.telegraphs.push({ ...src, ...tg, dmg, status, total: tg.t, delay: tg.delay || 0 });
   }
 
   /**
@@ -1680,13 +1686,21 @@ export class World {
   }
 
   /**
-   * 怪物的出招速度倍率：每深 1 層 +5%、玩家每轉職 1 次 +10%（最多 1.5 倍）；迅捷菁英再快 40%。
+   * 回復藥水的冷卻：一般樓層 3 秒，Boss 層依區域加長（不能只靠喝藥水硬撐）。
+   * @returns {number} 秒。
+   */
+  potionCooldown() {
+    return this.floorIndex >= FLOORS ? AREAS[this.area].bossPower.potionCd : POTION_CD;
+  }
+
+  /**
+   * 怪物的出招速度倍率：每深 1 層 +5%、玩家每轉職 1 次 +10%（最多 1.5 倍）；迅捷菁英再快 40%，Boss 依區域加快。
    * @param {object} m 怪物。
    * @returns {number} 冷卻減少的倍率。
    */
   pace(m) {
     const base = Math.min(DIFFICULTY.maxPace, 1 + DIFFICULTY.depthPace * (this.depth - 1) + DIFFICULTY.rebirthPace * this.rebirth());
-    return base * (m.affix === 'frenzy' ? 1.4 : 1);
+    return base * (m.affix === 'frenzy' ? 1.4 : 1) * (m.boss ? AREAS[this.area].bossPower.pace : 1);
   }
 
   /**
