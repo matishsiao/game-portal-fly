@@ -627,19 +627,30 @@ export function resetStats() {
   writeStats(emptyStats(AREA_KEYS));
 }
 
-/** 預設設定。 */
-const DEFAULT_SETTINGS = { theme: 'system', tapMove: false, aimAssist: true, saver: false, shake: true, minimap: true, refillPrompt: true, autoGem: true };
+/** 預設設定（quizLevel 為破綻題目的心算等級 1～3，0 表示還沒選過）。 */
+const DEFAULT_SETTINGS = { theme: 'system', tapMove: false, aimAssist: true, saver: false, shake: true, minimap: true, refillPrompt: true, autoGem: true, quizLevel: 0 };
 
 /**
  * 讀取設定。
- * @returns {{theme: string, tapMove: boolean, aimAssist: boolean, saver: boolean, shake: boolean, minimap: boolean, refillPrompt: boolean, autoGem: boolean}} 設定。
+ * @returns {{theme: string, tapMove: boolean, aimAssist: boolean, saver: boolean, shake: boolean, minimap: boolean, refillPrompt: boolean, autoGem: boolean, quizLevel: number}} 設定。
  */
 export function loadSettings() {
   const data = readJson(KEYS.settings) || {};
   const out = { ...DEFAULT_SETTINGS };
   if (['system', 'light', 'dark'].includes(data.theme)) out.theme = data.theme;
   for (const k of ['tapMove', 'aimAssist', 'saver', 'shake', 'minimap', 'refillPrompt', 'autoGem']) if (typeof data[k] === 'boolean') out[k] = data[k];
+  if ([1, 2, 3].includes(data.quizLevel)) out.quizLevel = data.quizLevel;
   return out;
+}
+
+/**
+ * 讀取「英文單字連線」單字本中已學會的單字（唯讀，不寫回）；沒有紀錄或格式不對時為空陣列。
+ * @returns {string[]} 單字 id。
+ */
+export function loadLearnedWords() {
+  const book = readJson('words.book');
+  if (!book || typeof book !== 'object' || Array.isArray(book)) return [];
+  return Object.keys(book).filter((id) => book[id] && book[id].learned === true);
 }
 
 /**

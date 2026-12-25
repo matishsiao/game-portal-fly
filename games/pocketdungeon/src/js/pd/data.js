@@ -214,6 +214,13 @@ export const BOSS_BASIC = { mult: 0.45, wind: 0.35, every: 1 };
 export const BOSS_HEAL = { below: 0.7, chance: 0.35, channel: 2, pct: 0.15, abyssPct: 0.2, times: 2, abyssTimes: 3, breakPct: 0.08, stun: 1 };
 
 /**
+ * 看破與破綻：在 Boss 有預警的招式命中前 window 秒內還站在範圍裡、最後沒被打到，算一次看破（每 every 秒最多一次）；
+ * 看破累積 need 次（依區域順序，超出清單時用最後一個），Boss 停住 stun 秒露出破綻，每場最多 max 次；
+ * 答對時的重擊扣 Boss 最大 HP 的 pct；作答後玩家 grace 秒內不會受傷；從第 late 區起 Boss 血量再乘 hp，抵銷新增的傷害。
+ */
+export const BREAK = { window: 0.5, every: 1, need: [1, 1, 2, 2, 2, 3], stun: 3, max: 2, pct: 0.08, grace: 1, late: 4, hp: 1.15 };
+
+/**
  * 難度：菁英詞綴（迅捷：移動 +30%、出招間隔 −30%；爆裂：每 6 秒在身邊爆發；射手：每 5 秒朝玩家射出 3 發投射物）、
  * 怪物出招頻率（每深 1 層 +5%、每轉職 1 次 +10%，最多 +50%）、Boss 狂暴（HP 25% 以下出招間隔 −30%）。
  */

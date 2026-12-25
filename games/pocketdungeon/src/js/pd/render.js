@@ -2,6 +2,7 @@
 // 只讀取 World 的狀態，不修改遊戲邏輯。
 
 import { AREAS, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
+import { canRead, breakNeed } from './break.js';
 import { WALL, STAIRS, SPIKES, walkable } from './dungeon.js';
 import { heroArt, monsterArt, itemArt, itemIconName } from './sprites.js';
 import { PROP_SPRITES } from './propSprites.js';
@@ -2197,6 +2198,15 @@ export class Renderer {
     const focus = this.viewH > this.viewW * 1.2 ? 0.4 : 0.5;
     let cx = p.x * T - this.viewW / 2;
     let cy = p.y * T - this.viewH * focus;
+    // 題目卡開著時，鏡頭平滑移到 Boss（直向放在卡片上方、橫向放在卡片左邊），收起後移回玩家。
+    const boss = this.quizView && world.boss();
+    if (boss) this.quizAt = { x: boss.x * T - this.viewW * (focus < 0.5 ? 0.5 : 0.27), y: boss.y * T - this.viewH * (focus < 0.5 ? 0.31 : 0.55) };
+    this.quizK = Math.max(0, Math.min(1, (this.quizK || 0) + (boss ? dt : -dt) * 4));
+    if (this.quizK > 0) {
+      const k = this.quizK * this.quizK * (3 - 2 * this.quizK);
+      cx += (this.quizAt.x - cx) * k;
+      cy += (this.quizAt.y - cy) * k;
+    }
     // 相機一律跟著玩家（地圖外為黑色），讓角色固定在畫面同一個位置，不被浮在下方的按鈕遮住。
     if (this.shakeT > 0) {
       this.shakeT -= dt;
@@ -2809,12 +2819,15 @@ export class Renderer {
       }
       // 蓄力中的怪物上下抖動，配合地面預警。
       const shakeX = m.state === 'windup' || m.state === 'charge' || m.state === 'aim' || m.state === 'cast' ? (walkFrame ? 0.5 : -0.5) : 0;
-      this.sprite(img, m.x + shakeX / T, m.y + footY, world.player.x < m.x, scale, dormant ? 0 : bob, 1, dens);
+      // 露出破綻的 Boss 縮低身體，看起來像跪倒。
+      const broken = m.boss && world.brk && world.brk.down > 0;
+      this.sprite(img, m.x + shakeX / T, m.y + footY, world.player.x < m.x, scale, dormant ? 0 : bob, broken ? 0.86 : 1, dens);
       g.globalAlpha = 1;
       g.filter = 'none';
       g.shadowBlur = 0;
       const top = Math.round(m.y * T - (ih * scale) / 2 - 10 - m.r * T * 0.3);
       if (m.status) this.statusMarks(world, m.x * T, top - 4, m.status);
+      if (broken) this.weakSpot(m.x * T, m.y * T + 5 * Math.min(scale, 1.5) - ih * scale * 0.45, m.r * T);
       if (m.stun > 0) {
         // 暈眩：頭上旋轉的星星。
         g.fillStyle = '#ffe14d';
@@ -2862,6 +2875,77 @@ export class Renderer {
   }
 
   /**
+   * 畫 Boss 露出的弱點：身上的發光準星與外擴的光圈（等待作答時世界停住，以畫面幀數計時繼續閃動）。
+   * @param {number} x 中心 x（像素）。
+   * @param {number} y 中心 y（像素）。
+   * @param {number} r Boss 半徑（像素）。
+   */
+  weakSpot(x, y, r) {
+    const g = this.ctx;
+    const t = this.frame / 60;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 7);
+    const R = Math.max(7, r * 0.62);
+    g.save();
+    const glow = g.createRadialGradient(x, y, 0, x, y, R);
+    glow.addColorStop(0, `rgba(255,240,170,${0.75 + 0.2 * pulse})`);
+    glow.addColorStop(0.45, 'rgba(255,170,40,0.45)');
+    glow.addColorStop(1, 'rgba(255,140,20,0)');
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(x, y, R, 0, Math.PI * 2);
+    g.fill();
+    // 先畫深色外框再畫金色，淺色地板上也看得清楚。
+    for (const [color, w] of [['rgba(40,16,30,0.75)', 2.6], ['#ffd84a', 1.2]]) {
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(x, y, R * 0.8, 0, Math.PI * 2);
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        g.moveTo(x + Math.cos(a) * R * 0.55, y + Math.sin(a) * R * 0.55);
+        g.lineTo(x + Math.cos(a) * R * 1.1, y + Math.sin(a) * R * 1.1);
+      }
+      g.stroke();
+    }
+    const k = (t * 0.9) % 1;
+    g.strokeStyle = `rgba(255,216,74,${0.8 * (1 - k)})`;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(x, y, R * (0.8 + k * 0.9), 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+  }
+
+  /**
+   * 畫看破寶石：Boss 血條下方一排菱形，已看破的亮金色、其餘為暗色空框。
+   * @param {number} cx 中心 x（像素）。
+   * @param {number} y 寶石中心的 y（像素）。
+   * @param {number} need 需要的次數。
+   * @param {number} lit 已看破的次數。
+   */
+  breakGems(cx, y, need, lit) {
+    const g = this.ctx;
+    /** 畫一個菱形。 */
+    const diamond = (x, r, color) => {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(x, y - r);
+      g.lineTo(x + r, y);
+      g.lineTo(x, y + r);
+      g.lineTo(x - r, y);
+      g.closePath();
+      g.fill();
+    };
+    for (let k = 0; k < need; k++) {
+      const x = cx + (k - (need - 1) / 2) * 9;
+      diamond(x, 4.4, '#1a1020');
+      diamond(x, 3.2, k < lit ? '#ffc52e' : '#5a4a66');
+      if (k < lit) diamond(x - 0.6, 1.5, '#fff6c8');
+      else diamond(x, 2, '#2c2036');
+    }
+  }
+
+  /**
    * 畫 Boss 頭上的血條與名牌（跟著 Boss 移動，比一般怪物的血條長）：受傷時白色殘影延遲消退，
    * 回復中變為閃爍的綠色、狂暴時為紅色，名牌標示強化、回復中、狂暴或第二階段。
    * 會在怪物物件上記錄殘影的位置（hpTrail）。
@@ -2873,7 +2957,9 @@ export class Renderer {
     const g = this.ctx;
     const w = Math.max(36, Math.round(m.r * T * 3));
     const x = Math.round(m.x * T - w / 2);
-    const y = head - 6;
+    // 還能打出破綻時，血條往上移，下方留給看破寶石。
+    const gems = canRead(world) || (world.brk && world.brk.asking);
+    const y = head - (gems ? 15 : 6);
     const ratio = Math.max(0, m.hp / m.maxHp);
     // 殘影：每幀往目前血量靠近，回血時直接跟上。
     m.hpTrail = m.hpTrail === undefined || m.hpTrail < ratio ? ratio : m.hpTrail + (ratio - m.hpTrail) * 0.06;
@@ -2889,6 +2975,7 @@ export class Renderer {
     g.fillRect(x, y, Math.round(w * ratio), 3);
     g.fillStyle = 'rgba(255,255,255,0.35)';
     g.fillRect(x, y, Math.round(w * ratio), 1);
+    if (gems) this.breakGems(m.x * T, y + 9, breakNeed(world.area), world.brk.asking ? breakNeed(world.area) : world.brk.gauge);
     // 名牌：小字置中在血條上方。
     const name = `${m.abyss ? '強化・' : ''}${m.name}${healing ? '（回復中）' : m.enraged ? '（狂暴）' : m.phase2 ? '（第二階段）' : ''}`;
     g.save();

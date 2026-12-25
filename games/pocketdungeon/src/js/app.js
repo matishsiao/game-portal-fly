@@ -17,7 +17,9 @@ import { homeArt, iconArt, cropArt, toDataUrl } from './pd/homeArt.js';
 import { HouseView, HOUSE_HD } from './houseView.js';
 import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
 import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, updateTutorial } from './pd/tutorial.js';
-import { pendingTips, tipText } from './pd/tips.js';
+import { answerBreak } from './pd/break.js';
+import { makeQuestion, QUIZ_LEVELS } from './pd/quiz.js';
+import { pendingTips, tipText, BREAK_TIPS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
 
@@ -27,6 +29,14 @@ const STEP = 1 / 60;
 const AUTOSAVE = 10;
 /** 短訊息顯示時間（毫秒）。 */
 const TOAST_MS = 2200;
+/** 新手提示類短訊息的顯示時間（毫秒）；這段時間內其他短訊息不會蓋掉它。 */
+const HINT_MS = 4500;
+/** 題目卡剛出現或換頁時不接受點按的時間（毫秒），避免連打攻擊時誤選。 */
+const QUIZ_GUARD_MS = 600;
+/** 題目卡的 picked：剛選完題目等級（還沒作答）。 */
+const LEVEL_PICKED = -2;
+/** 答對後停留多久再使出重擊（毫秒）。 */
+const QUIZ_HIT_MS = 900;
 /** 獲得紀錄的「已領取」只顯示最近這幾天領取的（毫秒）；已領取的代碼仍永久保留，不會重複領。 */
 const CLAIM_LOG_MS = 3 * 24 * 3600 * 1000;
 
@@ -113,6 +123,10 @@ const app = {
   input: { keys: new Set(), stick: { x: 0, y: 0 }, attackHeld: false, dodge: false, potion: false, cure: false, skill: [false, false, false, false], gem: [false, false] },
   stickPointer: null,
   toastTimer: 0,
+  /** 新手提示類短訊息顯示到什麼時候（performance.now()）。 */
+  hintUntil: 0,
+  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz）。 */
+  quiz: null,
   hudCache: {},
   registration: null,
   lastUpdateCheck: 0,
@@ -3101,6 +3115,7 @@ function enterWorld(world, ch, paused) {
   if (!app.renderer) app.renderer = new Renderer(els.canvas, els.minimap);
   app.renderer.shakeOn = app.settings.shake && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.renderer.floorCache = null;
+  app.renderer.quizK = 0;
   $('minimap-frame').hidden = !app.settings.minimap;
   $('hud-avatar').src = heroDataUrl(ch.cls, 3);
   requestAnimationFrame(() => {
@@ -3108,6 +3123,9 @@ function enterWorld(world, ch, paused) {
     app.renderer.draw(world, 0);
     updateHud(true);
   });
+  // 上次離開時題目還沒作答：重新顯示同一題。
+  hideQuiz();
+  if (world.brk && world.brk.asking) openQuiz();
   app.tutorial = needTutorial(world, app.tipsSeen) ? createTutorial(world) : null;
   renderTutorial();
   if (paused) pauseGame();
@@ -3184,9 +3202,10 @@ function frame(ts) {
   const dt = app.lastTs ? Math.min(0.1, (ts - app.lastTs) / 1000) : STEP;
   app.lastTs = ts;
   const w = app.world;
-  if (!app.transition) {
+  // 題目卡開著時世界停住，只繼續畫面。
+  if (!app.transition && !app.quiz) {
     app.acc += dt;
-    while (app.acc >= STEP && app.running && !app.transition) {
+    while (app.acc >= STEP && app.running && !app.transition && !app.quiz) {
       app.acc -= STEP;
       w.update(STEP, readInput());
       stepTutorial();
@@ -3243,6 +3262,17 @@ function handleEvents() {
       saveRun();
     } else if (e.type === 'active') {
       buzz(15);
+    } else if (e.type === 'read') {
+      buzz(15);
+      // 這次看破剛好打出破綻時，提示等題目卡收起後再顯示，避免兩句疊在一起。
+      if (!w.brk.asking) showHintOnce('read');
+    } else if (e.type === 'break') {
+      app.renderer.shake(3, 0.3);
+      buzz(30);
+      openQuiz();
+    } else if (e.type === 'break-strike') {
+      app.renderer.shake(5, 0.4);
+      buzz(50);
     } else if (e.type === 'boss-heal-start') {
       toast(`${e.name} 開始回復！快攻擊打斷它`);
     } else if (e.type === 'boss-heal-break') {
@@ -3316,6 +3346,7 @@ async function endRun(result) {
  */
 async function finishRun(w, ch, result, { silent }) {
   app.ending = true;
+  hideQuiz();
   const r = village.settleRun(ch, w, result);
   const { newRecord } = store.recordEnd(r.area, { result: result === 'abandon' ? 'dead' : result, ms: r.ms, kills: r.kills, potionsUsed: r.potionsUsed });
   village.refreshShop(ch, Math.random);
@@ -3412,12 +3443,164 @@ async function abandonRun() {
  * @param {string} [cls] 額外的 class（稀有度顏色）。
  */
 function toast(text, cls = '') {
+  if (performance.now() < app.hintUntil) return;
   els.toast.textContent = text;
   els.toast.className = `toast show ${cls}`;
   clearTimeout(app.toastTimer);
   app.toastTimer = setTimeout(() => {
     els.toast.className = 'toast';
   }, TOAST_MS);
+}
+
+/**
+ * 顯示一次性的操作提示（每種只顯示一次，所有角色共用；設定的「重新顯示新手提示」會一起重設）。
+ * @param {'read'} key 提示。
+ */
+function showHintOnce(key) {
+  const tip = BREAK_TIPS[key];
+  if (app.tipsSeen.includes(tip.id)) return;
+  app.tipsSeen.push(tip.id);
+  store.saveTips(app.tipsSeen);
+  toast(tip.text, 'hint');
+  clearTimeout(app.toastTimer);
+  app.hintUntil = performance.now() + HINT_MS;
+  app.toastTimer = setTimeout(() => {
+    els.toast.className = 'toast';
+  }, HINT_MS);
+}
+
+// ---------- 題目卡 ----------
+
+/** 打開題目卡：第一次先選題目等級，之後直接出題。世界在作答前不會推進。 */
+function openQuiz() {
+  resetInput();
+  app.quiz = { phase: 'level', ready: 0, picked: -1, tip: !app.tipsSeen.includes(BREAK_TIPS.open.id) };
+  if (app.quiz.tip) {
+    app.tipsSeen.push(BREAK_TIPS.open.id);
+    store.saveTips(app.tipsSeen);
+  }
+  $('quiz').hidden = false;
+  app.renderer.quizView = true;
+  // 收起畫面上的短訊息，不和題目卡重疊。
+  app.hintUntil = 0;
+  els.toast.className = 'toast';
+  if (app.settings.quizLevel) askQuiz();
+  else {
+    renderQuiz();
+    saveRun();
+  }
+}
+
+/** 出題（沿用存檔中還沒作答的同一題；改過題目等級時換一題），並立即存檔。 */
+function askQuiz() {
+  const b = app.world.brk;
+  const level = app.settings.quizLevel;
+  if (!b.question || (b.question.kind === 'math' && b.question.level !== level)) {
+    b.question = makeQuestion({ level, words: store.loadLearnedWords(), used: b.used });
+    b.used.push(b.question.key);
+  }
+  app.quiz.phase = 'ask';
+  app.quiz.question = b.question;
+  renderQuiz();
+  saveRun();
+}
+
+/**
+ * 顯示題目卡目前的階段（level 選等級、ask 作答、result 看結果），並重新開始防誤觸計時。
+ */
+function renderQuiz() {
+  const { phase, question: q, picked, tip } = app.quiz;
+  app.quiz.ready = performance.now() + QUIZ_GUARD_MS;
+  const right = phase === 'result' && picked === q.answer;
+  const title = phase === 'level' ? '選擇題目等級' : phase === 'ask' ? '破綻！答對就能重擊' : right ? '答對了！弱點重擊！' : picked < 0 ? '跳過了，看看答案' : '差一點！看看答案';
+  $('quiz-title').textContent = title;
+  $('quiz-note').textContent = tip && phase !== 'result' ? BREAK_TIPS.open.text : phase === 'ask' && picked === LEVEL_PICKED ? '題目等級之後可以在首頁的「設定」更改' : phase === 'ask' && q.kind === 'word' ? '這個英文單字是什麼意思？' : '';
+  $('quiz-prompt').textContent = phase === 'level' ? '' : phase === 'result' && q.kind === 'math' ? q.prompt.replace('？', q.options[q.answer]) : q.prompt;
+  const box = $('quiz-options');
+  box.innerHTML = '';
+  box.className = `quiz-options${phase === 'level' ? ' levels' : q.kind === 'word' ? ' words' : ''}`;
+  const labels = phase === 'level' ? QUIZ_LEVELS.map((l) => `${l.name}<small>${l.desc}<br>例如 ${l.sample}</small>`) : q.options.map(esc);
+  labels.forEach((label, k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = label;
+    if (phase === 'result') {
+      b.disabled = true;
+      if (k === q.answer) b.className = 'right';
+      else if (k === picked) b.className = 'wrong';
+    }
+    b.addEventListener('click', () => pickQuiz(k));
+    box.appendChild(b);
+  });
+  $('quiz-result').textContent = phase === 'result' && !right ? `正確答案：${q.kind === 'word' ? `${q.prompt} ＝ ` : ''}${q.options[q.answer]}` : '';
+  const next = $('quiz-next');
+  next.hidden = right;
+  next.textContent = phase === 'result' ? '繼續戰鬥' : '跳過';
+  next.className = `quiz-next${phase === 'result' ? ' primary' : ''}`;
+  // 重新播放淡入動畫，讓孩子看出這段時間還不能按。
+  const card = document.querySelector('.quiz-card');
+  card.classList.remove('enter');
+  void card.offsetWidth;
+  card.classList.add('enter');
+}
+
+/**
+ * 點選項（或按數字鍵）：選等級，或作答。剛換頁時的點按不算。
+ * @param {number} k 選項位置（0～2）。
+ */
+function pickQuiz(k) {
+  const z = app.quiz;
+  if (!z || performance.now() < z.ready) return;
+  if (z.phase === 'level') {
+    app.settings.quizLevel = QUIZ_LEVELS[k].id;
+    store.saveSettings(app.settings);
+    z.tip = false;
+    z.picked = LEVEL_PICKED;
+    askQuiz();
+  } else if (z.phase === 'ask') finishQuiz(k);
+}
+
+/**
+ * 作答或跳過：先把結果交給世界並存檔（之後重新整理也不會再答一次），再顯示結果；答對時稍後自動繼續。
+ * @param {number} picked 選了哪一個；-1 為跳過。
+ */
+function finishQuiz(picked) {
+  const z = app.quiz;
+  const right = !!z.question && picked === z.question.answer;
+  answerBreak(app.world, right);
+  saveRun();
+  if (!z.question) {
+    // 還沒選等級就跳過：沒有題目可以看答案。
+    closeQuiz();
+    return;
+  }
+  z.phase = 'result';
+  z.picked = picked;
+  renderQuiz();
+  if (right) setTimeout(() => app.quiz === z && closeQuiz(), QUIZ_HIT_MS);
+}
+
+/** 按下「跳過」或「繼續戰鬥」。 */
+function nextQuiz() {
+  const z = app.quiz;
+  if (!z || performance.now() < z.ready || $('quiz-next').hidden) return;
+  if (z.phase === 'result') closeQuiz();
+  else finishQuiz(-1);
+}
+
+/** 收起題目卡並讓戰鬥繼續（清掉作答期間的按鍵，要重新按才會攻擊或移動）。 */
+function closeQuiz() {
+  hideQuiz();
+  resetInput();
+  app.acc = 0;
+  showHintOnce('read');
+}
+
+/** 收起題目卡（不影響探險的狀態）。 */
+function hideQuiz() {
+  app.quiz = null;
+  $('quiz').hidden = true;
+  if (app.renderer) app.renderer.quizView = false;
 }
 
 /**
@@ -3656,6 +3839,16 @@ function onKeyDown(e) {
   }
   if (e.code === 'KeyP' || e.key === 'Escape') {
     pauseGame();
+    return;
+  }
+  if (app.quiz) {
+    // 題目卡：1～3 作答，0 跳過或繼續；其他按鍵（含空白鍵攻擊）都不會傳到戰鬥，Tab 與 Enter 留給按鈕操作。
+    if (e.key === 'Tab' || e.key === 'Enter') return;
+    e.preventDefault();
+    const n = ['1', '2', '3'].indexOf(e.key);
+    if (e.repeat) return;
+    if (n >= 0) pickQuiz(n);
+    else if (e.key === '0') nextQuiz();
     return;
   }
   if (e.code === 'KeyK' || e.key === 'Shift') app.input.dodge = true;
@@ -3907,6 +4100,7 @@ function bindButtons() {
   atk.addEventListener('pointerup', pointerUp);
   atk.addEventListener('pointercancel', pointerUp);
   $('tutorial-skip').addEventListener('click', endTutorial);
+  $('quiz-next').addEventListener('click', nextQuiz);
   $('dodge-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     app.input.dodge = true;
@@ -3970,6 +4164,7 @@ function openRules() {
       <li>每趟有 3 層＋Boss 層。找到<b>金色樓梯</b>下樓，在最後一層擊敗 Boss，走進傳送點回村。</li>
       <li>打倒怪物得到經驗值、金幣與裝備；裝備有<b>普通、精良、稀有、傳說</b>四種稀有度。</li>
       <li>地上出現<b>紅色範圍</b>或<b>虛線</b>時，代表怪物即將攻擊那裡，趕快閃避！</li>
+      <li><b>看破與破綻</b>：在 Boss 的紅色範圍快打到時才閃開，血條下的寶石就會亮一顆；全部亮起時 Boss 會停下 3 秒，答對一題就使出重擊（每場最多 2 次）。不限時，可以跳過，答錯也不會受傷。</li>
       <li>倒下時保留經驗值與裝備，但會失去一半本趟撿到的金幣。回城卷軸可以帶著全部所得回村。</li>
       <li>擊敗 Boss 後解鎖更深的深度與下一個地城。</li>
       <li>每個職業有 4 個基本技能，在 Lv.1、5、12、20 解鎖；每轉職一次再解鎖 2 個轉職技能。每升 1 級得到 1 技能點。技能欄 2 格，獲得第 3、第 4 個技能（升級或學會技能書）時開放第 3、第 4 格。另有<b>被動技能</b>（Lv.8、Lv.16 各 1 個，每轉職一次再 1 個），花技能點學習，學會後一直生效。</li>
@@ -3982,7 +4177,7 @@ function openRules() {
     <ul>
       <li>手機：左下按住拖曳移動；右下「攻擊」按住連續攻擊、「閃避」翻滾（短暫無敵）；金色按鈕是技能（2 × 2，轉職後最多 4 顆）；右上是回城卷軸與道具按鈕（藥水回復 40% HP、淨化藥水解除異常狀態、主動寶石）。</li>
       <li>設定中可開啟「點地移動」：點地圖上的位置，角色自動走過去。</li>
-      <li>鍵盤：WASD／方向鍵移動、J／空白鍵攻擊、K／Shift 閃避、L 藥水、H 淨化藥水、U／I／O／Y 技能 1～4、1／2 主動寶石、M 小地圖、P／Esc 暫停。</li>
+      <li>鍵盤：WASD／方向鍵移動、J／空白鍵攻擊、K／Shift 閃避、L 藥水、H 淨化藥水、U／I／O／Y 技能 1～4、1／2 主動寶石、M 小地圖、P／Esc 暫停；題目卡用 1～3 作答、0 跳過或繼續。</li>
     </ul>
     <h3>注意</h3>
     <ul>
@@ -3993,7 +4188,7 @@ function openRules() {
   });
 }
 
-/** 顯示設定（點地移動、瞄準輔助、省電模式、畫面震動、出發前提醒補藥水）。 */
+/** 顯示設定（點地移動、瞄準輔助、省電模式、畫面震動、出發前提醒補藥水、自動護盾、破綻題目等級、重設新手提示）。 */
 async function openSettings() {
   const items = [
     ['tapMove', '點地移動', '點地圖位置自動走過去（不需拖曳）'],
@@ -4010,6 +4205,7 @@ async function openSettings() {
       title: '設定',
       menu: [
         ...items.map(([k, name, desc]) => ({ label: `<span>${name}<small>${desc}</small></span><b class="toggle ${app.settings[k] ? 'on' : ''}">${app.settings[k] ? '開' : '關'}</b>`, value: k, className: 'setting-row' })),
+        { label: `<span>破綻題目<small>打出 Boss 破綻時的心算：${QUIZ_LEVELS.map((l) => `${l.name}＝${l.desc}`).join('、')}</small></span><b class="toggle on">${(QUIZ_LEVELS.find((l) => l.id === app.settings.quizLevel) || { name: '未選' }).name}</b>`, value: 'quizLevel', className: 'setting-row' },
         { label: `<span>重新顯示新手提示<small>道具、技能的說明再顯示一次</small></span><b class="toggle${tipsReset ? ' on' : ''}">${tipsReset ? '已重設' : '重設'}</b>`, value: 'resetTips', className: 'setting-row' },
       ],
       actions: [{ label: '完成', value: null, className: 'primary' }],
@@ -4019,6 +4215,12 @@ async function openSettings() {
       app.tipsSeen = [];
       store.saveTips(app.tipsSeen);
       tipsReset = true;
+      continue;
+    }
+    if (v === 'quizLevel') {
+      // 依序切換三個等級。
+      app.settings.quizLevel = (app.settings.quizLevel % QUIZ_LEVELS.length) + 1;
+      store.saveSettings(app.settings);
       continue;
     }
     app.settings[v] = !app.settings[v];

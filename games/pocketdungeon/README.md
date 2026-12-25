@@ -16,8 +16,9 @@
 | `npm run preview:https` | 同上但使用 HTTPS（mkcert 憑證），供手機透過區網測試（選用） |
 | `npm test` | 單元測試：經驗與屬性公式、傷害、裝備與強化、地城生成、碰撞、攻擊範圍、閃避與無敵、怪物（44 種）與 Boss（11 種）行為（回復、進化）、技能（解鎖、技能點、30 個技能的效果、技能欄依獲得的技能數開放）、異常狀態（中毒、睡眠、暈眩）、寶石（鑲嵌、合成、加成、護盾）、快照還原、村莊規則、家園（材料與配方、擺放、擴建、種植與時鐘保護、牧場、藥草台與料理加成、寶箱與展示架、染色、學科連動、市集） |
 | `npm run check:dungeons` | 地城生成驗證：每個區域、深度 1～5 各 200 層，檢查連通性、樓梯可到達、配置規則與生成時間（≤ 50 ms） |
-| `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家 |
+| `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家、各區 Boss 的勝率，以及「看破與破綻」加入前後的比較 |
 | `npm run icons` | 重新產生 `src/icons/` 圖示 |
+| `node scripts/gen-quiz-words.mjs` | 從英文單字連線的詞庫重新產生破綻題目的單字表（`src/js/pd/quizWords.js`；詞庫變動時執行，測試會檢查是否一致） |
 | `node scripts/gen-home-links.mjs` | 從自然探險與社會科學題庫重新產生家園學科連動的知識卡清單（`src/js/pd/homeLinks.js`；題庫變動時執行，測試會檢查是否一致） |
 | `npm run heroes` | 把 `design/heroes/` 的角色攻擊動作設計圖轉成 `src/js/pd/heroSprites.js`（去白底、換算像素格、減成 24 色）；`--preview 檔名.png` 另外輸出預覽圖、`--only 職業` 只轉換一個職業檢查（不寫檔）。需要 Chrome 與 puppeteer-core（先執行 `npm i --no-save puppeteer-core`；非 macOS 以 `CHROME_PATH` 指定 Chrome）。格子位置與各職業的轉換參數在 `scripts/hero-sprites/sheets.mjs` |
 | `npm run monsters` | 同上，把 `design/monsters/` 的一般怪物動作圖（版面同 Boss）轉成 `src/js/pd/monsterSprites.js`；缺圖的怪物略過並沿用舊圖 |
@@ -50,9 +51,11 @@ src/
   js/pd/homeData.js     家園資料：材料、家具與裝飾、作物、牧場、料理、土地、學科連動、觀察日記
   js/pd/home.js         家園規則（純邏輯）：存檔修復、配方與製作、擺放、擴建、種植、牧場、藥草台、寶箱、染色、市集
   js/pd/homeArt.js, homeDraw.js, homeArt/  家園美術（每格 32 像素，以部件繪製）
+  js/pd/break.js        看破與破綻：預警判定、暫停等待作答、重擊、中途存檔
+  js/pd/quiz.js         短題：三級心算與英文單字三選一（quizWords.js 為單字表，由 scripts/gen-quiz-words.mjs 產生）
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
   dev/home-gallery.html 家園審圖頁（不放進正式版）
-scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、make-icons、gen-home-links、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
+scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、make-icons、gen-home-links、gen-quiz-words、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
 design/heroes/          職業角色的攻擊動作設計圖（4 方向，每方向 6～8 格；原創，轉換來源）
 design/bosses/          Boss 的動作設計圖（4 格；原創，轉換來源）
 design/monsters/        一般怪物的動作設計圖（4 格；原創，轉換來源）

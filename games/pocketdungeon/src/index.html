@@ -143,6 +143,16 @@
           <button type="button" id="attack-btn" class="act-btn attack-btn" aria-label="攻擊（按住連續攻擊）"><span class="ico" data-icon="attack"></span><em class="btn-label">攻擊</em><kbd>J</kbd></button>
         </div>
       </div>
+      <div id="quiz" class="quiz" hidden>
+        <div class="quiz-card" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+          <p id="quiz-title" class="quiz-title"></p>
+          <p id="quiz-note" class="quiz-note"></p>
+          <p id="quiz-prompt" class="quiz-prompt"></p>
+          <div id="quiz-options" class="quiz-options"></div>
+          <p id="quiz-result" class="quiz-result" aria-live="polite"></p>
+          <button type="button" id="quiz-next" class="quiz-next"></button>
+        </div>
+      </div>
       <div id="fade" class="fade"></div>
       <div id="pause-cover" class="pause-cover" hidden>
         <p class="pause-title">已暫停</p>
