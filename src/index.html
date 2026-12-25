@@ -39,6 +39,9 @@
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-sword" viewBox="0 0 24 24"><path d="M20 4l-10 10M20 4h-4.5M20 4v4.5M6.5 11.5l6 6M9 15l-5 5"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4.5 4.5 0 0 1 5.8-1.9l-2.9 2.9 1.6 2 3-2.6a4.5 4.5 0 0 1-6.2 5.4L8 20.5a2.5 2.5 0 0 1-3.5-3.5L12.7 9a4.5 4.5 0 0 1 1.8-2.5z"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></symbol>
   </svg>
 
   <main class="lobby">
@@ -70,12 +73,13 @@
       <ul id="featured" class="games featured"></ul>
     </section>
 
-    <!-- 遊戲分頁：繼續遊戲、獎勵遊戲（學習遊戲過關可以拿口袋地城的獎勵禮包與入場卷）、益智遊戲。 -->
+    <!-- 遊戲分頁：繼續遊戲、獎勵遊戲（學習遊戲過關可以拿口袋地城的獎勵禮包與入場卷）、益智遊戲、工具程式。 -->
     <section class="section">
       <div class="tabs" role="tablist" aria-label="遊戲分類">
         <button type="button" id="tab-continue" class="tab" role="tab" data-tab="continue" aria-controls="panel-continue" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-play"></use></svg>繼續遊戲<span id="continue-count" class="tab-count" hidden></span></button>
         <button type="button" id="tab-reward" class="tab" role="tab" data-tab="reward" aria-controls="panel-reward" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-book"></use></svg>獎勵遊戲</button>
         <button type="button" id="tab-puzzle" class="tab" role="tab" data-tab="puzzle" aria-controls="panel-puzzle" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-gamepad"></use></svg>益智遊戲</button>
+        <button type="button" id="tab-tool" class="tab" role="tab" data-tab="tool" aria-controls="panel-tool" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-tool"></use></svg>工具程式</button>
       </div>
 
       <div id="panel-continue" class="tab-panel" role="tabpanel" aria-labelledby="tab-continue" hidden>
@@ -98,6 +102,11 @@
       <div id="panel-puzzle" class="tab-panel" role="tabpanel" aria-labelledby="tab-puzzle" hidden>
         <p class="section-note">純粹好玩，過關不送口袋地城的獎勵。</p>
         <ul id="games" class="games"></ul>
+      </div>
+
+      <div id="panel-tool" class="tab-panel" role="tabpanel" aria-labelledby="tab-tool" hidden>
+        <p class="section-note">實用小工具，沒有網路也能用。</p>
+        <ul id="tool-list" class="games"></ul>
       </div>
     </section>
 

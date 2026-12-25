@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>計算機</title>
+  <meta name="description" content="可離線使用的計算機：四則運算、括號、百分比與計算紀錄">
+  <meta name="theme-color" content="#3f64a0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="計算機">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="update-banner" class="banner" hidden>
+    <span>有新版本可以使用</span>
+    <button type="button" id="update-btn">重新整理以更新</button>
+  </div>
+  <header class="bar">
+    <a id="portal-link" href="../" hidden>‹ 所有遊戲</a>
+    <h1>計算機</h1>
+    <button type="button" id="history-btn">紀錄</button>
+    <button type="button" id="theme-btn"></button>
+  </header>
+  <main>
+    <section class="screen" aria-label="計算結果">
+      <div id="expr" class="expr">0</div>
+      <div id="result" class="result" aria-live="polite"></div>
+    </section>
+    <div id="keys" class="keys">
+      <button type="button" class="fn" data-key="(" aria-label="左括號">(</button>
+      <button type="button" class="fn" data-key=")" aria-label="右括號">)</button>
+      <button type="button" class="fn" data-key="neg" aria-label="正負號">±</button>
+      <button type="button" class="fn" data-key="%" aria-label="百分比">%</button>
+      <button type="button" class="fn wide" data-key="clear" aria-label="全部清除">AC</button>
+      <button type="button" class="fn" data-key="back" aria-label="退格">⌫</button>
+      <button type="button" class="op" data-key="/" aria-label="除">÷</button>
+      <button type="button" data-key="7">7</button>
+      <button type="button" data-key="8">8</button>
+      <button type="button" data-key="9">9</button>
+      <button type="button" class="op" data-key="*" aria-label="乘">×</button>
+      <button type="button" data-key="4">4</button>
+      <button type="button" data-key="5">5</button>
+      <button type="button" data-key="6">6</button>
+      <button type="button" class="op" data-key="-" aria-label="減">−</button>
+      <button type="button" data-key="1">1</button>
+      <button type="button" data-key="2">2</button>
+      <button type="button" data-key="3">3</button>
+      <button type="button" class="op" data-key="+" aria-label="加">+</button>
+      <button type="button" class="wide" data-key="0">0</button>
+      <button type="button" data-key="." aria-label="小數點">.</button>
+      <button type="button" class="eq" data-key="=" aria-label="等於">=</button>
+    </div>
+  </main>
+  <p id="offline-status" class="offline" role="status"></p>
+
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <h2 id="history-title">計算紀錄</h2>
+    <p id="history-empty">還沒有紀錄。</p>
+    <ol id="history-list" class="history"></ol>
+    <div class="dialog-actions">
+      <button type="button" id="history-clear">清除全部</button>
+      <button type="button" id="history-close">關閉</button>
+    </div>
+  </dialog>
+</body>
+</html>

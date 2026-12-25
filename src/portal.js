@@ -9,6 +9,7 @@ import { loadHistory, guardFreeze, validateFreeze, freezeAccount, formatClock, H
  * 遊戲清單：新增遊戲時加一筆，並把建置結果放到同名目錄。
  * `featured` 的遊戲顯示在最上方「主打遊戲」，不列在下方遊戲列表；`record: 'rpg'` 的卡片改顯示角色與冒險紀錄（見 rpgRecordLines）。
  * `reward: true` 為學習遊戲，列在「獎勵遊戲」分頁（過關可拿口袋地城的獎勵禮包與入場卷），其餘列在「益智遊戲」分頁。
+ * `tool: true` 為工具程式，列在「工具程式」分頁；沒有局數與難度，卡片紀錄見 toolRecordLines。
  */
 const GAMES = [
   { dir: 'pocketdungeon', title: '口袋地城', desc: '像素動作 RPG，闖地城打倒 Boss', tags: [['layers', '多個地城'], ['sword', '多種職業']], featured: true, record: 'rpg' },
@@ -24,6 +25,8 @@ const GAMES = [
   { dir: 'writing', title: '作文工坊', desc: '從句子到文章，練習寫作', tags: [['layers', '國小到國中'], ['book', '寫作小卡・選寫']], reward: true },
   { dir: 'social', title: '社會科學', desc: '國小到國中歷史、地理與公民，預習與複習', tags: [['layers', '小三到國中'], ['book', '知識卡・今日複習']], reward: true },
   { dir: 'codebreaker', title: '密碼偵探', desc: '看回饋推理，破解保險箱的顏色密碼', tags: [['layers', '4 種難度'], ['lock', '推理回顧']] },
+  { dir: 'calc', title: '計算機', desc: '四則運算、括號與百分比', tags: [['calc', '即時結果'], ['clock', '計算紀錄']], tool: true },
+  { dir: 'recorder', title: '錄音程式', desc: '錄音、播放，看聲波與分貝', tags: [['mic', '聲波・分貝'], ['download', 'WAV・M4A']], tool: true },
 ];
 
 /** 難度代碼與名稱，依由易到難排列。 */
@@ -177,6 +180,22 @@ function rpgRecordLines(game) {
 }
 
 /**
+ * 工具程式卡片的紀錄：計算機顯示計算紀錄筆數，錄音程式顯示錄音數量與總長度。
+ * @param {{dir: string}} game 工具。
+ * @returns {string[]} 紀錄的 HTML。
+ */
+function toolRecordLines(game) {
+  if (game.dir === 'calc') {
+    const list = readJson('calc.history');
+    const count = Array.isArray(list) ? list.length : 0;
+    return [`<span>${icon('clock')} ${count ? `最近 ${count} 筆計算` : '還沒有計算紀錄'}</span>`];
+  }
+  const s = readJson('recorder.summary');
+  const has = s && Number.isInteger(s.count) && s.count > 0 && Number.isFinite(s.totalMs);
+  return [`<span>${icon('mic')} ${has ? `${s.count} 段錄音・共 ${formatTime(s.totalMs)}` : '還沒有錄音'}</span>`];
+}
+
+/**
  * 取得遊戲目錄的完整網址（即該遊戲 Service Worker 的 scope）。
  * @param {{dir: string}} game 遊戲。
  * @returns {string} 以 / 結尾的網址。
@@ -206,10 +225,11 @@ function renderGreeting() {
   document.getElementById('greeting-icon').setAttribute('href', `#i-${name}`);
 }
 
-/** 建立遊戲卡片（主打遊戲、獎勵遊戲、益智遊戲）與「即將推出」卡片。 */
+/** 建立遊戲卡片（主打遊戲、獎勵遊戲、益智遊戲、工具程式）與「即將推出」卡片。 */
 function renderGames() {
   const list = document.getElementById('games');
   const rewardList = document.getElementById('reward-games');
+  const toolList = document.getElementById('tool-list');
   const featured = document.getElementById('featured');
   for (const game of GAMES) {
     const li = document.createElement('li');
@@ -235,13 +255,13 @@ function renderGames() {
       </span>
       <span class="card-bottom">
         <span class="game-record"></span>
-        <span class="play-btn">${icon('play')}開始</span>
+        <span class="play-btn">${icon('play')}${game.tool ? '開啟' : '開始'}</span>
       </span>`;
     a.querySelector('.game-title').textContent = game.title;
     a.querySelector('.game-desc').textContent = game.desc;
     statusEls.set(game.dir, a.querySelector('.game-status'));
     li.appendChild(a);
-    (game.featured ? featured : game.reward ? rewardList : list).appendChild(li);
+    (game.featured ? featured : game.tool ? toolList : game.reward ? rewardList : list).appendChild(li);
   }
   document.getElementById('featured-section').hidden = featured.children.length === 0;
   const soon = document.createElement('li');
@@ -268,13 +288,15 @@ function renderProgress() {
     const lines = [];
     if (game.record === 'rpg') {
       lines.push(...rpgRecordLines(game));
+    } else if (game.tool) {
+      lines.push(...toolRecordLines(game));
     } else {
       lines.push(`<span>${icon('trophy')} 已完成 ${p.completed} 局</span>`);
       if (p.best) lines.push(`<span>${icon('star')} ${DIFFICULTY_LABEL[p.best.difficulty]}最佳 ${formatTime(p.best.ms)}</span>`);
       else lines.push(`<span>${icon('star')} 挑戰第一個紀錄吧</span>`);
     }
     record.innerHTML = lines.join('');
-    card.querySelector('.play-btn').innerHTML = `${icon('play')}${p.unfinished ? '繼續' : '開始'}`;
+    card.querySelector('.play-btn').innerHTML = `${icon('play')}${game.tool ? '開啟' : p.unfinished ? '繼續' : '開始'}`;
 
     // 主打遊戲的卡片已經在最上方顯示「繼續」，不再重複列在繼續遊戲。
     if (p.unfinished && !game.featured) {
@@ -305,10 +327,10 @@ function renderProgress() {
 /** 大廳記住所選分頁的 localStorage 鍵。 */
 const TAB_KEY = 'portal.tab';
 /** 遊戲分頁（依畫面順序）。 */
-const TABS = ['continue', 'reward', 'puzzle'];
+const TABS = ['continue', 'reward', 'puzzle', 'tool'];
 
 /**
- * 切換遊戲分頁（繼續遊戲、獎勵遊戲、益智遊戲）。
+ * 切換遊戲分頁（繼續遊戲、獎勵遊戲、益智遊戲、工具程式）。
  * @param {string} name 分頁名稱。
  * @param {boolean} [remember=false] 是否記住這次的選擇（玩家點選時）。
  */
@@ -483,7 +505,7 @@ function setupFreeze() {
  */
 function setGameStatus(game, status) {
   const el = statusEls.get(game.dir);
-  el.querySelector('.status-text').textContent = STATUS_TEXT[status];
+  el.querySelector('.status-text').textContent = game.tool && status === 'ready' ? '離線可用' : STATUS_TEXT[status];
   el.querySelector('use').setAttribute('href', status === 'ready' ? '#i-check' : status === 'installing' ? '#i-download' : '#i-wifi-off');
   el.dataset.status = status;
 }

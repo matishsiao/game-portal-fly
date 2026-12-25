@@ -34,6 +34,10 @@
   --science-2: #4b6440;
   --writing-1: #527b70;
   --writing-2: #365d55;
+  --calc-1: #3f64a0;
+  --calc-2: #263d68;
+  --recorder-1: #a8457f;
+  --recorder-2: #5e2555;
   --social-1: #8f6a50;
   --social-2: #6f5240;
   --codebreaker-1: #4b5058;
@@ -80,6 +84,10 @@
     --science-2: #3e5035;
     --writing-1: #527b70;
     --writing-2: #365d55;
+    --calc-1: #385a90;
+    --calc-2: #1f3358;
+    --recorder-1: #953c70;
+    --recorder-2: #4d1d46;
     --social-1: #7f5f48;
     --social-2: #5a4334;
     --codebreaker-1: #454a52;
@@ -270,7 +278,7 @@ summary:focus-visible {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   padding: 4px;
   border-radius: 16px;
@@ -278,6 +286,7 @@ summary:focus-visible {
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -333,9 +342,21 @@ summary:focus-visible {
   margin: 4px 0 0;
 }
 
-@media (max-width: 360px) {
+/* 手機直向放四個分頁：不顯示圖示，數量標在右上角。 */
+@media (max-width: 520px) {
+  .tab {
+    padding: 0 2px;
+    font-size: 14px;
+  }
+
   .tab .i {
     display: none;
+  }
+
+  .tab-count {
+    position: absolute;
+    top: -4px;
+    right: 0;
   }
 }
 
@@ -534,6 +555,16 @@ summary:focus-visible {
 /* 社會科學：低彩度的陶土棕（護眼配色）。 */
 .game-card[data-theme="social"] {
   background: linear-gradient(135deg, var(--social-1), var(--social-2));
+}
+
+/* 計算機：深藍。 */
+.game-card[data-theme="calc"] {
+  background: linear-gradient(135deg, var(--calc-1), var(--calc-2));
+}
+
+/* 錄音程式：紫紅。 */
+.game-card[data-theme="recorder"] {
+  background: linear-gradient(135deg, var(--recorder-1), var(--recorder-2));
 }
 
 /* 密碼偵探：保險箱的深灰金屬（細條紋表現拉絲質感）與黃銅細邊。 */

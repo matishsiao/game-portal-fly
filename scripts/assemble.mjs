@@ -27,6 +27,8 @@ const GAMES = {
   social: 'games/social',
   writing: 'games/writing',
   pocketdungeon: 'games/pocketdungeon',
+  calc: 'games/calc',
+  recorder: 'games/recorder',
 };
 
 /**

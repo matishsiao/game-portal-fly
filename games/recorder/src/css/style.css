@@ -1,0 +1,266 @@
+/* 錄音程式樣式。 */
+:root {
+  --main-1: #a8457f;
+  --main-2: #5e2555;
+  --accent-ring: #d98bbb;
+  --wave: #a8457f;
+  --wave-rest: #c4c9d5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --wave: #ec8ac2;
+    --wave-rest: #4d566a;
+  }
+}
+
+:root[data-theme="dark"] {
+  --wave: #ec8ac2;
+  --wave-rest: #4d566a;
+}
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffe9b8;
+  color: #4a3500;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.state {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.state.rec {
+  color: var(--danger);
+}
+
+.time,
+.db,
+.play-db,
+.position {
+  font-variant-numeric: tabular-nums;
+}
+
+.time {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+}
+
+#live-wave {
+  height: 110px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.db {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.play-db {
+  font-weight: 700;
+}
+
+.db small,
+.db-max,
+.hint,
+.info {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hint,
+.info {
+  margin: 0;
+}
+
+.clip {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.meter {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.meter div {
+  height: 100%;
+  background: linear-gradient(90deg, #2e9e5b 0 65%, #e0a020 80%, #d0342c 95%);
+}
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.rec-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rec-btn {
+  flex: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  background: #c62f3b;
+  color: #fff;
+  font-size: 18px;
+}
+
+.rec-btn::before {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.rec-btn.active::before {
+  border-radius: 3px;
+}
+
+#pause-btn {
+  flex: 1;
+  min-height: 56px;
+}
+
+.overview {
+  position: relative;
+  height: 72px;
+}
+
+.overview canvas {
+  height: 100%;
+}
+
+/* 透明的滑桿蓋在波形上，拖曳、點按與鍵盤都能調整位置。 */
+.overview input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.overview:focus-within {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+#play-btn {
+  min-width: 112px;
+  background: linear-gradient(135deg, var(--main-1), var(--main-2));
+  color: #fff;
+}
+
+.files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.files button {
+  padding: 0 6px;
+  font-size: 15px;
+}
+
+.manage {
+  display: flex;
+  gap: 8px;
+}
+
+.manage button {
+  flex: 1;
+}
+
+.manage .danger {
+  color: var(--danger);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 10px;
+  border-left: 4px solid transparent;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.list button[aria-current] {
+  border-left-color: var(--wave);
+  background: var(--surface-2);
+}
+
+.list small {
+  color: var(--muted);
+  font-weight: 400;
+}

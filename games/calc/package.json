@@ -1,0 +1,19 @@
+{
+  "name": "offline-calc",
+  "version": "1.0.0",
+  "private": true,
+  "description": "可離線使用的計算機：四則運算、括號、百分比與計算紀錄",
+  "type": "module",
+  "engines": {
+    "node": ">=16.17"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "dev:https": "node scripts/serve.mjs --https",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs --dist",
+    "preview:https": "node scripts/build.mjs && node scripts/serve.mjs --dist --https",
+    "test": "node --test tests/",
+    "icons": "node scripts/make-icons.mjs"
+  }
+}

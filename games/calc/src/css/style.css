@@ -1,0 +1,188 @@
+/* 計算機樣式。 */
+:root {
+  --main-1: #3f64a0;
+  --main-2: #263d68;
+  --accent-ring: #7fa6e6;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+}
+
+.screen {
+  flex: 1 1 110px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 110px;
+  max-height: 260px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.expr {
+  overflow-x: auto;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.result {
+  order: 1;
+  min-height: 34px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 算出結果後，算式移到結果上方。 */
+.expr.done + .result {
+  order: -1;
+}
+
+.result.error {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.keys {
+  flex: 2 1 380px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(48px, 1fr);
+  gap: 8px;
+  max-height: 520px;
+}
+
+.keys button {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 24px;
+}
+
+.keys .fn {
+  background: var(--surface-2);
+  box-shadow: none;
+  font-size: 20px;
+}
+
+.keys .op {
+  background: #d9e4f6;
+  color: #22406f;
+}
+
+.keys .eq {
+  background: linear-gradient(135deg, var(--main-1), var(--main-2));
+  color: #fff;
+}
+
+.keys .wide {
+  grid-column: span 2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .keys .op {
+    background: #2b3f60;
+    color: #cfe0fb;
+  }
+}
+
+:root[data-theme="dark"] .keys .op {
+  background: #2b3f60;
+  color: #cfe0fb;
+}
+
+dialog {
+  width: min(420px, calc(100vw - 32px));
+  max-height: 80dvh;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+dialog h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+.history {
+  max-height: 52dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.history button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+  padding: 8px 4px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.history small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.history b {
+  font-size: 20px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 手機橫向：畫面在左、按鍵在右。 */
+@media (orientation: landscape) and (max-height: 560px) {
+  main {
+    flex-direction: row;
+    max-width: 960px;
+    padding-block: 8px calc(8px + env(safe-area-inset-bottom));
+  }
+
+  .screen {
+    flex: 1 1 0;
+    min-width: 0;
+    max-height: none;
+    justify-content: center;
+  }
+
+  .keys {
+    flex: 1.2 1 0;
+    grid-auto-rows: minmax(44px, 1fr);
+    gap: 6px;
+  }
+
+  .offline {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 # 遊戲飛行（PlayFlight）共用規格
 
-本文件是 `games/` 下所有遊戲的共用規格，涵蓋產品原則、與遊戲大廳的整合介面、操作體驗、儲存、離線、部署與驗收。各遊戲目錄另有自己的規格（例如 `games/sudoku/spec.md`、`games/crossmath/cm_spec.md`、`games/numberlink/spec.md`、`games/idiom/spec.md`、`games/roll/spec.md`、`games/codebreaker/spec.md`、`games/spelling/spec.md`、`games/olympiad/spec.md`、`games/science/spec.md`、`games/social/spec.md`、`games/writing/spec.md`、`games/pocketdungeon/spec.md`），描述遊戲規則、盤面、難度、出題與該遊戲特有的操作。
+本文件是 `games/` 下所有遊戲的共用規格，涵蓋產品原則、與遊戲大廳的整合介面、操作體驗、儲存、離線、部署與驗收。各遊戲目錄另有自己的規格（例如 `games/sudoku/spec.md`、`games/crossmath/cm_spec.md`、`games/numberlink/spec.md`、`games/idiom/spec.md`、`games/roll/spec.md`、`games/codebreaker/spec.md`、`games/spelling/spec.md`、`games/olympiad/spec.md`、`games/science/spec.md`、`games/social/spec.md`、`games/writing/spec.md`、`games/pocketdungeon/spec.md`、`games/calc/spec.md`、`games/recorder/spec.md`），描述遊戲規則、盤面、難度、出題與該遊戲特有的操作。
 
 ## 文件關係
 
@@ -8,6 +8,13 @@
 - 遊戲規格可以**加嚴或補充**本文件（例如更短的出題時間、額外的快捷鍵），不得放寬；確有需要放寬時，須在遊戲規格中明確寫出例外與理由。
 - 「大廳整合介面」一節是大廳（`src/portal.js`、`scripts/assemble.mjs`）與遊戲之間的約定。修改這一節時，須同步修改大廳程式與所有遊戲。
 - 本文件中的數值（例如觸控尺寸、逾時、最近題目數）是所有遊戲的預設值；遊戲規格未另行規定時即適用。
+
+## 工具程式
+
+- 工具程式（計算機 `calc`、錄音程式 `recorder`）不是遊戲，但沿用同一套專案結構、離線、部署、帳號凍結與「大廳整合介面」，放在 `games/<目錄>/`，並在大廳 `src/portal.js` 的 `GAMES` 標示 `tool: true`，列在「工具程式」分頁。
+- 不適用：「遊戲流程」「暫停與計時」「出題」「統計」、`.save`／`.stats`、難度代碼與 `games.rewards`；不計入「我的戰績」，使用時間仍記入 `games.history`。
+- 大廳卡片以唯讀方式讀取 `calc.history`（JSON 陣列，顯示筆數）與 `recorder.summary`（`{ count, totalMs }`，顯示錄音數量與總長度）。新增工具時在 `src/portal.js` 的 `toolRecordLines()` 加上卡片紀錄。
+- `src/js/shell.js` 與 `src/css/base.css` 為工具共用，每個工具各放一份**逐字相同**的複本；根目錄 `npm test` 會檢查。
 
 ## 產品原則
 
@@ -294,4 +301,5 @@
 
 - 大廳說明：`README.md`（專案根目錄），含遊玩網址與部署方式；上架流程以本文件「上架到大廳」為準。
 - 現有遊戲規格：`games/sudoku/spec.md`、`games/crossmath/cm_spec.md`、`games/numberlink/spec.md`、`games/idiom/spec.md`、`games/roll/spec.md`、`games/codebreaker/spec.md`、`games/spelling/spec.md`、`games/olympiad/spec.md`、`games/science/spec.md`、`games/social/spec.md`、`games/writing/spec.md`、`games/pocketdungeon/spec.md`。
+- 工具程式規格：`games/calc/spec.md`、`games/recorder/spec.md`。
 - [mkcert 開發憑證說明](https://github.com/FiloSottile/mkcert)：選用的區網 HTTPS 開發模式參考。
