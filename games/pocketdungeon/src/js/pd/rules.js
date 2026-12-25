@@ -1,6 +1,6 @@
 // 成長與裝備規則（純邏輯）：亂數、經驗曲線、角色屬性、傷害公式、怪物強度、裝備產生與強化、獎勵。
 
-import { CLASSES, MAX_LEVEL, MAX_DUNGEON_LEVEL, AREAS, MONSTERS, BOSSES, RARITIES, ACCESSORY_STATS, ITEM_NAMES, ITEM_VARIANTS, VARIANT_STYLES, VARIANT_CHANCE, ENHANCE, UPGRADE, EVOLVE, REBIRTH, STATUS, GEMS, GEM_RULES, WEAPON_HANDS, ONE_HAND_ATK } from './data.js';
+import { CLASSES, MONSTER_POWER, MAX_LEVEL, MAX_DUNGEON_LEVEL, AREAS, MONSTERS, BOSSES, RARITIES, ACCESSORY_STATS, ITEM_NAMES, ITEM_VARIANTS, VARIANT_STYLES, VARIANT_CHANCE, ENHANCE, UPGRADE, EVOLVE, REBIRTH, STATUS, GEMS, GEM_RULES, WEAPON_HANDS, ONE_HAND_ATK } from './data.js';
 
 /**
  * 建立可重現的亂數產生器（mulberry32）。
@@ -258,15 +258,25 @@ export function speedProfile(spd) {
 }
 
 /**
- * 傷害公式：max(1, round(攻擊 × 招式倍率 × 50 ÷ (50 + 防禦) × 浮動))，浮動為 0.9～1.1。
+ * 怪物打玩家時的防禦折減常數：地城等級愈高愈大，玩家的防禦在高等區域仍有用，但不會讓傷害幾乎歸零。
+ * @param {number} level 地城等級。
+ * @returns {number} 常數。
+ */
+export function defenceBase(level) {
+  return MONSTER_POWER.defBase + MONSTER_POWER.defPer * (level - 1);
+}
+
+/**
+ * 傷害公式：max(1, round(攻擊 × 招式倍率 × 常數 ÷ (常數 + 防禦) × 浮動))，浮動為 0.9～1.1。
  * @param {number} atk 攻擊方的攻擊。
  * @param {number} def 防守方的防禦。
  * @param {number} [mult=1] 招式倍率。
  * @param {number} [roll=0.5] 0～1 的亂數，決定浮動。
+ * @param {number} [base=50] 防禦折減的常數；怪物打玩家時依地城等級提高（見 defenceBase）。
  * @returns {number} 傷害。
  */
-export function damage(atk, def, mult = 1, roll = 0.5) {
-  return Math.max(1, Math.round(atk * mult * (50 / (50 + def)) * (0.9 + 0.2 * roll)));
+export function damage(atk, def, mult = 1, roll = 0.5, base = 50) {
+  return Math.max(1, Math.round(atk * mult * (base / (base + def)) * (0.9 + 0.2 * roll)));
 }
 
 /**
