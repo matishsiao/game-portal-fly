@@ -226,7 +226,7 @@
 
 - 統計依共用規格，`noHint` 依「共用規格的例外」加嚴。
 - 另以 `social.record` 記錄每題的作答結果，供挑題與錯題本使用；「重設統計」不清除錯題本。
-- 獎勵禮包同奧數挑戰：`social:<難度代碼>:clear`（等級 1～4）、`social:<難度代碼>:perfect`（再 ＋1）與每日練習 `daily:YYYY-MM-DD`；完成畫面列出這次新得到的禮包。
+- 獎勵禮包同奧數挑戰：`social:<難度代碼>:clear`（等級 1～4）、`social:<難度代碼>:perfect`（再 ＋1）與每日入場卷 `daily:YYYY-MM-DD:n`；第一次就答對的題數達 60% 才算達標，沒達標不給獎勵。今日複習達標只給金幣 `daily:YYYY-MM-DD:review`，不給入場卷與禮包。完成畫面顯示答對率與這次新得到的獎勵。
 - 上架時：大廳 `GAMES` 加上 `reward: true`；口袋地城 `GIFT.games` 註冊 `social: '社會科學'` 並加入 `GIFT.learning`。
 
 ## 本機儲存

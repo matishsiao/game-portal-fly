@@ -336,6 +336,15 @@ export function itemResult(item) {
 }
 
 /**
+ * 第一次作答的成績（學習獎勵達標用）：每題第一次就答對算 1 題，先看過解題重點再答對也算。
+ * @param {object} state 遊戲狀態。
+ * @returns {{correct: number, total: number}} 第一次就答對的題數與總題數。
+ */
+export function firstTryScore(state) {
+  return { correct: state.items.filter((it) => it.done && itemResult(it).wrong === 0).length, total: state.items.length };
+}
+
+/**
  * 本局是否全對：沒有答錯，也沒有主動看解題重點。
  * @param {object} state 遊戲狀態。
  * @returns {boolean} 全對時為 true。

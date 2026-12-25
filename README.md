@@ -31,7 +31,7 @@
 game-portal/
 ├── src/                 大廳原始碼
 ├── scripts/             大廳建置、組合（assemble）、預覽、部署
-├── tests/               共用模組 playlog.js 的單元測試（含各遊戲複本一致性檢查）
+├── tests/               共用模組 playlog.js、learnReward.js 的單元測試（含各遊戲複本一致性檢查與亂猜拿不到獎勵的模擬）
 ├── games/
 │   ├── sudoku/          數獨（自成一個專案：src/、scripts/、tests/、spec.md）
 │   ├── crossmath/       數學填字（自成一個專案：src/、scripts/、tests/、cm_spec.md）

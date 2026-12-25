@@ -46,37 +46,45 @@ const store = await import('../src/js/storage.js');
  */
 const rewards = () => JSON.parse(localStorage.getItem('games.rewards') || '[]');
 
+/** 達標與未達標的第一次作答成績（門檻 60%）。 */
+const PASS = { correct: 6, total: 10 };
+const FAIL = { correct: 5, total: 10 };
+
 /** 查詢：固定題 easy-001 與所有模板題都存在。 */
 const lookup = (id) => (id === 'easy-001' || id.includes('#') ? { id } : null);
 
-test('第一次過關寫入 clear；全對再寫入 perfect（等級 +1）；每日練習；重複過關不再寫入', () => {
+test('達標才給獎勵：第一次過關寫入 clear、全對寫入 perfect（等級 +1）、前三個達標局各 1 張入場卷；未達標只記統計', () => {
   localStorage.map.clear();
-  const first = store.recordComplete('medium', 60000, false);
+  const miss = store.recordComplete('medium', 60000, false, FAIL);
+  assert.equal(miss.reward.pass, false);
+  assert.deepEqual(rewards(), []);
+  const first = store.recordComplete('medium', 60000, false, PASS);
+  assert.deepEqual(first.reward.rewards, ['中等 第一次過關禮包', '入場卷 1 張（今天第 1／3 局）']);
   assert.deepEqual(rewards().filter((r) => r.type !== 'daily').map((r) => [r.id, r.tier]), [['olympiad:medium:clear', 2]]);
-  assert.ok(rewards().some((r) => r.type === 'daily' && r.id.startsWith('daily:')));
-  assert.deepEqual(first.rewards, ['中等 第一次過關', '今天的每日練習']);
-  const second = store.recordComplete('medium', 50000, true);
-  assert.deepEqual(second.rewards, ['中等 第一次全對']);
+  const second = store.recordComplete('medium', 50000, true, PASS);
+  assert.deepEqual(second.reward.rewards, ['中等 第一次全對禮包', '入場卷 1 張（今天第 2／3 局）']);
   assert.deepEqual(rewards().filter((r) => r.type === 'perfect').map((r) => [r.id, r.tier, r.game]), [['olympiad:medium:perfect', 3, 'olympiad']]);
-  store.recordComplete('medium', 40000, true);
-  assert.equal(rewards().length, 3);
+  store.recordComplete('medium', 40000, true, PASS);
+  assert.deepEqual(store.recordComplete('medium', 45000, true, PASS).reward.rewards, []);
+  assert.equal(rewards().filter((r) => r.type === 'daily').length, 3);
   const stats = store.loadStats().medium;
-  assert.equal(stats.completed, 3);
-  assert.equal(stats.noHint, 2);
+  assert.equal(stats.completed, 5);
+  assert.equal(stats.noHint, 3);
   assert.equal(stats.bestMs, 40000);
 });
 
 test('重設統計後再過關不會重複給禮包', () => {
+  const before = rewards().length;
   store.resetStats();
-  store.recordComplete('medium', 30000, true);
-  assert.equal(rewards().length, 3);
+  store.recordComplete('medium', 30000, true, PASS);
+  assert.equal(rewards().length, before);
 });
 
 test('已有其他遊戲的紀錄時只附加，不修改既有紀錄', () => {
   localStorage.map.clear();
   const other = [{ id: 'idiom:easy:clear', game: 'idiom', type: 'clear', tier: 1, label: 'x', at: 1 }];
   localStorage.setItem('games.rewards', JSON.stringify(other));
-  store.recordComplete('expert', 1000, true);
+  store.recordComplete('expert', 1000, true, PASS);
   const list = rewards();
   assert.deepEqual(list[0], other[0]);
   assert.deepEqual(list.filter((r) => r.game === 'olympiad' && r.type !== 'daily').map((r) => r.tier), [4, 5]);

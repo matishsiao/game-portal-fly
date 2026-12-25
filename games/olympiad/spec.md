@@ -201,18 +201,18 @@
 
 ## 獎勵禮包
 
-依共用規格「跨遊戲獎勵紀錄」，照抄現有遊戲 `storage.js` 的 `addReward()`：
+依共用規格「跨遊戲獎勵紀錄」，使用共用模組 `src/js/learnReward.js`。第一次就答對的題數達 60%（10 題中 6 題）才算達標，沒達標不給任何獎勵：
 
 | 時機 | `id` | `type` | `tier` |
 | --- | --- | --- | ---: |
-| 該難度第一次完成一局 | `olympiad:<難度代碼>:clear` | `clear` | `easy` 1／`medium` 2／`hard` 3／`expert` 4 |
+| 該難度第一次達標過關 | `olympiad:<難度代碼>:clear` | `clear` | `easy` 1／`medium` 2／`hard` 3／`expert` 4 |
 | 該難度第一次全對（10 題都沒答錯、沒看解題重點） | `olympiad:<難度代碼>:perfect` | `perfect` | 過關等級 ＋1 |
-| 每完成一局 | `daily:YYYY-MM-DD` | `daily` | 1 |
+| 每天前三個達標局（所有學習遊戲合計） | `daily:YYYY-MM-DD:n` | `daily` | 1 |
 
-- 「第一次」以更新統計前的 `completed`、`noHint` 判斷。
+- 「第一次」以更新統計前的 `passed`、`passedNoHint` 判斷（舊統計以 `completed`、`noHint` 代替）。
 - 使用共用 `.stats` 格式，口袋地城會自動從 `olympiad.stats` 補發上架前已完成的紀錄，不需另寫補發規則。
 - 上架時：大廳 `src/portal.js` 的 `GAMES` 加上 `reward: true`（列在「獎勵遊戲」）；口袋地城 `GIFT.games` 註冊 `olympiad: '奧數挑戰'` 並加入 `GIFT.learning`。
-- 完成畫面列出這次新得到的禮包（例如「🎁 獲得口袋地城獎勵：中等 第一次過關、今天的每日練習」）。
+- 完成畫面顯示第一次作答答對率與這次新得到的獎勵（例如「🎁 獲得口袋地城獎勵：中等 第一次過關禮包、入場卷 1 張（今天第 1／3 局）」）；沒達標時顯示「再試一局吧！」。
 
 ## 本機儲存
 

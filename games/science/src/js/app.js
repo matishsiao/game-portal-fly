@@ -3,12 +3,14 @@
 import {
   DIFFICULTIES, DIFFICULTY_KEYS, createGame, restartGame, isOver, currentItem, hintsLeft, choose, placeOrder, unplaceOrder, placeSort, unplaceSort,
   canCheck, check, showKey, nextQuestion, itemResult, isPerfect,
+  firstTryScore,
 } from './game.js';
 import { createBank, TOPICS, TOPIC_INFO, UNIT_GROUPS, GROUP_INFO, MODE_LABEL } from './science/bank.js';
 import { pickRound, dueCount, MIN_REVIEW } from './science/pick.js';
 import { dateKey, unitProgress } from './science/srs.js';
 import * as rest from './rest.js';
 import * as store from './storage.js';
+import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
@@ -532,11 +534,10 @@ async function finishGame() {
   const s = app.state;
   const cfg = DIFFICULTIES[s.difficulty];
   const perfect = isPerfect(s);
-  const { newRecord, rewards } = store.recordComplete(s.difficulty, s.elapsedMs, perfect);
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, perfect, firstTryScore(s), s.mode === 'review');
   store.clearSave();
   render();
   const badges = [newRecord ? '<span class="record-badge">🏆 最佳時間</span>' : '', perfect ? '<span class="record-badge">⭐ 全對</span>' : ''].join(' ').trim();
-  const rewardHtml = rewards.length ? `<p class="reward-got">🎁 獲得口袋地城獎勵：${rewards.map(esc).join('、')}</p>` : '';
   const newCards = s.newCards.map((id) => app.bank.card(id)).filter(Boolean);
   let progressHtml = '';
   if (s.unit) {
@@ -556,7 +557,7 @@ async function finishGame() {
     .join('');
   const choice = await openModal({
     title: perfect ? '太厲害了，全部一次答對！' : '完成了！',
-    html: `${badges ? `<p>${badges}</p>` : ''}${rewardHtml}
+    html: `${badges ? `<p>${badges}</p>` : ''}${rewardHtml(reward)}
       <dl class="result-list">
         <dt>難度</dt><dd>${cfg.label}</dd>
         <dt>範圍</dt><dd>${esc(scopeText(s))}</dd>${progressHtml}
@@ -937,7 +938,7 @@ function openRules() {
       </ul>
       <p><b>答錯了沒關係</b>：會出現「💡 想一想」，告訴你剛剛的想法哪裡可以再想一想。排順序和分類檢查後，對的會留下來，錯的會退回。</p>
       <p>每題答對後會看到詳解和一張<b>科學卡</b>，第一次看到的卡片會收進「科學圖鑑」。卡片上的「在家做做看」，記得照安全說明做，需要時請大人陪同。</p>
-      <p>🎁 每個難度第一次過關、第一次全對（沒答錯、沒看解題重點），都可以到「口袋地城」領獎勵禮包；每天過關一局還能領入場卷。</p>
+      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。完成「今日複習」另有金幣。沒達標沒關係，再試一局就好。</p>
       <p>👀 連續玩 20 分鐘會提醒你看看遠方休息一下（可在首頁關閉）。</p>
       <p><b>電腦鍵盤</b>：選擇題 1～4 或 A～D、Enter 檢查或下一題、H 解題重點、P 或 Esc 暫停。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],

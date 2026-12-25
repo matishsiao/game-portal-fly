@@ -253,6 +253,16 @@ export function nextWord(state, getWord) {
 }
 
 /**
+ * 第一次作答的成績（學習獎勵達標用）：第一次就拼對、也沒用提示的單字算一次答對。
+ * @param {object} state 遊戲狀態。
+ * @returns {{correct: number, total: number}} 一次拼對的單字數與總數。
+ */
+export function firstTryScore(state) {
+  const clean = state.items.filter(({ id }) => !(state.flags[id] && (state.flags[id].wrong || state.flags[id].hint)));
+  return { correct: clean.length, total: state.items.length };
+}
+
+/**
  * 把拼完的單字記入單字本：沒拼錯、沒用提示 → 已學會並移出待複習；否則列入待複習。
  * @param {Record<string, object>} book 單字本（會被修改）。
  * @param {string} id 單字 id。

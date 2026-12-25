@@ -7,8 +7,10 @@ import { maskRanges } from './idiom/mask.js';
 import {
   createGame, restartGame, answersFor, currentIndex, inputChar, erase, applyUndo, useHint, remainingChars,
   bankOrder, nextEmpty, isBlank, isLocked, isWrong, isWordDone, isBoardDone, shownChar, wordResult, hintsLeft, hintQuota,
+  firstTryScore,
 } from './game.js';
 import * as store from './storage.js';
+import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 前景出題逾時（毫秒）。 */
@@ -658,7 +660,9 @@ function completeGame() {
   stopTimer(false);
   const s = app.state;
   s.completed = true;
-  app.newRecord = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed).newRecord;
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, firstTryScore(s));
+  app.newRecord = newRecord;
+  app.reward = reward;
   store.clearSave();
   app.undoStack = [];
   render();
@@ -676,7 +680,7 @@ async function showResults() {
     title: '完成！',
     html:
       (app.newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : '') +
-      `<dl class="result-list">
+      `${rewardHtml(app.reward)}<dl class="result-list">
         <dt>難度</dt><dd>${DIFFICULTIES[s.difficulty].label}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
         <dt>錯誤次數</dt><dd>${s.mistakes}</dd>

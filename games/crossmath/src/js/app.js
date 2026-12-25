@@ -6,8 +6,10 @@ import {
   createGame, restartGame, inputValue, toggleNote, erase, applyUndo, useHint, context,
   isNumberCell, isGiven, isLocked, isWrong, isComplete, hintsLeft, hintQuota, remainingCounts,
   bankValues, equationsOf, completedEquations,
+  firstTryScore,
 } from './game.js';
 import * as store from './storage.js';
+import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 前景出題逾時（毫秒）。 */
@@ -545,7 +547,7 @@ async function finishGame() {
   stopTimer(false);
   const s = app.state;
   s.completed = true;
-  const { newRecord } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed);
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, firstTryScore(s));
   store.clearSave();
   app.selected = -1;
   app.undoStack = [];
@@ -555,7 +557,7 @@ async function finishGame() {
     title: '完成！',
     html:
       (newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : '') +
-      `<dl class="result-list">
+      `${rewardHtml(reward)}<dl class="result-list">
         <dt>難度</dt><dd>${label}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
         <dt>錯誤次數</dt><dd>${s.mistakes}</dd>

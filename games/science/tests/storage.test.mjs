@@ -46,11 +46,15 @@ const store = await import('../src/js/storage.js');
  */
 const rewards = () => JSON.parse(localStorage.getItem('games.rewards') || '[]');
 
-test('第一次過關寫入 clear，第一次全對寫入 perfect（等級 +1），每日練習；重複不寫入', () => {
+test('達標才給獎勵：clear、perfect（等級 +1）與入場卷；今日複習另給金幣；未達標不寫入', () => {
   localStorage.map.clear();
-  assert.deepEqual(store.recordComplete('expert', 1000, false).rewards, ['專家 第一次過關', '今天的每日練習']);
-  assert.deepEqual(store.recordComplete('expert', 900, true).rewards, ['專家 第一次全對']);
-  assert.deepEqual(store.recordComplete('expert', 800, true).rewards, []);
+  const pass = { correct: 6, total: 10 };
+  assert.deepEqual(store.recordComplete('expert', 1000, false, { correct: 5, total: 10 }, true).reward.rewards, []);
+  assert.deepEqual(rewards(), []);
+  assert.deepEqual(store.recordComplete('expert', 1000, false, pass).reward.rewards, ['專家 第一次過關禮包', '入場卷 1 張（今天第 1／3 局）']);
+  assert.deepEqual(store.recordComplete('expert', 900, true, pass, true).reward.rewards, ['專家 第一次全對禮包', '入場卷 1 張（今天第 2／3 局）', '今日複習金幣']);
+  store.recordComplete('expert', 800, true, pass, true);
+  assert.deepEqual(store.recordComplete('expert', 800, true, pass, true).reward.rewards, []);
   assert.deepEqual(rewards().filter((r) => r.type !== 'daily').map((r) => [r.id, r.tier, r.game]), [
     ['science:expert:clear', 4, 'science'],
     ['science:expert:perfect', 5, 'science'],

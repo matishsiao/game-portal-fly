@@ -1,0 +1,199 @@
+// 亂猜機器人（測試用）：用每款學習遊戲真正的題庫、出題器與作答規則玩完一局，完全不看答案，回傳第一次作答的成績。
+
+import { readFileSync } from 'node:fs';
+import { seededRng } from '../games/pocketdungeon/src/js/pd/rules.js';
+import * as olympiadBank from '../games/olympiad/src/js/olympiad/bank.js';
+import * as olympiadPick from '../games/olympiad/src/js/olympiad/pick.js';
+import * as olympiadGame from '../games/olympiad/src/js/game.js';
+import * as writingBank from '../games/writing/src/js/writing/bank.js';
+import * as writingPick from '../games/writing/src/js/writing/pick.js';
+import * as writingGame from '../games/writing/src/js/game.js';
+import * as scienceBank from '../games/science/src/js/science/bank.js';
+import * as sciencePick from '../games/science/src/js/science/pick.js';
+import * as scienceGame from '../games/science/src/js/game.js';
+import * as socialBank from '../games/social/src/js/social/bank.js';
+import * as socialPick from '../games/social/src/js/social/pick.js';
+import { questionFromId } from '../games/social/src/js/social/templates.js';
+import * as socialGame from '../games/social/src/js/game.js';
+import * as wordsDeck from '../games/words/src/js/deck.js';
+import * as wordsGame from '../games/words/src/js/game.js';
+import { WORDS } from '../games/words/src/js/words-data.js';
+import { buildIndex } from '../games/idiom/src/js/idiom/data.js';
+import { generateGame } from '../games/idiom/src/js/idiom/generator.js';
+import * as idiomGame from '../games/idiom/src/js/game.js';
+import { generatePuzzle } from '../games/crossmath/src/js/crossmath/generator.js';
+import * as crossGame from '../games/crossmath/src/js/game.js';
+import { generateRound } from '../games/spelling/src/js/deck.js';
+import { LEVELS, unpackLevel } from '../games/spelling/src/js/lexicon.js';
+import * as spellingGame from '../games/spelling/src/js/game.js';
+
+/**
+ * 讀取遊戲的 JSON 資料。
+ * @param {string} path `games/` 之後的路徑。
+ * @returns {any} 內容。
+ */
+const json = (path) => JSON.parse(readFileSync(new URL(`../games/${path}`, import.meta.url), 'utf8'));
+
+/**
+ * 從陣列隨機挑一個。
+ * @param {any[]} list 陣列。
+ * @param {() => number} rng 亂數。
+ * @returns {any} 元素。
+ */
+const any = (list, rng) => list[Math.floor(rng() * list.length)];
+
+/**
+ * 亂選選擇題直到答對，再前往下一題。
+ * @param {object} game 遊戲規則模組。
+ * @param {object} state 遊戲狀態（會被修改）。
+ * @param {(id: string) => object} lookup 查詢題目。
+ * @param {() => number} rng 亂數。
+ * @param {boolean} full choose 的第三個參數是整題（true）還是答案索引（false）。
+ */
+function guessQuiz(game, state, lookup, rng, full) {
+  while (!game.isOver(state)) {
+    const item = game.currentItem(state);
+    const q = lookup(item.id);
+    if (!full || item.type === 'choice') {
+      while (!item.done) game.choose(state, any(item.order.map((_, i) => i).filter((i) => !item.picked.includes(i)), rng), full ? q : q.answer);
+    } else {
+      while (!item.done) {
+        if (item.type === 'order') {
+          const left = item.order.map((_, i) => i).filter((i) => !item.place.includes(i));
+          game.placeOrder(state, any(left, rng));
+        } else {
+          const card = item.place.findIndex((p) => p < 0);
+          game.placeSort(state, card, Math.floor(rng() * q.bins.length), q);
+        }
+        if (game.canCheck(item)) game.check(state, q);
+      }
+    }
+    game.nextQuestion(state);
+  }
+}
+
+const oBank = olympiadBank.createBank(json('olympiad/src/data/questions.json'));
+const wBank = writingBank.createBank(json('writing/src/data/questions.json'));
+const sBank = scienceBank.createBank(json('science/src/data/questions.json'), json('science/src/data/cards.json'));
+const cBank = socialBank.createBank(json('social/src/data/questions.json'), json('social/src/data/cards.json'));
+const idioms = buildIndex({ idioms: json('idiom/src/data/idioms.json'), levels: json('idiom/src/data/idiom-levels.json'), check: json('idiom/src/data/idiom-check.json') });
+const spellWords = LEVELS.flatMap((level) => unpackLevel(level, json(`spelling/src/data/level-${level}.json`)));
+const spellById = new Map(spellWords.map((w) => [w.id, w]));
+
+/**
+ * 社會題目查詢：模板題由 id 還原。
+ * @param {string} id 題目 id。
+ * @returns {object} 題目。
+ */
+const socialLookup = (id) => cBank.lookup(id) || questionFromId(id);
+
+/** 每款學習遊戲：亂猜玩完一局並回傳成績。 */
+export const GUESSERS = {
+  olympiad: (difficulty, rng) => {
+    const s = olympiadGame.createGame({ difficulty, ids: olympiadPick.pickRound({ difficulty, questions: oBank.questions, rng }), rng });
+    guessQuiz(olympiadGame, s, oBank.lookup, rng, false);
+    return olympiadGame.firstTryScore(s);
+  },
+  writing: (difficulty, rng) => {
+    const s = writingGame.createGame({ difficulty, ids: writingPick.pickRound({ difficulty, questions: wBank.questions, rng }), rng });
+    guessQuiz(writingGame, s, wBank.lookup, rng, false);
+    return writingGame.firstTryScore(s);
+  },
+  science: (difficulty, rng) => {
+    const ids = sciencePick.pickRound({ difficulty, mode: 'mixed', questions: sBank.questions, today: '2026-12-25', rng });
+    if (!ids.length) return null;
+    const s = scienceGame.createGame({ difficulty, mode: 'mixed', unit: null, ids, lookup: sBank.lookup, rng });
+    guessQuiz(scienceGame, s, sBank.lookup, rng, true);
+    return scienceGame.firstTryScore(s);
+  },
+  social: (difficulty, rng) => {
+    const { ids } = socialPick.pickRound({ difficulty, subject: 'all', questions: cBank.questions, rng });
+    if (!ids.length) return null;
+    const s = socialGame.createGame({ difficulty, subject: 'all', topics: [], ids, lookup: socialLookup, rng });
+    guessQuiz(socialGame, s, socialLookup, rng, true);
+    return socialGame.firstTryScore(s);
+  },
+  words: (difficulty, rng) => {
+    const { boards } = wordsDeck.generateRound(WORDS, { source: wordsDeck.MIX, difficulty, book: {}, recent: [], rng });
+    const s = wordsGame.createGame({ source: wordsDeck.MIX, difficulty, boards });
+    do {
+      const board = wordsGame.currentBoard(s);
+      // 由上到下，每個英文單字從還沒試過的中文裡亂點，直到連對。
+      for (const left of board.left) {
+        const tried = new Set();
+        while (!wordsGame.isMatched(s, left)) {
+          const right = any(board.right.filter((id) => !wordsGame.isMatched(s, id) && !tried.has(id)), rng);
+          tried.add(right);
+          wordsGame.tapCard(s, 'left', left);
+          wordsGame.tapCard(s, 'right', right);
+        }
+      }
+    } while (wordsGame.nextBoard(s));
+    return wordsGame.firstTryScore(s);
+  },
+  idiom: (difficulty, rng) => {
+    const s = idiomGame.createGame(generateGame(difficulty, idioms, { rng }));
+    const all = idiomGame.answersFor(s, (id) => idioms.byId.get(id).text);
+    s.boards.forEach((board, b) => {
+      // 每個空格從字庫剩下的字裡亂填；填錯就清掉再試別的字。
+      for (const cell of board.blanks) {
+        const tried = new Set();
+        while (!idiomGame.isCorrect(board, all[b], cell)) {
+          const ch = any([...idiomGame.remainingChars(board)].filter(([c, n]) => n > 0 && !tried.has(c)).map(([c]) => c), rng);
+          tried.add(ch);
+          if (idiomGame.inputChar(s, board, all[b], cell, ch).wrong) idiomGame.erase(s, board, cell);
+        }
+      }
+    });
+    return idiomGame.firstTryScore(s);
+  },
+  crossmath: (difficulty, rng) => {
+    const s = crossGame.createGame(generatePuzzle(difficulty, { rng }));
+    for (const i of crossGame.context(s).numberCells.filter((c) => !crossGame.isGiven(s, c))) {
+      const tried = new Set();
+      while (!crossGame.isCorrect(s, i)) {
+        const left = crossGame.remainingCounts(s).map((n, v) => (n > 0 && !tried.has(v) ? v : 0)).filter(Boolean);
+        const v = any(left, rng);
+        tried.add(v);
+        if (crossGame.inputValue(s, i, v).wrong) crossGame.erase(s, i);
+      }
+    }
+    return crossGame.firstTryScore(s);
+  },
+  spelling: (difficulty, rng) => {
+    // 查詢單字。
+    const getWord = (id) => spellById.get(id);
+    const { items } = generateRound(spellWords, { range: any(LEVELS, rng), difficulty, rng });
+    const s = spellingGame.createGame({ range: 1, difficulty, items }, getWord);
+    do {
+      const word = getWord(spellingGame.currentItem(s).id);
+      while (!s.solved) {
+        while (!spellingGame.isFull(s)) {
+          const used = spellingGame.usedTiles(s);
+          spellingGame.placeTile(s, any(spellingGame.currentItem(s).tiles.map((_, i) => i).filter((i) => !used.has(i)), rng));
+        }
+        spellingGame.checkAnswer(s, word);
+      }
+    } while (spellingGame.nextWord(s, getWord));
+    return spellingGame.firstTryScore(s);
+  },
+};
+
+/**
+ * 亂猜很多局的達標比例。
+ * @param {string} game 遊戲目錄。
+ * @param {string} difficulty 難度代碼。
+ * @param {(score: object) => boolean} pass 達標判定。
+ * @param {number} rounds 局數。
+ * @returns {number | null} 達標比例；這個難度沒有題目時為 null。
+ */
+export function guessPassRate(game, difficulty, pass, rounds) {
+  const rng = seededRng(20261225);
+  let ok = 0;
+  for (let k = 0; k < rounds; k++) {
+    const score = GUESSERS[game](difficulty, rng);
+    if (!score) return null;
+    if (pass(score)) ok++;
+  }
+  return ok / rounds;
+}

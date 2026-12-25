@@ -3,12 +3,14 @@
 import {
   DIFFICULTIES, DIFFICULTY_KEYS, createGame, restartGame, isOver, currentItem, hintsLeft, choose, placeOrder, unplaceOrder, placeSort, unplaceSort,
   canCheck, check, showKey, nextQuestion, itemResult, isPerfect,
+  firstTryScore,
 } from './game.js';
 import { createBank, SUBJECTS, SUBJECT_INFO, ALL_SUBJECTS, TOPIC_INFO, TOPICS } from './social/bank.js';
 import { pickRound, pickReview } from './social/pick.js';
 import { questionFromId, TEMPLATE_CARDS, TEMPLATE_KEYS } from './social/templates.js';
 import * as rest from './rest.js';
 import * as store from './storage.js';
+import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
@@ -559,12 +561,12 @@ async function finishGame() {
   const s = app.state;
   const cfg = DIFFICULTIES[s.difficulty];
   const perfect = isPerfect(s);
-  // 今日複習不計入統計與獎勵禮包（避免重複刷禮包）。
-  const { newRecord, rewards } = s.mode === 'review' ? { newRecord: false, rewards: [] } : store.recordComplete(s.difficulty, s.elapsedMs, perfect);
+  const score = firstTryScore(s);
+  // 今日複習不計入統計、禮包與入場卷（避免重複刷），達標時另給今日複習加給。
+  const { newRecord, reward } = s.mode === 'review' ? store.recordReview(s.difficulty, score) : store.recordComplete(s.difficulty, s.elapsedMs, perfect, score);
   store.clearSave();
   render();
   const badges = [newRecord ? '<span class="record-badge">🏆 最佳時間</span>' : '', perfect ? '<span class="record-badge">⭐ 全對</span>' : ''].join(' ').trim();
-  const rewardHtml = rewards.length ? `<p class="reward-got">🎁 獲得口袋地城獎勵：${rewards.map(esc).join('、')}</p>` : '';
   const newCards = s.newCards.map((id) => app.bank.card(id)).filter(Boolean);
   const cardsHtml = newCards.length
     ? `<h3 class="result-head">新收集的知識卡（${newCards.length} 張）</h3><p>${newCards.map((c) => `${esc(c.icon)} ${esc(c.title)}`).join('、')}</p>`
@@ -577,7 +579,7 @@ async function finishGame() {
     .join('');
   const choice = await openModal({
     title: perfect ? '太厲害了，全部一次答對！' : '完成了！',
-    html: `${badges ? `<p>${badges}</p>` : ''}${rewardHtml}
+    html: `${badges ? `<p>${badges}</p>` : ''}${rewardHtml(reward)}
       <dl class="result-list">
         ${s.mode === 'review' ? '' : `<dt>難度</dt><dd>${cfg.label}</dd>`}
         <dt>範圍</dt><dd>${esc(rangeName(s))}</dd>
@@ -946,7 +948,7 @@ function openRules() {
       <p><b>答錯了沒關係</b>：會出現「💡 想一想」，告訴你剛剛的想法哪裡可以再想一想。排序和分類檢查後，對的會留下來，錯的會退回。</p>
       <p>每題答對後會看到詳解和一張<b>知識卡</b>，第一次看到的卡片會收進「知識圖鑑」。</p>
       <p>🔁 答錯或看過解題重點的題目，會在 1、3、7、14 天後出現在首頁的「今日複習」，幫你記得更牢。</p>
-      <p>🎁 每個難度第一次過關、第一次全對（沒答錯、沒看解題重點），都可以到「口袋地城」領獎勵禮包；每天過關一局還能領入場卷（今日複習不算）。</p>
+      <p>🎁 第一次作答答對 60% 以上就達標：每個難度第一次達標過關、第一次全對，可以到「口袋地城」領獎勵禮包；每天前 3 局達標（所有學習遊戲合計）各送 1 張入場卷。完成「今日複習」另有金幣（不給入場卷）。沒達標沒關係，再試一局就好。</p>
       <p>👀 連續玩 20 分鐘會提醒你看看遠方休息一下（可在首頁關閉）。</p>
       <p><b>電腦鍵盤</b>：選擇題 1～4 或 A～D、Enter 檢查或下一題、H 解題重點、P 或 Esc 暫停。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],

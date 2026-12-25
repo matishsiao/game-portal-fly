@@ -61,15 +61,20 @@ test('設定：科目與主題記住選擇；損毀的設定回到預設', () =>
   assert.equal(s.loadSettings().subject, 'all');
 });
 
-test('完成一局：第一次過關、第一次全對與每日練習寫入 games.rewards，重複過關不再寫入', () => {
+test('完成一局：達標才寫入 games.rewards；今日複習只給金幣，不給入場卷與禮包', () => {
   store.clear();
   s.recordStart('medium');
-  const first = s.recordComplete('medium', 60000, true);
-  assert.ok(first.rewards.length === 3);
-  const list = JSON.parse(store.get('games.rewards'));
-  assert.deepEqual(list.map((r) => r.id).slice(0, 2), ['social:medium:clear', 'social:medium:perfect']);
-  assert.equal(list[1].tier, 3);
-  const again = s.recordComplete('medium', 50000, true);
-  assert.equal(again.rewards.length, 0);
+  const pass = { correct: 6, total: 10 };
+  // 讀取共用的獎勵紀錄。
+  const list = () => JSON.parse(store.get('games.rewards') || '[]');
+  s.recordComplete('medium', 60000, true, { correct: 5, total: 10 });
+  s.recordReview('medium', { correct: 1, total: 4 });
+  assert.deepEqual(list(), []);
+  assert.equal(s.recordComplete('medium', 60000, true, pass).reward.rewards.length, 3);
+  assert.deepEqual(list().map((r) => r.id).slice(0, 2), ['social:medium:clear', 'social:medium:perfect']);
+  assert.equal(list()[1].tier, 3);
+  assert.deepEqual(s.recordReview('medium', pass).reward.rewards, ['今日複習金幣']);
+  assert.equal(list().find((r) => r.id.endsWith(':review')).tickets, undefined);
+  assert.deepEqual(s.recordReview('medium', pass).reward.rewards, []);
   assert.equal(s.loadStats().medium.completed, 2);
 });

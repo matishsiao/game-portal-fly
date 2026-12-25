@@ -1007,3 +1007,12 @@ a:focus-visible {
     transform: translate(-50%, 8px);
   }
 }
+
+/* 完成畫面的口袋地城獎勵說明（learnReward.js 的 rewardHtml）。 */
+.reward-got {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(242, 184, 75, 0.2);
+  font-weight: 600;
+}
