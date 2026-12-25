@@ -53,7 +53,7 @@ game-portal/
   └── spec.md
   ```
 
-- 不使用 npm 套件，只用 Node.js（16.17 以上）內建模組；所有資源以相對路徑引用，不依賴外部 CDN、API 或遠端字型。
+- 不使用 npm 套件，只用 Node.js（20 以上）內建模組；所有資源以相對路徑引用，不依賴外部 CDN、API 或遠端字型。
 - 遊戲規則、出題、解題等純邏輯放在獨立模組（例如 `src/js/<目錄>/`、`src/js/game.js`），與畫面（`src/js/app.js`）分離，並撰寫單元測試。
 - 出題在 Web Worker（`src/js/worker.js`）執行，並有主程式退路。
 - 本機儲存集中在 `src/js/storage.js`，所有鍵以 `<目錄>.` 開頭，`.save`／`.stats` 格式須符合「大廳整合介面」。

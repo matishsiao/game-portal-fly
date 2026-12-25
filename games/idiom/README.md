@@ -5,7 +5,7 @@
 詞庫取自**中華民國教育部（Ministry of Education, R.O.C.）《成語典》**（版本編號：2020_20260929，<https://dict.idioms.moe.edu.tw/>），授權條款為[創用CC 姓名標示-禁止改作 3.0 臺灣](https://creativecommons.org/licenses/by-nd/3.0/tw/legalcode)。遊戲中顯示的《成語典》內容皆為原文，未經修改；公眾授權使用說明保留在 `data/moe/`，並隨網站散布（`moe/idiomsdict_10409.pdf`、`.odt`）。
 
 - 純靜態網站，不需後端、不需安裝任何 npm 套件（只用 Node.js 內建模組，xlsx 也以內建模組讀取）。
-- 需要 Node.js 16.17 以上。
+- 需要 Node.js 20 以上。
 
 ## 指令
 
