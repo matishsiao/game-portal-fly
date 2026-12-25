@@ -5,7 +5,7 @@
 
 import { HOME_DROP, CROPS, MEAT, MEAL_BUFFS } from './homeData.js';
 import { addHomeMat, addSeed, addGood, gainRecipe, homeMatName, recipeName, rollHomeMat, rollRecipe, rollSeed, bossRecipe } from './home.js';
-import { CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES } from './data.js';
+import { AREAS, BOSS_BASIC, CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES } from './data.js';
 import { generateFloor, walkable, STAIRS, SPIKES, WALL } from './dungeon.js';
 import {
   characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
@@ -1702,8 +1702,10 @@ export class World {
     m.basicT = (m.enraged ? 0.9 : 1.2) * (m.evolved ? EVOLVE.cd : 1);
     if (d < m.r + 1.9) {
       // 動作圖：預警期間顯示蓄力（windUntil），之後自動切到出招。
-      m.windUntil = this.time + 0.35;
-      this.telegraph({ shape: 'arc', x: m.x, y: m.y, r: m.r + 1.5, angle: m.facing, arc: (110 * Math.PI) / 180, t: 0.35, dmg: this.monsterDamage(m, 0.45), hidden: true });
+      const b = { ...BOSS_BASIC, ...AREAS[this.area].bossBasic };
+      m.windUntil = this.time + b.wind;
+      m.basicT *= b.every;
+      this.telegraph({ shape: 'arc', x: m.x, y: m.y, r: m.r + 1.5, angle: m.facing, arc: (110 * Math.PI) / 180, t: b.wind, dmg: this.monsterDamage(m, b.mult), hidden: true });
     } else {
       const kind = { treant: 'seed', golem: 'fire', lich: 'ice', bullKing: 'seed', thunderbird: 'feather', necromancer: 'curse', pharaoh: 'sand', kraken: 'bubble', steamTitan: 'gear', redDragon: 'fire', demonLord: 'dark' }[m.ai] || 'fire';
       this.shoot(m, 6.5, m.facing, 0.45, { kind, r: 0.2, life: 3 });

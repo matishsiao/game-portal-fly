@@ -5,7 +5,7 @@ import { newHome, normalizeHome } from './pd/home.js';
 import { AREAS, AREA_KEYS, CLASS_KEYS, CLASSES, SHARED_SLOTS, STATUS, MATERIALS, CRAFT, LIMITS, GIFT, MAX_DEPTH, TICKET, STONES } from './pd/data.js';
 import { newSkills, SKILLS, SKILL_SLOTS, bookSkillIds } from './pd/skills.js';
 import { parseDaily, dailyTickets, passCount } from './learnReward.js';
-import { levelCap, parseGem, socketCount } from './pd/rules.js';
+import { levelCap, parseGem, socketCount, makeItem } from './pd/rules.js';
 
 /** IndexedDB 資料庫名稱。 */
 const DB_NAME = 'pocketdungeon';
@@ -181,6 +181,17 @@ function isValidRun(run, characters) {
 }
 
 /**
+ * 新角色的初始武器：該職業第一種武器的普通 Lv.1 經典款，數值固定（不浮動、不附帶異常狀態）。
+ * @param {string} cls 職業。
+ * @returns {object} 武器。
+ */
+export function starterWeapon(cls) {
+  // 固定回傳中間值，讓每個新角色的武器數值都相同。
+  const item = makeItem({ slot: 'weapon', cls, level: 1, rarity: 0, type: CLASSES[cls].weapon[0], variant: null }, () => 0.5);
+  return { ...item, id: `start-${cls}-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}` };
+}
+
+/**
  * 建立新角色。
  * @param {string} cls 職業代碼。
  * @param {string} name 名稱（最多 8 字）。
@@ -189,7 +200,7 @@ function isValidRun(run, characters) {
 export function newCharacter(cls, name) {
   return {
     id: cls, cls, name: [...(name.trim() || CLASSES[cls].name)].slice(0, 8).join(''), level: 1, xp: 0, gold: 50,
-    equipped: { weapon: null, offhand: null, helmet: null, armor: null, boots: null, acc1: null, acc2: null }, bag: [], bagSize: 20, bagExpand: 0, potions: 3, scroll: 1, cures: 1, gems: {}, mats: {}, books: {}, skillBooks: {}, gifts: {}, shards: {}, tickets: { 1: TICKET.start }, stones: { ...STONES.start },
+    equipped: { weapon: starterWeapon(cls), offhand: null, helmet: null, armor: null, boots: null, acc1: null, acc2: null }, bag: [], bagSize: 20, bagExpand: 0, potions: 3, scroll: 1, cures: 1, gems: {}, mats: {}, books: {}, skillBooks: {}, gifts: {}, shards: {}, tickets: { 1: TICKET.start }, stones: { ...STONES.start },
     home: newHome(),
     unlocked: { grass: 1 }, clears: {}, rebirth: 0, shop: null, created: Date.now(), skills: newSkills(cls),
     stats: { playMs: 0, kills: 0, maxHit: 0, legends: 0, deaths: 0, runs: 0 },

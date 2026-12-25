@@ -16,6 +16,7 @@ import {
 import { homeArt, iconArt, cropArt, toDataUrl } from './pd/homeArt.js';
 import { HouseView, HOUSE_HD } from './houseView.js';
 import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
+import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, updateTutorial } from './pd/tutorial.js';
 import { pendingTips, tipText } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
@@ -2968,6 +2969,8 @@ async function pickGem(ch, id) {
  * @returns {Promise<boolean>} 繼續出發為 true；按取消為 false。
  */
 async function offerRefill(ch) {
+  // 第一趟直接出發：新角色已經有藥水，不讓新玩家在進地城前多看一個對話框。
+  if (isFirstRun(ch)) return true;
   const need = village.refillNeed(ch);
   if ((!need.potions && !need.cures) || !app.settings.refillPrompt) return true;
   const rows = [
@@ -3066,8 +3069,43 @@ function enterWorld(world, ch, paused) {
     app.renderer.draw(world, 0);
     updateHud(true);
   });
+  app.tutorial = needTutorial(world, app.tipsSeen) ? createTutorial(world) : null;
+  renderTutorial();
   if (paused) pauseGame();
   else resumeGame();
+}
+
+/** 顯示目前的教學步驟並標示對應的按鈕；沒有教學時收起。 */
+function renderTutorial() {
+  document.querySelectorAll('.tut-focus').forEach((el) => el.classList.remove('tut-focus'));
+  const step = app.tutorial && TUTORIAL_STEPS[app.tutorial.step];
+  $('tutorial').hidden = !step;
+  if (!step) return;
+  // 有滑鼠的裝置（電腦）顯示鍵盤操作，手機與平板顯示觸控操作。
+  const text = matchMedia('(hover: hover) and (pointer: fine)').matches ? step.keys : (app.settings.tapMove && step.tap) || step.touch;
+  $('tutorial-title').textContent = `教學 ${app.tutorial.step + 1}／${TUTORIAL_STEPS.length}　${step.title}`;
+  $('tutorial-text').textContent = text;
+  const target = $(step.focus);
+  if (target && !(step.id === 'move' && app.settings.tapMove)) target.classList.add('tut-focus');
+}
+
+/** 結束教學並記為已看過（所有角色共用；設定的「重新顯示新手提示」會一起重設）。 */
+function endTutorial() {
+  app.tutorial = null;
+  if (!app.tipsSeen.includes(TUTORIAL_ID)) app.tipsSeen.push(TUTORIAL_ID);
+  store.saveTips(app.tipsSeen);
+  renderTutorial();
+}
+
+/** 依探險狀態推進教學；完成最後一步時顯示鼓勵並收起。 */
+function stepTutorial() {
+  if (!app.tutorial || !updateTutorial(app.tutorial, app.world)) return;
+  if (app.tutorial.step < TUTORIAL_STEPS.length) {
+    renderTutorial();
+    return;
+  }
+  endTutorial();
+  toast('做得好！找到樓梯往下走吧');
 }
 
 /**
@@ -3112,6 +3150,7 @@ function frame(ts) {
     while (app.acc >= STEP && app.running && !app.transition) {
       app.acc -= STEP;
       w.update(STEP, readInput());
+      stepTutorial();
       app.input.dodge = false;
       app.input.potion = false;
       app.input.cure = false;
@@ -3828,6 +3867,7 @@ function bindButtons() {
   };
   atk.addEventListener('pointerup', pointerUp);
   atk.addEventListener('pointercancel', pointerUp);
+  $('tutorial-skip').addEventListener('click', endTutorial);
   $('dodge-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     app.input.dodge = true;

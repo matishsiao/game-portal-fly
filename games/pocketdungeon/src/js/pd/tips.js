@@ -3,6 +3,7 @@
 
 import { LIMITS, GIFT, CRAFT, BAG_EXPAND, GEMS } from './data.js';
 import { parseGem } from './rules.js';
+import { isFirstRun } from './tutorial.js';
 import { SKILLS, classSkills, learnedBooks, skillLevel, skillPoints } from './skills.js';
 
 /**
@@ -136,7 +137,8 @@ export const TIPS = [
   {
     id: 'homefarm', icon: 'seedBag', title: '庭院種植', any: true,
     text: '家裡的庭院最下面一排是田地：點田地種下種子，作物會依照實際時間長大（離開遊戲也會長）。紅草可以在藥草台做成回復藥水，果樹收成後還會再結果。',
-    has: (ch) => !!ch.home && Object.values(ch.home.seeds || {}).some((n) => n > 0) && ch.home.plots.every((p) => !p.crop),
+    // 第一趟探險之前先不提種田，讓新玩家直接進地城。
+    has: (ch) => !isFirstRun(ch) && !!ch.home && Object.values(ch.home.seeds || {}).some((n) => n > 0) && ch.home.plots.every((p) => !p.crop),
     go: { label: '去家園', tab: 'home' },
   },
   {

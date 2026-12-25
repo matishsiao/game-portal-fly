@@ -52,7 +52,7 @@ src/
   js/pd/homeArt.js, homeDraw.js, homeArt/  家園美術（每格 32 像素，以部件繪製）
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
   dev/home-gallery.html 家園審圖頁（不放進正式版）
-scripts/                build、serve、check-dungeons、check-balance、make-icons、gen-home-links、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
+scripts/                build、serve、check-dungeons、check-balance、bot（平衡檢查用的自動玩家）、make-icons、gen-home-links、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
 design/heroes/          職業角色的攻擊動作設計圖（4 方向，每方向 6～8 格；原創，轉換來源）
 design/bosses/          Boss 的動作設計圖（4 格；原創，轉換來源）
 design/monsters/        一般怪物的動作設計圖（4 格；原創，轉換來源）
