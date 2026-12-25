@@ -218,7 +218,7 @@ export const BOSS_HEAL = { below: 0.7, chance: 0.35, channel: 2, pct: 0.15, abys
  * 看破累積 need 次（依區域順序，超出清單時用最後一個），Boss 停住 stun 秒露出破綻，每場最多 max 次；
  * 答對時的重擊扣 Boss 最大 HP 的 pct；作答後玩家 grace 秒內不會受傷；從第 late 區起 Boss 血量再乘 hp，抵銷新增的傷害。
  */
-export const BREAK = { window: 0.5, every: 1, need: [1, 2, 2, 2, 2, 3], stun: 3, max: 2, pct: 0.08, grace: 1, late: 4, hp: 1.15 };
+export const BREAK = { window: 0.5, every: 1, need: [1, 1, 2, 2, 2, 3], stun: 3, max: 2, pct: 0.08, grace: 1, late: 4, hp: 1.15 };
 
 /**
  * 難度：菁英詞綴（迅捷：移動 +30%、出招間隔 −30%；爆裂：每 6 秒在身邊爆發；射手：每 5 秒朝玩家射出 3 發投射物）、

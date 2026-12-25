@@ -18,7 +18,7 @@ const DT = 1 / 60;
  * @param {string} [area] 區域。
  * @returns {{w: World, m: object}} 探險與 Boss。
  */
-function arena(area = 'easy') {
+function arena(area = 'medium') {
   const w = new World(newCharacter('warrior', 'a'), { area, depth: 1, seed: 7, floor: 3 }, seededRng(1));
   const m = w.boss();
   m.stun = 999;
@@ -139,8 +139,8 @@ test('Boss 的衝撞：站在路線上再閃開算看破，被撞到不算', () 
   assert.equal(hit.brk.count + hit.brk.gauge, 0);
 });
 
-test('各區需要的次數：草原 1、第 2～5 區 2、第 6 區起 3；血量加成從天空之城開始', () => {
-  assert.deepEqual(AREA_KEYS.map(breakNeed), [1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3]);
+test('各區需要的次數：第 1、2 區 1、第 3～5 區 2、第 6 區起 3；血量加成從天空之城開始', () => {
+  assert.deepEqual(AREA_KEYS.map(breakNeed), [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3]);
   assert.deepEqual(AREA_KEYS.map(breakHp), [1, 1, 1, 1, ...Array(8).fill(1.15)]);
   const off = new World(newCharacter('warrior', 'a'), { area: 'sky', depth: 1, seed: 7, floor: 3, brk: false }, seededRng(1));
   assert.ok(Math.abs(arena('sky').m.maxHp / off.boss().maxHp - 1.15) < 0.001);
