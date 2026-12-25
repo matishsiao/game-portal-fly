@@ -3,8 +3,7 @@
 import { CATEGORIES, WORDS } from './words-data.js';
 import { DIFFICULTIES, DIFFICULTY_KEYS, MIX, REVIEW, generateRound } from './deck.js';
 import {
-  createGame, restartGame, currentBoard, isMatched, tapCard, useHint, hintsLeft, boardDone, nextBoard, isLastBoard, applyBoardToBook,
-  firstTryScore,
+  createGame, currentBoard, isMatched, tapCard, useHint, hintsLeft, boardDone, nextBoard, isLastBoard, applyBoardToBook,
 } from './game.js';
 import { initSpeech, speechAvailable, speak, voiceOptions, currentVoiceName, configureSpeech } from './speech.js';
 import * as store from './storage.js';
@@ -419,15 +418,16 @@ async function chooseDifficulty(source) {
  * 開始新局（目前有已操作過的一局時先確認）。
  * @param {string} source 分類 id、MIX 或 REVIEW。
  * @param {string} difficulty 難度代碼。
+ * @param {{restart?: boolean}} [options] 選項；restart 為重開本局（已確認過，換一組題目，不另計一次開局）。
  */
-async function startNewGame(source, difficulty) {
+async function startNewGame(source, difficulty, { restart = false } = {}) {
   const existing = app.state && !app.state.completed ? app.state : store.loadSave((id) => wordById.has(id)).state;
-  if (existing && existing.touched && !existing.completed) {
+  if (!restart && existing && existing.touched && !existing.completed) {
     if (!(await confirmDialog('開始新局？', '目前這一局的進度會被清除。', '開始新局'))) return;
   }
   let round;
   try {
-    round = generateRound(WORDS, { source, difficulty, book: store.loadBook(), recent: store.loadRecent() });
+    round = generateRound(WORDS, { source, difficulty, book: store.loadBook(), recent: store.loadRecent(), tried: store.triedToday() });
   } catch {
     await openModal({ title: '單字不足', html: '<p>這個分類的單字還不夠組成一局，請改選其他分類或難度。</p>', actions: [{ label: '好', value: null, className: 'primary' }] });
     return;
@@ -435,7 +435,7 @@ async function startNewGame(source, difficulty) {
   if (app.running) stopTimer(false);
   app.state = createGame({ source, difficulty, boards: round.boards });
   app.paused = false;
-  store.recordStart(difficulty);
+  if (!restart) store.recordStart(difficulty);
   persist();
   enterGame();
   if (round.widened) showMessage(source === REVIEW ? '待複習的單字不夠，已加入其他單字' : '這個難度的單字不夠，已加入相鄰程度的單字');
@@ -501,15 +501,14 @@ function resumeGame() {
   startTimer();
 }
 
-/** 重開本局（已操作時先確認）。 */
+/** 重開本局：換一組新題目重新開始（同難度、同範圍，不另計一次開局）；有進度時先確認。 */
 async function restartCurrent() {
   if (!app.state) return;
-  if (app.state.touched && !(await confirmDialog('重開本局？', '會回到第一盤，錯誤次數、耗時與提示次數都會重設。', '重開本局'))) return;
-  stopTimer(false);
-  app.state = restartGame(app.state);
-  persist();
-  renderBoard();
-  startTimer();
+  if (app.state.touched) {
+    const ok = await confirmDialog('重開本局？', '會換一組新的單字，從第一盤開始，錯誤次數、耗時與提示次數都會重設。', '重開本局');
+    if (!ok) return;
+  }
+  await startNewGame(app.state.source, app.state.difficulty, { restart: true });
 }
 
 // ---------- 盤面 ----------
@@ -703,7 +702,7 @@ async function finishRound() {
   const s = app.state;
   stopTimer(false);
   s.completed = true;
-  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, firstTryScore(s));
+  const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, store.scoreRound(s));
   store.clearSave();
   const all = s.boards.flatMap((b) => b.ids);
   const missed = all.filter((id) => s.results[id]);
@@ -736,7 +735,7 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '重開本局', value: 'restart' },
+      { label: '重開本局（換新題目）', value: 'restart' },
       { label: '單字本', value: 'book' },
       { label: `發音按鈕：${app.settings.speech ? '開' : '關'}`, value: 'speech' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },

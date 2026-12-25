@@ -1,5 +1,7 @@
 // 遊戲規則（純邏輯）：建立一局（一般或今日複習）、選擇題作答、排順序與分類的擺放與檢查、解題重點、下一題、重開本局與存檔驗證。
 
+import { TRY } from './learnReward.js';
+
 /** 存檔格式版本。 */
 export const SAVE_VERSION = 1;
 
@@ -109,25 +111,29 @@ export function createGame({ difficulty, subject, topics = [], mode = 'play', id
     elapsedMs: 0,
     touched: false,
     completed: false,
+    noted: {},
   };
 }
 
 /**
- * 重開本局：同一組題目與顯示順序，作答紀錄、耗時、錯誤次數與提示額度回到新局狀態。
+ * 重開今日複習（只能出到期的題目，不能換題）：同一組題目與顯示順序，作答紀錄、耗時、錯誤次數與提示額度回到新局狀態；
+ * 已有結果的題目以 prior 記住重開前的等級，獎勵仍以第一次作答計算。
  * @param {object} state 遊戲狀態。
  * @param {(id: string) => object | null} lookup 由 id 取得題目。
  * @returns {object} 新的遊戲狀態。
  */
 export function restartGame(state, lookup) {
+  const prior = new Map(triesOf(state).map((t) => [t.id, t.level]));
   return {
     ...state,
-    items: state.items.map((it) => newItem(lookup(it.id), it.order.slice())),
+    items: state.items.map((it) => ({ ...newItem(lookup(it.id), it.order.slice()), ...(prior.has(it.id) ? { prior: prior.get(it.id) } : {}) })),
     index: 0,
     mistakes: 0,
     hintsUsed: 0,
     elapsedMs: 0,
     touched: false,
     completed: false,
+    noted: {},
   };
 }
 
@@ -333,6 +339,22 @@ export function nextQuestion(state) {
  */
 export function itemResult(item) {
   return { clean: item.done && item.mistakes === 0 && !item.hintUsed, wrong: item.mistakes, hint: item.hintUsed };
+}
+
+/**
+ * 這一局已經有結果的題目（同一題只算第一次作答用，見 learnReward.js 的 noteTries、scoreTries）。
+ * @param {object} state 遊戲狀態。
+ * @returns {{id: string, level: number}[]} 題目 id 與結果等級；看過解題重點還沒作答、重開前作答過的也算有結果。
+ */
+export function triesOf(state) {
+  return state.items
+    .map((it) => {
+      const { wrong, hint } = itemResult(it);
+      const level = wrong ? TRY.MISS : hint ? TRY.HINT : it.done ? TRY.CLEAN : null;
+      // prior 為重開之前的結果，取較低的等級。
+      return { id: it.id, level: it.prior === undefined ? level : Math.min(it.prior, level ?? it.prior) };
+    })
+    .filter((t) => t.level !== null);
 }
 
 /**

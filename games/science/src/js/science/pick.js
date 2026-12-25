@@ -18,10 +18,11 @@ export const MIN_REVIEW = 3;
  * @param {Record<string, object>} record 題目紀錄。
  * @param {string} mode 模式代碼。
  * @param {string} today 今天 `YYYY-MM-DD`。
+ * @param {Set<string>} tried 今天作答過的題目 id（排在最後）。
  * @param {() => number} rng 亂數產生器。
  * @returns {object[]} 排序後的新陣列。
  */
-function byPriority(list, record, mode, today, rng) {
+function byPriority(list, record, mode, today, tried, rng) {
   /**
    * 計算排序順位（數字小的優先）。
    * @param {object} q 題目。
@@ -29,6 +30,7 @@ function byPriority(list, record, mode, today, rng) {
    */
   const rank = (q) => {
     const r = record[q.id] || {};
+    if (tried.has(q.id)) return [4, r.last || 0];
     if (mode === 'preview') return [r.seen ? 1 : 0, r.last || 0];
     if (isDue(r, today)) return [0, r.due];
     if (r.review) return [1, r.last || 0];
@@ -53,14 +55,18 @@ function byPriority(list, record, mode, today, rng) {
  * @param {object[]} options.questions 題庫。
  * @param {Record<string, object>} [options.record] 題目紀錄。
  * @param {string} options.today 今天 `YYYY-MM-DD`。
+ * @param {Iterable<string>} [options.tried] 今天作答過的題目 id，題目足夠時不再出。
  * @param {() => number} [options.rng] 亂數產生器。
  * @returns {string[]} 題目 id，最多 ROUND_SIZE 題。
  */
-export function pickRound({ difficulty, mode, unit = null, questions, record = {}, today, rng = Math.random }) {
+export function pickRound({ difficulty, mode, unit = null, questions, record = {}, today, tried = [], rng = Math.random }) {
+  const done = new Set(tried);
   let candidates = questions.filter((q) => q.difficulty === difficulty);
   if (mode === 'preview' || mode === 'practice') candidates = candidates.filter((q) => q.unit === unit);
   if (mode === 'review') candidates = candidates.filter((q) => isDue(record[q.id], today));
-  const pool = byPriority(candidates, record, mode, today, rng);
+  const pool = byPriority(candidates, record, mode, today, done, rng);
+  // 沒作答過的優先補滿，不足時才用今天作答過的。
+  const fresh = pool.filter((q) => !done.has(q.id));
   if (mode === 'review' && pool.length < MIN_REVIEW) return [];
   const picked = [];
   const cards = new Set();
@@ -84,7 +90,7 @@ export function pickRound({ difficulty, mode, unit = null, questions, record = {
   // 1. 綜合練習：每個主題先挑 1 題。
   if (mode === 'mixed') {
     for (const t of TOPICS) {
-      const q = pool.find((c) => c.topic === t && ok(c, true));
+      const q = fresh.find((c) => c.topic === t && ok(c, true));
       if (q) add(q);
     }
   }
@@ -92,14 +98,14 @@ export function pickRound({ difficulty, mode, unit = null, questions, record = {
   if (mode !== 'review') {
     for (const type of ['order', 'sort']) {
       if (!types[type]) {
-        const q = pool.find((c) => c.type === type && ok(c, true));
+        const q = fresh.find((c) => c.type === type && ok(c, true));
         if (q && picked.length < ROUND_SIZE) add(q);
       }
     }
   }
   // 3. 依優先順序補滿；不足時放寬限制。
-  for (const strict of [true, false]) {
-    for (const q of pool) {
+  for (const [list, strict] of [[fresh, true], [fresh, false], [pool, true], [pool, false]]) {
+    for (const q of list) {
       if (picked.length >= ROUND_SIZE) break;
       if (ok(q, strict)) add(q);
     }

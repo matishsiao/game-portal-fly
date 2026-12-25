@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createGame, restartGame, choose, showKey, nextQuestion, isOver, currentItem, hintsLeft, itemResult, isPerfect, isValidSave, DIFFICULTIES,
+  createGame, choose, showKey, nextQuestion, isOver, currentItem, hintsLeft, itemResult, isPerfect, isValidSave, DIFFICULTIES,
 } from '../src/js/game.js';
 import { createBank } from '../src/js/olympiad/bank.js';
 import { createRng } from '../src/js/olympiad/templates.js';
@@ -114,21 +114,6 @@ test('有答錯或看過解題重點就不是全對', () => {
   const b = newGame();
   showKey(b);
   assert.equal(isPerfect(b), false);
-});
-
-test('重開本局：題目與選項順序不變，作答紀錄歸零', () => {
-  const s = newGame();
-  const { answer, wrongs } = slots(s);
-  choose(s, wrongs[0], answer);
-  showKey(s);
-  s.elapsedMs = 5000;
-  const r = restartGame(s);
-  assert.deepEqual(r.items.map((it) => [it.id, it.order]), s.items.map((it) => [it.id, it.order]));
-  assert.equal(r.mistakes, 0);
-  assert.equal(r.hintsUsed, 0);
-  assert.equal(r.elapsedMs, 0);
-  assert.equal(r.items[0].picked.length, 0);
-  assert.equal(r.items[0].keysShown, 0);
 });
 
 test('存檔驗證：正常進度合法，損毀或與題庫矛盾時不合法', () => {

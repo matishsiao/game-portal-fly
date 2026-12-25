@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, tapCard, useHint, boardDone, nextBoard, isLastBoard, hintsLeft, applyBoardToBook, isValidSave, restartGame } from '../src/js/game.js';
+import { createGame, tapCard, useHint, boardDone, nextBoard, isLastBoard, hintsLeft, applyBoardToBook, isValidSave } from '../src/js/game.js';
 
 /**
  * 建立測試用的一局：2 盤、每盤 3 組。
@@ -79,7 +79,7 @@ test('單字本：一次答對為已學會；答錯或提示進入待複習；�
   assert.equal(book.b.lastSeen, 200);
 });
 
-test('存檔驗證與重開本局', () => {
+test('存檔驗證', () => {
   const g = newGame();
   tapCard(g, 'left', 'a');
   tapCard(g, 'right', 'b');
@@ -87,8 +87,4 @@ test('存檔驗證與重開本局', () => {
   assert.equal(isValidSave(JSON.parse(JSON.stringify(g)), exists), true);
   assert.equal(isValidSave({ ...g, v: 9 }, exists), false);
   assert.equal(isValidSave(g, (id) => id !== 'f'), false, '詞庫中不存在的單字視為損毀');
-  const r = restartGame(g);
-  assert.equal(r.mistakes, 0);
-  assert.deepEqual(r.matched, [[], []]);
-  assert.deepEqual(r.boards, g.boards);
 });

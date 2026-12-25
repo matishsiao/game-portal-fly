@@ -171,6 +171,7 @@
 | --- | --- |
 | `idiom.save` | 目前一局：題目（成語 `id`、空格位置、字庫、盤面排版）、玩家填入、目前題號、每題結果、提示格、錯誤次數、已用提示、耗時；欄位符合大廳讀取格式 |
 | `idiom.stats` | 共用格式（`easy`、`medium`、`hard`、`expert`） |
+| `idiom.tries` | 今天作答過的題目與結果等級，依共用規格「同一題只算第一次作答」 |
 | `idiom.book` | 成語本：以成語 `id` 為鍵，記錄完成次數、是否待複習 |
 | `idiom.pregen`、`idiom.recent`、`idiom.settings` | 依共用規格 |
 

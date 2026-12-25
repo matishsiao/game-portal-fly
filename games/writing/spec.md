@@ -60,6 +60,7 @@
 
 - `writing.save`：目前局、選項順序、進度、錯誤、提示與耗時。
 - `writing.stats`：共用四級統計。
+- `writing.tries`：今天作答過的題目與結果等級，依共用規格「同一題只算第一次作答」。
 - `writing.record`：題目出現次數、時間與待練習狀態。
 - `writing.settings`：主題與休息提醒。
 - `writing.draft`：一份自由寫作草稿，最多 6000 字元，每次輸入立即保存，寫入失敗須顯示提示。清除須確認。

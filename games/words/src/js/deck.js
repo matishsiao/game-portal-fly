@@ -106,33 +106,36 @@ export function candidatePool(words, source, difficulty, book = {}) {
  * @param {object} w 單字。
  * @param {Record<string, object>} book 單字本。
  * @param {Set<string>} recent 最近出現過的單字。
+ * @param {Set<string>} tried 今天作答過的單字（排在最後）。
  * @param {() => number} rng 亂數函式（同一層級內隨機）。
  * @returns {number} 分數，越小越優先。
  */
-function priority(w, book, recent, rng) {
+function priority(w, book, recent, tried, rng) {
   const b = book[w.id];
   let tier = 3;
   if (!b || !b.seen) tier = 0;
   else if (b.review) tier = 1;
   else if (!b.learned) tier = 2;
   const age = b && b.lastSeen ? b.lastSeen : 0;
+  if (tried.has(w.id)) tier = 4;
   return tier * 1e15 + (recent.has(w.id) ? 5e14 : 0) + age + rng();
 }
 
 /**
  * 從候選單字中組出一盤：先選一個種子單字，再依難度挑相容的單字。
  * @param {object[]} ordered 依優先順序排列、尚未使用的單字。
+ * @param {Set<string>} tried 今天作答過的單字，湊不齊時才使用。
  * @param {object} cfg 難度設定。
  * @returns {object[] | null} 一盤的單字；湊不齊時為 null。
  */
-function buildBoard(ordered, cfg) {
+function buildBoard(ordered, tried, cfg) {
   for (const seed of ordered) {
     const picked = [seed];
     // 困難以上優先挑同詞性；專家再優先挑開頭字母相同的單字。
     const ranked = ordered
       .filter((w) => w !== seed)
       .map((w, idx) => {
-        let score = idx;
+        let score = idx + (tried.has(w.id) ? 1000000 : 0);
         if (cfg.samePos && w.pos !== seed.pos) score += 10000;
         if (cfg.similarSpelling && w.en[0].toLowerCase() !== seed.en[0].toLowerCase()) score += 1000;
         return { w, score };
@@ -156,22 +159,24 @@ function buildBoard(ordered, cfg) {
  * @param {string} options.difficulty 難度代碼。
  * @param {Record<string, object>} [options.book={}] 單字本。
  * @param {string[]} [options.recent=[]] 最近出現過的單字 id。
+ * @param {Iterable<string>} [options.tried=[]] 今天作答過的單字 id，單字足夠時不再出。
  * @param {() => number} [options.rng=Math.random] 亂數函式。
  * @returns {{boards: {ids: string[], left: string[], right: string[]}[], widened: boolean}} 每一盤的單字與左右欄排列。
  * @throws {Error} 單字不足一局時。
  */
-export function generateRound(words, { source, difficulty, book = {}, recent = [], rng = Math.random }) {
+export function generateRound(words, { source, difficulty, book = {}, recent = [], tried = [], rng = Math.random }) {
   const cfg = DIFFICULTIES[difficulty];
   if (!cfg) throw new Error(`未知的難度：${difficulty}`);
   const { pool, widened } = candidatePool(words, source, difficulty, book);
   const recentSet = new Set(recent);
+  const triedSet = new Set(tried);
   let ordered = pool
-    .map((w) => ({ w, p: priority(w, book, recentSet, rng) }))
+    .map((w) => ({ w, p: priority(w, book, recentSet, triedSet, rng) }))
     .sort((a, b) => a.p - b.p)
     .map((x) => x.w);
   const boards = [];
   for (let k = 0; k < cfg.boards; k++) {
-    const picked = buildBoard(ordered, cfg);
+    const picked = buildBoard(ordered, triedSet, cfg);
     if (!picked) throw new Error('這個分類的單字不足以組成一局');
     const used = new Set(picked.map((w) => w.id));
     ordered = ordered.filter((w) => !used.has(w.id));

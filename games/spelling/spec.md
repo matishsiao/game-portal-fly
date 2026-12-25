@@ -212,6 +212,7 @@
 | --- | --- |
 | `spelling.save` | 目前一局：範圍、難度、10 個單字 id、每題的字母方塊（含干擾字母）與順序、已填入與已鎖定的字母、提示記號、目前題號、錯誤次數、已用提示、耗時；欄位符合大廳讀取格式（`difficulty`、`elapsedMs`、`completed`） |
 | `spelling.stats` | 共用格式（`easy`、`medium`、`hard`、`expert`） |
+| `spelling.tries` | 今天作答過的題目與結果等級，依共用規格「同一題只算第一次作答」 |
 | `spelling.book` | 單字本：以單字 `id` 為鍵，記錄出現次數、拼對次數、是否已學會、是否待複習、最後出現時間 |
 | `spelling.recent` | 最近 50 個出過的單字 id |
 | `spelling.settings` | 發音開關、拼對後自動發音開關、語音、語速、主題 |

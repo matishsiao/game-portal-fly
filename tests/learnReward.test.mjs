@@ -44,7 +44,10 @@ test('學習遊戲與口袋地城的複本與正本逐字相同', () => {
 });
 
 test('設定：60% 達標、前三局各 1 張、每日上限 3 張', () => {
-  assert.deepEqual(L.LEARN_REWARD, { passRate: 0.6, dailyTickets: [1, 1, 1], reviewGold: 50 });
+  assert.deepEqual(L.LEARN_REWARD, {
+    passRate: 0.6, dailyTickets: [1, 1, 1], reviewGold: 50,
+    sets: { crossmath: { easy: { boards: 5, by: 'board' }, medium: { boards: 2, by: 'item' } } },
+  });
   assert.equal(L.DAILY_TICKET_MAX, 3);
   assert.ok(L.isPass(PASS) && L.isPass({ correct: 3, total: 5 }));
   assert.ok(!L.isPass(FAIL) && !L.isPass({ correct: 0, total: 0 }) && !L.isPass(undefined));
@@ -97,11 +100,13 @@ test('每款學習遊戲的 recordComplete：沒達標不寫入獎勵，達標�
     const s = await import(`../games/${game}/src/js/storage.js`);
     s.recordComplete('easy', 1000, 0, FAIL);
     assert.equal(store.has(L.REWARD_KEY), false, `${game} 沒達標不寫入`);
-    s.recordComplete('easy', 1000, 0, PASS);
+    // 數學填字的簡單盤累計幾盤才判定，用困難盤測試單盤達標。
+    const difficulty = game === 'crossmath' ? 'hard' : 'easy';
+    s.recordComplete(difficulty, 1000, 0, PASS);
     const ids = JSON.parse(store.get(L.REWARD_KEY)).map((r) => r.id);
-    assert.ok(ids.includes(`${game}:easy:clear`), `${game} 達標給第一次過關禮包`);
+    assert.ok(ids.includes(`${game}:${difficulty}:clear`), `${game} 達標給第一次過關禮包`);
     assert.equal(ids.filter((id) => id.startsWith('daily:')).length, 1);
-    assert.equal(s.loadStats().easy.passed, 1, `${game} 的統計保留達標次數`);
+    assert.equal(s.loadStats()[difficulty].passed, 1, `${game} 的統計保留達標次數`);
   }
   delete globalThis.localStorage;
 });
@@ -110,13 +115,11 @@ test('亂猜拿不到獎勵：用真正的題庫亂選，達標機率很低', ()
   assert.deepEqual(Object.keys(GUESSERS).sort(), [...GIFT.learning].sort(), '每款學習遊戲都要有亂猜機器人');
   for (const game of GIFT.learning) {
     for (const difficulty of ['easy', 'medium', 'hard', 'expert']) {
-      // 數字填字的專家盤出題慢（空格 15 個以上，亂猜不可能達標），不在單元測試裡產生。
-      if (game === 'crossmath' && difficulty === 'expert') continue;
-      const rate = guessPassRate(game, difficulty, L.isPass, game === 'crossmath' && difficulty === 'easy' ? 400 : 100);
+      // 數學填字另外測試（見 tests/retry.test.mjs）。
+      if (game === 'crossmath') continue;
+      const rate = guessPassRate(game, difficulty, L.isPass, 100);
       if (rate === null) continue;
-      // 數字填字的簡單盤只有 3～4 個空格，亂填全對的機會本來就高。
-      const limit = game === 'crossmath' ? { easy: 0.3, medium: 0.25 }[difficulty] || 0.1 : 0.15;
-      assert.ok(rate <= limit, `${game} ${difficulty} 亂猜達標率 ${rate}`);
+      assert.ok(rate <= 0.15, `${game} ${difficulty} 亂猜達標率 ${rate}`);
     }
   }
 });

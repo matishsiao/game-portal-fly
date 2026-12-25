@@ -1,4 +1,6 @@
-// 遊戲規則（純邏輯）：建立一局、作答判定、解題重點顯示、下一題、重開本局與存檔驗證。
+// 遊戲規則（純邏輯）：建立一局、作答判定、解題重點顯示、下一題與存檔驗證。
+
+import { TRY } from './learnReward.js';
 
 /** 存檔格式版本。 */
 export const SAVE_VERSION = 1;
@@ -62,24 +64,7 @@ export function createGame({ difficulty, ids, rng = Math.random }) {
     elapsedMs: 0,
     touched: false,
     completed: false,
-  };
-}
-
-/**
- * 重開本局：同一組題目與選項順序，作答紀錄、耗時、錯誤次數與提示額度回到新局狀態。
- * @param {object} state 遊戲狀態。
- * @returns {object} 新的遊戲狀態。
- */
-export function restartGame(state) {
-  return {
-    ...state,
-    items: state.items.map((it) => newItem(it.id, it.order.slice())),
-    index: 0,
-    mistakes: 0,
-    hintsUsed: 0,
-    elapsedMs: 0,
-    touched: false,
-    completed: false,
+    noted: {},
   };
 }
 
@@ -172,6 +157,21 @@ export function nextQuestion(state) {
 export function itemResult(item) {
   const wrong = Math.max(0, item.picked.length - (item.done ? 1 : 0));
   return { clean: item.done && wrong === 0 && !item.hintUsed, wrong, hint: item.hintUsed };
+}
+
+/**
+ * 這一局已經有結果的題目（同一題只算第一次作答用，見 learnReward.js 的 noteTries、scoreTries）。
+ * @param {object} state 遊戲狀態。
+ * @returns {{id: string, level: number}[]} 題目 id 與結果等級；看過解題重點還沒作答的也算有結果。
+ */
+export function triesOf(state) {
+  return state.items
+    .map((it) => {
+      const { wrong, hint } = itemResult(it);
+      const level = wrong ? TRY.MISS : hint ? TRY.HINT : it.done ? TRY.CLEAN : null;
+      return { id: it.id, level };
+    })
+    .filter((t) => t.level !== null);
 }
 
 /**

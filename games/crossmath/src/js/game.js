@@ -33,15 +33,6 @@ export function createGame({ difficulty, size, layout, givens, solution }) {
 }
 
 /**
- * 以同一題目重開本局，所有進度歸零。
- * @param {object} state 目前狀態。
- * @returns {object} 新的遊戲狀態。
- */
-export function restartGame(state) {
-  return createGame(state);
-}
-
-/**
  * 取得盤面骨架解析結果（有快取）。
  * @param {object} state 遊戲狀態。
  * @returns {{equations: object[], numberCells: number[], cellEquations: number[][]}} 解析結果。
