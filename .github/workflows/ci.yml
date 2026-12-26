@@ -37,12 +37,29 @@ jobs:
           node-version: 20
       - run: npm run test:update
 
+  # `npm run check:puzzles` 的全部內容，分到幾台機器同時執行（題數與場數相同）；tests/tools.test.mjs 確認沒有漏掉任何一部分。
   check:
-    name: 題庫與平衡檢查
+    name: 題庫與平衡檢查（${{ matrix.name }}）
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 題庫與地城
+            run: npm run check:banks
+          - name: 口袋地城基本平衡
+            run: npm --prefix games/pocketdungeon run check:balance -- --part base
+          - name: 求知祭壇 1
+            run: npm --prefix games/pocketdungeon run check:balance -- --part altar-1
+          - name: 求知祭壇 2
+            run: npm --prefix games/pocketdungeon run check:balance -- --part altar-2
+          - name: 怪物研究冊
+            run: npm --prefix games/pocketdungeon run check:balance -- --part codex
+          - name: 元素機關房
+            run: npm --prefix games/pocketdungeon run check:balance -- --part elements
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm run check:puzzles
+      - run: ${{ matrix.run }}

@@ -1,5 +1,5 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，以及怪物研究冊的傷害加成。
-// 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，怪物研究冊的傷害加成，以及元素機關房。
+// 用法：node scripts/check-balance.mjs [--part <名稱>]（不符合規格時以非 0 結束）。省略 --part 時全部檢查；CI 用 --part 把 PARTS 的每一部分分到不同機器同時執行，內容與場數相同。
 
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
@@ -8,6 +8,22 @@ import {
   characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext, defenceBase,
 } from '../src/js/pd/rules.js';
 import { CODEX_TYPES } from '../src/js/pd/codex.js';
+
+/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）。 */
+const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements'];
+/** 這次只執行哪一部分；省略時為全部。 */
+const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
+if (PART !== null && !PARTS.includes(PART)) {
+  console.error(`沒有「${PART}」這一部分，可用：${PARTS.join('、')}`);
+  process.exit(1);
+}
+
+/**
+ * 這次要不要執行某一部分。
+ * @param {string} name 名稱。
+ * @returns {boolean} 要執行時為 true。
+ */
+const wants = (name) => PART === null || PART === name;
 
 const problems = [];
 
@@ -69,7 +85,7 @@ function runXp(area, depth) {
 }
 
 // 1. 練到 Lv30 的探險次數：每次選擇等級足夠的最難區域與深度。
-{
+if (wants('base')) {
   let level = 1;
   let xp = 0;
   let runs = 0;
@@ -92,7 +108,7 @@ function runXp(area, depth) {
 }
 
 // 2. Boss：建議最低等級＋精良裝備，站樁輸出 120 秒內可打倒；單次傷害 ≤ 35% 最大 HP。
-for (const area of AREA_KEYS) {
+if (wants('base')) for (const area of AREA_KEYS) {
   const level = AREAS[area].recommend[0];
   const bl = dungeonLevel(area, 1, FLOORS);
   for (const type of AREAS[area].boss) {
@@ -110,7 +126,7 @@ for (const area of AREA_KEYS) {
 }
 
 // 3. 一般怪物（含菁英）在任何深度都不能 3 下打倒建議最低等級的角色。
-for (const area of AREA_KEYS) {
+if (wants('base')) for (const area of AREA_KEYS) {
   const level = AREAS[area].recommend[0];
   for (const type of AREAS[area].monsters) {
     for (const cls of Object.keys(CLASSES)) {
@@ -132,7 +148,7 @@ function simulateAll(jobs) {
     const out = [];
     let next = 0;
     let left = jobs.length;
-    const count = Math.max(1, Math.min(6, availableParallelism() - 1, jobs.length));
+    const count = Math.max(1, Math.min(6, availableParallelism() - (process.env.CI ? 0 : 1), jobs.length));
     for (let k = 0; k < count; k++) {
       const worker = new Worker(new URL('./balance-worker.mjs', import.meta.url));
       let at = -1;
@@ -156,7 +172,7 @@ function simulateAll(jobs) {
 const ALL = Object.keys(CLASSES);
 
 // 4. 新手第一趟（翠綠草原深度 1）：新角色與沒有武器的裸裝角色都不能太容易倒下，每個職業都要好上手。
-{
+if (wants('base')) {
   /** 每個職業的模擬趟數。 */
   const runs = 40;
   /** 失敗率上限：每個職業、所有職業平均。 */
@@ -173,7 +189,7 @@ const ALL = Object.keys(CLASSES);
 }
 
 // 5. 每個區域的 Boss（同等級、整套精良 +2、帶滿藥水）：會閃避就穩贏；從天空之城起，完全不閃避多半會輸；前三區不閃避也能過。
-{
+if (wants('base')) {
   /** 每個職業、每個區域的模擬場數。 */
   const runs = 8;
   /** 高手：九成的預警會閃開；完全不閃避。 */
@@ -196,7 +212,7 @@ const ALL = Object.keys(CLASSES);
 }
 
 // 6. 強化石產出：從第一層打完整趟，破關平均約 3～4 顆，不能多到用不完，也不能少到無法強化。
-{
+if (wants('base')) {
   /** 每個職業、每個區域的模擬趟數。 */
   const runs = 6;
   /** 每趟平均顆數的範圍。 */
@@ -213,7 +229,7 @@ const ALL = Object.keys(CLASSES);
 
 // 7. 看破與破綻：和關閉這個機制（加入之前的規則與 Boss 血量）比較。不閃避的玩家不能因此更容易過關、前四區不能變難、會閃避仍然穩贏。
 //    兩邊都取最不利的假設：不閃避的玩家題目全部答對，其他檢查全部答錯。
-{
+if (wants('base')) {
   /** 每個職業、每個區域的模擬場數。 */
   const runs = 30;
   /** 不閃避、閃開六成、閃開九成。 */
@@ -268,7 +284,7 @@ const ALL = Object.keys(CLASSES);
 
 // 8. 求知祭壇：沒有祝福、六種祝福與所有兩張組合，都和看破與破綻一起開。天空之城以後每一區，不閃避的勝率不得超過 60%；
 //    每一區閃避九成的勝率至少 90%；前四區不能比沒有祝福時難。題目同樣取最不利的假設（不閃避全對、閃避全錯）。
-{
+if (wants('altar-1') || wants('altar-2')) {
   /** 不閃避與閃開九成；每種組合在每個職業、每個區域的場數。 */
   const [STAND, DODGE] = [0, 0.9];
   const RUNS = { [STAND]: 16, [DODGE]: 8 };
@@ -289,7 +305,10 @@ const ALL = Object.keys(CLASSES);
    * @returns {object[]} 工作。
    */
   const jobs = (n, area, skill, runs) => ALL.map((cls) => ({ kind: 'boss', n, blessings: sets[n], cls, area, depth: 1, skill, runs, quiz: skill === STAND ? 1 : 0, from: 100 }));
-  const list = await simulateAll(sets.flatMap((s, n) => AREA_KEYS.flatMap((area) => [STAND, DODGE].flatMap((skill) => jobs(n, area, skill, RUNS[skill])))));
+  // 分成兩半時各跑一半的組合；「沒有祝福」是比較的基準，兩邊都要。
+  const half = PART === 'altar-1' ? 0 : PART === 'altar-2' ? 1 : -1;
+  const mine = [...sets.keys()].filter((n) => n === 0 || half < 0 || n % 2 === half);
+  const list = await simulateAll(mine.flatMap((n) => AREA_KEYS.flatMap((area) => [STAND, DODGE].flatMap((skill) => jobs(n, area, skill, RUNS[skill])))));
   /**
    * 工作結果的勝率。
    * @param {object[]} rows 結果。
@@ -305,7 +324,8 @@ const ALL = Object.keys(CLASSES);
    */
   const rows = (n, skill, areas) => list.filter((r) => r.n === n && r.skill === skill && areas.includes(r.area));
   const late = AREA_KEYS.slice(4);
-  for (const [n, set] of sets.entries()) {
+  for (const n of mine) {
+    const set = sets[n];
     const name = set.map((id) => BLESSINGS[id].name).join('＋') || '沒有祝福';
     const notes = [];
     for (const area of AREA_KEYS) {
@@ -329,7 +349,7 @@ const ALL = Object.keys(CLASSES);
 
 // 9. 怪物研究冊：15 種全部理解和完全沒有相比，和看破與破綻、求知祭壇（利刃＋守護）一起開。
 //    Boss 戰（同一組種子）必須完全相同；從第一層打完整趟時，勝率不能變低，每趟的金幣與經驗值變化在 5% 以內。
-{
+if (wants('codex')) {
   const base = { blessings: ['blade', 'guard'], depth: 1, from: 100 };
   const pair = (job) => [false, true].map((studied) => ({ ...base, ...job, studied }));
   const boss = await simulateAll(AREA_KEYS.flatMap((area) => [0, 0.9].flatMap((skill) => ALL.flatMap((cls) => pair({ kind: 'boss', cls, area, skill, runs: 4 })))));
@@ -366,6 +386,61 @@ const ALL = Object.keys(CLASSES);
     if (b.rate < a.rate - margin) problems.push(`研究冊讓${name}變難：${percent(a.rate)} → ${percent(b.rate)}`);
     for (const [key, label] of [['gold', '金幣'], ['xp', '經驗值']]) if (Math.abs(change(key)) > 0.05) problems.push(`研究冊讓${name}每趟的${label}變化 ${(change(key) * 100).toFixed(1)}%（應在 5% 以內）`);
   }
+}
+
+// 10. 元素機關房（冰晶要塞）：加入之前、不理機關、會用機關、站在水裡亂用，都和看破與破綻、求知祭壇（利刃＋守護）、怪物研究冊一起開。
+//     Boss 戰必須完全相同；不理機關不能變難，會用的不能大幅提高勝率；每趟的金幣與經驗值變化在 5% 以內。
+//     單看機關房：會用的明顯少受傷，但不能幾乎不受傷；亂用不會比不用好。
+if (wants('elements')) {
+  const base = { area: 'hard', depth: 1, blessings: ['blade', 'guard'], studied: true };
+  const boss = await simulateAll([0, 0.9].flatMap((skill) => ALL.flatMap((cls) => [false, 'use'].map((elem) => ({ ...base, kind: 'boss', cls, skill, elem, runs: 6, from: 100 })))));
+  let same = 0;
+  for (let k = 0; k < boss.length; k += 2) {
+    const [a, b] = [boss[k], boss[k + 1]];
+    if (a.won === b.won && a.time === b.time && a.hit === b.hit) same++;
+    else problems.push(`元素機關房改變了 Boss 戰（${CLASSES[a.cls].name}）`);
+  }
+  console.log(`元素機關房 Boss 戰：${same}／${boss.length / 2} 組完全相同`);
+  /** 四種情況。 */
+  const MODES = { off: ['加入之前', false], skip: ['不理機關', 'skip'], use: ['會用機關', 'use'], misuse: ['亂用機關', 'misuse'] };
+  /** 每個職業、每種閃避機率分成幾批、每批幾趟。 */
+  const [batches, runs] = [4, 20];
+  /** 少閃避與閃開六成。 */
+  const SKILLS = [0.2, 0.6];
+  /** 會用機關的勝率最多比加入之前高多少。 */
+  const EASY = 0.06;
+  const full = await simulateAll(Object.values(MODES).flatMap(([, elem]) => SKILLS.flatMap((skill) => ALL.flatMap((cls) => Array.from({ length: batches }, (_, k) => ({ ...base, kind: 'loot', cls, skill, elem, runs, from: 1000 + k * runs }))))));
+  /**
+   * 一種情況的平均：勝率、趟數、破關時的金幣、經驗值、強化石與前三層耗時、每趟受到的傷害。
+   * @param {false | string} elem 機關的用法。
+   * @returns {{rate: number, n: number, gold: number, xp: number, stones: number, floorTime: number, taken: number}} 平均。
+   */
+  const sum = (elem) => {
+    const rows = full.filter((r) => r.elem === elem);
+    const won = rows.reduce((a, r) => a + r.won, 0);
+    const mean = (key) => rows.reduce((a, r) => a + r[key] * r.won, 0) / Math.max(1, won);
+    return { rate: won / (runs * rows.length), n: runs * rows.length, gold: mean('gold'), xp: mean('xp'), stones: mean('stones'), floorTime: mean('floorTime'), taken: rows.reduce((a, r) => a + r.taken, 0) / rows.length };
+  };
+  const off = sum(false);
+  for (const [name, elem] of Object.values(MODES)) {
+    const v = sum(elem);
+    const [gold, xp] = [v.gold / off.gold - 1, v.xp / off.xp - 1];
+    console.log(`元素機關房 ${name}：勝率 ${(v.rate * 100).toFixed(1)}%；前三層 ${v.floorTime.toFixed(0)} 秒；受到傷害 ${v.taken.toFixed(2)} 倍 HP；金幣 ${(gold * 100).toFixed(1)}%、經驗值 ${(xp * 100).toFixed(1)}%、強化石 ${v.stones.toFixed(2)} 顆`);
+    const margin = Math.max(0.03, 2 * Math.sqrt((off.rate * (1 - off.rate)) / off.n + (v.rate * (1 - v.rate)) / v.n));
+    if (elem === 'skip' && v.rate < off.rate - margin) problems.push(`元素機關房讓不用機關的玩家變難：${percent(off.rate)} → ${percent(v.rate)}`);
+    if (elem && v.rate > off.rate + EASY) problems.push(`元素機關房讓${name}的玩家太容易過關：${percent(off.rate)} → ${percent(v.rate)}`);
+    for (const [change, label] of [[gold, '金幣'], [xp, '經驗值']]) if (Math.abs(change) > 0.05) problems.push(`元素機關房（${name}）每趟的${label}變化 ${(change * 100).toFixed(1)}%（應在 5% 以內）`);
+  }
+  const rooms = await simulateAll(['skip', 'use', 'misuse'].flatMap((elem) => ALL.map((cls) => ({ ...base, kind: 'room', cls, skill: 0.6, elem, runs: 60, from: 3000 }))));
+  // 單看一間機關房時，每間平均受到的傷害（最大 HP 的比例）、耗時與電到的怪物數。
+  const room = (elem, key) => {
+    const rows = rooms.filter((r) => r.elem === elem);
+    return rows.reduce((a, r) => a + r[key] * r.n, 0) / rows.reduce((a, r) => a + r.n, 0);
+  };
+  console.log(`元素機關房 單看一間：受到傷害 不理 ${(room('skip', 'taken') * 100).toFixed(1)}%、會用 ${(room('use', 'taken') * 100).toFixed(1)}%、亂用 ${(room('misuse', 'taken') * 100).toFixed(1)}% HP；耗時 ${['skip', 'use', 'misuse'].map((e) => room(e, 'time').toFixed(1)).join('、')} 秒；會用時電到 ${room('use', 'shocks').toFixed(1)} 隻`);
+  const ratio = room('use', 'taken') / room('skip', 'taken');
+  if (ratio > 0.85 || ratio < 0.4) problems.push(`會用機關時，機關房裡受到的傷害是不用時的 ${percent(ratio)}（應為 40%～85%）`);
+  if (room('misuse', 'taken') < room('skip', 'taken')) problems.push('亂用機關反而比不用機關少受傷');
 }
 
 if (problems.length) {

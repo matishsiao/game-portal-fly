@@ -14,6 +14,7 @@ import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js'
 import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp } from './break.js';
 import { countKill, studyDamage } from './codex.js';
 import { newAltar, restoreAltar, packAltar, enterFloor, absorbDamage, dodgeCooldown, hasBlessing, nectarBonus } from './altar.js';
+import { newElements, resetElements, stepElements, packElements, restoreElements, aimDevice, strikeDevices, shootDevices, holdsMonsters } from './elements.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
 /** 玩家半徑（格）。 */
@@ -75,7 +76,7 @@ export class World {
   /**
    * 建立探險。
    * @param {object} character 角色資料（會被修改：經驗、等級、金幣、背包）。
-   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean, blessings?: string[], codex?: object | null}} run 探險設定（codex 為怪物研究冊，打倒怪物時直接累計，省略時不計；blessings 為一開始就有的祝福，只給平衡檢查與測試；brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
+   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean, blessings?: string[], codex?: object | null, elem?: boolean}} run 探險設定（elem 為 false 時沒有元素機關房，怪物與寶箱維持加入之前的位置，只給平衡檢查做前後比較；codex 為怪物研究冊，打倒怪物時直接累計，省略時不計；blessings 為一開始就有的祝福，只給平衡檢查與測試；brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
    * @param {() => number} [rng=Math.random] 戰鬥用亂數。
    */
   constructor(character, run, rng = Math.random) {
@@ -90,6 +91,8 @@ export class World {
     this.brk = run.brk === false ? null : newBreak();
     /** 求知祭壇的進度與這趟的祝福（見 altar.js）。 */
     this.altar = newAltar();
+    /** 元素機關房的進度（見 elements.js）；null 表示關閉。 */
+    this.elem = run.elem === false ? null : newElements();
     /** 怪物研究冊（所有角色共用，會被修改）；null 表示不計。 */
     this.codex = run.codex || null;
     /** 這一趟在研究冊的新發現：第一次遇見的、開放頁面的怪物。 */
@@ -183,7 +186,7 @@ export class World {
    */
   loadFloor(index) {
     this.floorIndex = index;
-    this.floor = generateFloor({ seed: this.seed + index * 1009, area: this.area, depth: this.depth, floor: index });
+    this.floor = generateFloor({ seed: this.seed + index * 1009, area: this.area, depth: this.depth, floor: index, elements: !!this.elem });
     this.level = dungeonLevel(this.area, this.depth, index);
     const f = this.floor;
     this.explored = new Uint8Array(f.w * f.h);
@@ -207,6 +210,7 @@ export class World {
     // Boss 層是單一大房間，一進入就全部揭開。
     if (f.boss) this.explored.fill(1);
     enterFloor(this);
+    if (this.elem) resetElements(this);
     this.reveal();
   }
 
@@ -500,19 +504,19 @@ export class World {
   // ---------- 主迴圈 ----------
 
   /**
-   * 推進一個時間步（等待破綻的題目作答、或祭壇的書還開著時不推進）。
+   * 推進一個時間步（等待破綻的題目作答、祭壇的書還開著、或等待機關房的預測時不推進）。
    * @param {number} dt 秒（固定時間步 1/60）。
    * @param {{mx: number, my: number, attack: boolean, dodge: boolean, potion: boolean, cure?: boolean, skill1?: boolean, skill2?: boolean, skill3?: boolean, skill4?: boolean, gem1?: boolean, gem2?: boolean}} input 輸入：移動向量（長度 ≤ 1）、攻擊按住、閃避、藥水、淨化藥水、技能與主動寶石按下。
    */
   update(dt, input) {
     // 等待作答時整個世界停住，直到 answerBreak() 收到結果。
-    if ((this.brk && this.brk.asking) || this.altar.open >= 0) return;
+    if ((this.brk && this.brk.asking) || this.altar.open >= 0 || (this.elem && this.elem.ask)) return;
     this.time += dt;
     this.elapsed += dt;
     this.updateFlow();
     this.updatePlayer(dt, input);
     for (const m of this.monsters.slice()) this.updateMonster(m, dt);
-    this.separate();
+    if (!holdsMonsters(this)) this.separate();
     this.updateProjectiles(dt);
     this.updateTelegraphs(dt);
     this.updateStrikes(dt);
@@ -522,6 +526,7 @@ export class World {
     this.checkTiles();
     this.reveal();
     if (this.brk) stepBreak(this, dt);
+    if (this.elem) stepElements(this, dt);
   }
 
   /**
@@ -882,17 +887,24 @@ export class World {
   }
 
   /**
-   * 瞄準輔助：找出射程內、視線暢通的最近怪物，並讓玩家轉向它。
+   * 瞄準輔助：找出射程內、視線暢通的最近怪物，並讓玩家轉向它；普通攻擊時，朝著可以啟動的機關就轉向機關。
    * @param {number} reach 射程（格）。
+   * @param {boolean} [device=false] 是否可以瞄準機關（只有普通攻擊）。
    * @returns {object | null} 目標怪物。
    */
-  aim(reach) {
+  aim(reach, device = false) {
     const p = this.player;
     let best = null;
     for (const m of this.monsters) {
       if (m.intangible) continue;
       const d = dist(p.x, p.y, m.x, m.y) - m.r;
       if (d < reach && (!best || d < best.d) && this.lineOfSight(p.x, p.y, m.x, m.y)) best = { m, d };
+    }
+    const target = device && this.elem && this.aimAssist !== false ? aimDevice(this, Math.min(reach, CLASSES[this.ch.cls].attack.range), best) : null;
+    if (target) {
+      const d = dist(p.x, p.y, target.x, target.y) || 1;
+      p.facing = { x: (target.x - p.x) / d, y: (target.y - p.y) / d };
+      return null;
     }
     if (!best) return null;
     if (this.aimAssist !== false) {
@@ -912,7 +924,7 @@ export class World {
     p.atkCd = p.interval * (p.hasteT > 0 ? 0.7 : 1);
     // 出手動畫 0.24 秒（6 格，約 25 FPS），只影響畫面，傷害在出手當下就判定。
     p.attackAnim = 0.24;
-    this.aim(atk.kind === 'arc' || atk.kind === 'combo' ? 2.6 : 7);
+    this.aim(atk.kind === 'arc' || atk.kind === 'combo' ? 2.6 : 7, true);
     const ang = Math.atan2(p.facing.y, p.facing.x);
     // 致命毒刃：普通攻擊必定中毒。
     const status = p.imbueT > 0 ? [...p.attackStatus, ['poison', 1]] : p.attackStatus;
@@ -929,6 +941,7 @@ export class World {
           const d = dist(p.x, p.y, m.x, m.y) || 1;
           this.hitMonster(m, damage(this.effAtk(), m.def, mult, this.rng()), { x: ((m.x - p.x) / d) * 3, y: ((m.y - p.y) / d) * 3 }, status);
         }
+        if (this.elem) strikeDevices(this, (o, hr) => dist(p.x + p.facing.x * 0.6, p.y + p.facing.y * 0.6, o.x, o.y) <= r + hr);
         this.events.push({ type: 'combo' });
         return;
       }
@@ -943,6 +956,7 @@ export class World {
           this.hitMonster(m, damage(this.effAtk(), m.def, atk.mult, this.rng()), p.facing, status);
         }
       }
+      if (this.elem) strikeDevices(this, (o, hr) => dist(p.x, p.y, o.x, o.y) <= atk.range + hr && (dist(p.x, p.y, o.x, o.y) < hr + p.r + 0.1 || angleDiff(Math.atan2(o.y - p.y, o.x - p.x), ang) <= ((atk.angle / 2) * Math.PI) / 180));
     } else {
       // 法球出手的魔法陣停留久一點（0.3 秒），弓箭的閃光維持 0.15 秒。
       this.effect('cast', p.x + p.facing.x * 0.5, p.y + p.facing.y * 0.5 - 0.2, { angle: ang, look: atk.kind, ...(atk.kind === 'orb' ? { life: 0.3 } : {}) });
@@ -1279,7 +1293,7 @@ export class World {
     if (m.hp > 0) this.rollStatus(m, status);
     this.effect('text', m.x, m.y - m.r - 0.2, crit ? { text: `${dmg}!`, color: '#ffe14d', big: true } : { text: String(dmg), color: '#fff' });
     this.effect('hit', m.x, m.y - m.r * 0.4, { angle: dir ? Math.atan2(dir.y, dir.x) : this.rng() * Math.PI * 2 });
-    if (dir && !m.boss && m.ai !== 'golemling') this.moveEntity(m, dir.x * 0.25, dir.y * 0.25, m.ai === 'wraith');
+    if (dir && !m.boss && m.ai !== 'golemling' && !holdsMonsters(this)) this.moveEntity(m, dir.x * 0.25, dir.y * 0.25, m.ai === 'wraith');
     if (m.ai === 'slime' && !m.split && m.hp > 0) {
       m.split = true;
       for (const s of [-1, 1]) {
@@ -1888,7 +1902,7 @@ export class World {
           if (!pr.explode) this.hitMonster(hit, damage(this.effAtk(), hit.def, pr.mult, this.rng()), { x: pr.vx / 12, y: pr.vy / 12 }, pr.status);
           // 貫穿箭繼續飛行，其他投射物命中即消失。
           if (!pr.pierce) done = true;
-        }
+        } else if (this.elem && shootDevices(this, pr)) done = true;
       } else if (!done && pr.team === 'e' && dist(p.x, p.y, pr.x, pr.y) < p.r + pr.r) {
         this.hurtPlayer(pr.dmg, pr.x - pr.vx, pr.y - pr.vy, pr.status);
         done = true;
@@ -2228,8 +2242,8 @@ export class World {
       area: this.area, depth: this.depth, seed: this.seed, floor: this.floorIndex, elapsed: this.elapsed, time: this.time,
       loot: { ...this.loot, items: this.loot.items.map((i) => i.id) },
       player: { x: p.x, y: p.y, hp: p.hp, potions: p.potions, scroll: p.scroll, cures: p.cures, facing: p.facing },
-      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this), found: this.found,
-      monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged })),
+      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this), elem: packElements(this), found: this.found,
+      monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged, stun: !m.boss && m.stun > 0 ? m.stun : 0 })),
       pickups: this.pickups.map((it) => ({ ...it })),
       chests: this.chests.map((c) => ({ ...c })),
       portalOpen: this.portalOpen, bossDefeated: this.bossDefeated, evolvedDefeated: !!this.evolvedDefeated, explored,
@@ -2253,12 +2267,14 @@ export class World {
     w.monsters = [];
     for (const m of snap.monsters) {
       const n = w.spawnMonster(m.type, m.x, m.y, { boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: m.evolved, affix: m.affix });
-      Object.assign(n, { hp: m.hp, maxHp: m.maxHp, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, enraged: !!m.enraged });
+      Object.assign(n, { hp: m.hp, maxHp: m.maxHp, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, enraged: !!m.enraged, stun: m.stun > 0 ? m.stun : 0 });
     }
     // 看破與破綻：加入之前的存檔沒有這個欄位，從 0 開始（Boss 的血量沿用存檔）。
     restoreBreak(w, snap.brk);
     // 求知祭壇：舊存檔沒有這個欄位，視為還沒用過，沒有祝福。
     restoreAltar(w, snap.altar);
+    // 元素機關房：舊存檔停留的這一層不放（地圖已經產生過），怪物與寶箱沿用存檔。
+    restoreElements(w, snap.elem);
     // 研究冊的新發現：舊存檔沒有這個欄位。
     if (snap.found && Array.isArray(snap.found.met) && Array.isArray(snap.found.open)) w.found = { met: snap.found.met.filter((t) => MONSTERS[t]), open: snap.found.open.filter((t) => MONSTERS[t]) };
     // 舊存檔中掉進牆裡的掉落物也移回可走的位置。

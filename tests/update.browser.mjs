@@ -307,4 +307,59 @@ describe('舊版換新版', { skip, concurrency: 3 }, () => {
     assert.equal(await page.evaluate(read), saved, '打倒數、讀過的頁與題目不變');
     assert.equal(await page.evaluate('__pd().codex.quiz.later'), true, '按過「稍後」，不再主動跳出');
   });
+
+  test('口袋地城的元素機關房：預測時不顯示橫幅；暫停後換版，同一題與機關狀態還在', async (t) => {
+    const site = await serve(t);
+    const page = await openOld(site, 'pocketdungeon', FAST_CLOCK);
+    await page.until(`!!window.__pd && !!document.querySelector('[data-create="warrior"]')`, '首頁', 30000);
+    /** 依序點按開新探險會遇到的按鈕，直到進入冰晶要塞。 */
+    const enter = `(() => {
+      const modal = document.getElementById('modal');
+      const pick = (sel) => document.querySelector(sel);
+      for (const ch of __pd().chars.values()) Object.assign(ch, { level: 17, unlocked: { easy: 5, medium: 5, hard: 5 }, tickets: { 1: 9, 2: 9, 3: 9, 4: 9, 5: 9 } });
+      const b = !modal.hidden ? modal.querySelector('button.primary') : !document.getElementById('home').hidden ? pick('[data-create="warrior"]') : pick('[data-map-node="hard:1"]') || pick('[data-gate-area="hard"]') || pick('[data-tab="gate"]');
+      if (b) b.click();
+      return !document.getElementById('game').hidden;
+    })()`;
+    for (let k = 0; k < 40 && !(await page.evaluate(enter)); k++) await sleep(300);
+    // 換到有機關房的樓層，放一隻怪物在水裡、一隻在外面，敲響雷水晶。
+    await page.evaluate(`(async () => {
+      const { useDevice } = await import('./js/pd/elements.js');
+      const { saveTips } = await import('./js/storage.js');
+      const app = __pd();
+      if (app.tutorial) document.getElementById('tutorial-skip').click();
+      app.tipsSeen.push('element-room');
+      saveTips(app.tipsSeen);
+      const w = app.world;
+      for (let k = 0; k < 30 && !w.floor.elem; k++) { w.seed += 17; w.loadFloor(0); }
+      const e = w.floor.elem;
+      w.monsters = w.monsters.filter((m) => m.type !== 'wraith').slice(0, 2);
+      w.monsters.forEach((m, k) => Object.assign(m, { x: e.ice.x, y: e.ice.y + k * (e.r + 0.5), stun: 9, intangible: false }));
+      Object.assign(w.player, { x: e.bolt.x, y: e.bolt.y });
+      Object.assign(w.elem, { fire: true, water: true });
+      useDevice(w, 'bolt');
+    })()`);
+    await page.until(`!!__pd().world.elem.ask && document.querySelectorAll('.quiz-options.elem button').length === 3`, '出題');
+    /** 機關與怪物目前的狀態。 */
+    const read = `(() => { const w = __pd().world, { ask, noteAt, struck, ...s } = w.elem; return JSON.stringify([s, ask.map((id) => w.monsters.findIndex((m) => m.id === id)), w.monsters.map((m) => [m.type, m.hp, m.stun]), w.elapsed, w.player.hp]); })()`;
+    const saved = await page.evaluate(read);
+    await sleep(BROWSER_CHECK_MS);
+    site.deploy();
+    await page.until('navigator.serviceWorker.getRegistration().then((r) => !!r.waiting)', '下載新版');
+    await sleep(1500);
+    assert.equal(await page.evaluate(BANNER), false, '預測時不顯示橫幅');
+    await page.evaluate(`(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); })()`);
+    await page.until(BANNER, '暫停後顯示橫幅', 3000);
+    await page.evaluate(`document.getElementById('update-btn').click()`);
+    await page.until(`${IS_NEW} && !!window.__pd && !document.getElementById('continue-btn').hidden`, '換成新版', 15000);
+    await page.evaluate(`document.getElementById('continue-btn').click()`);
+    await page.until(`!document.getElementById('pause-cover').hidden`, '繼續探險');
+    await page.evaluate(`document.getElementById('resume-btn').click()`);
+    await page.until(`document.querySelectorAll('.quiz-options.elem button').length === 3`, '還在預測');
+    assert.equal(await page.evaluate(read), saved, '題目、機關與怪物狀態不變');
+    await sleep(800);
+    await page.evaluate(`document.getElementById('quiz-next').click()`);
+    await page.until(`!__pd().quiz && __pd().world.elem.warn === 0`, '跳過後照常放電', 5000);
+    assert.equal(await page.evaluate(`JSON.stringify([__pd().world.elem.asked, __pd().world.elem.charges])`), '[true,1]', '只用掉一次，不會再問');
+  });
 });

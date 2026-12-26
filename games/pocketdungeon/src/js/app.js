@@ -3,7 +3,7 @@
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, CODEX, MONSTERS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
+import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, CODEX, ELEMENTS, MONSTERS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
 import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
@@ -20,11 +20,12 @@ import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
 import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, updateTutorial } from './pd/tutorial.js';
 import { answerBreak } from './pd/break.js';
 import { makeQuestion, QUIZ_LEVELS } from './pd/quiz.js';
+import { answerElement, inElementRoom } from './pd/elements.js';
 import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, altarRng } from './pd/altar.js';
 import { CODEX_TYPES, codexAreas, canRead, stampCount, markRead, returnHome, codexQuestion, answerCodex, codexNews, newCodex } from './pd/codex.js';
 import { CODEX_PAGES } from './pd/codexData.js';
 import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
-import { pendingTips, tipText, BREAK_TIPS } from './pd/tips.js';
+import { pendingTips, tipText, BREAK_TIPS, ELEMENT_TIP, ELEMENT_TEXTS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
 
@@ -134,7 +135,7 @@ const app = {
   toastTimer: 0,
   /** 新手提示類短訊息顯示到什麼時候（performance.now()）。 */
   hintUntil: 0,
-  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard）。 */
+  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard；elem 為 true 時是元素機關房，見 openElementCard）。 */
   quiz: null,
   hudCache: {},
   registration: null,
@@ -3144,6 +3145,7 @@ function enterWorld(world, ch, paused) {
   app.renderer.shakeOn = app.settings.shake && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   app.renderer.floorCache = null;
   app.renderer.quizK = 0;
+  app.renderer.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('minimap-frame').hidden = !app.settings.minimap;
   $('hud-avatar').src = heroDataUrl(ch.cls, 3);
   requestAnimationFrame(() => {
@@ -3156,6 +3158,8 @@ function enterWorld(world, ch, paused) {
   if (world.brk && world.brk.asking) openQuiz();
   // 翻開祭壇的書後離開：接著同一題或同一組祝福。
   if (world.altar.open >= 0) openAltarCard();
+  // 機關房的預測還沒回答：接著同一題。
+  if (world.elem && world.elem.ask) openElementCard('ask');
   loadStudyBank();
   app.tutorial = needTutorial(world, app.tipsSeen) ? createTutorial(world) : null;
   renderTutorial();
@@ -3306,6 +3310,10 @@ function handleEvents() {
     } else if (e.type === 'break-strike') {
       app.renderer.shake(5, 0.4);
       buzz(50);
+    } else if (e.type === 'elem-ask') {
+      openElementCard('ask');
+    } else if (e.type.startsWith('elem-')) {
+      elementEvent(e);
     } else if (e.type === 'boss-heal-start') {
       toast(`${e.name} 開始回復！快攻擊打斷它`);
     } else if (e.type === 'boss-heal-break') {
@@ -3340,6 +3348,8 @@ function handleEvents() {
       return;
     }
   }
+  // 第一次走進元素機關房：先說明玩法與安全提醒。
+  if (!app.quiz && !app.transition && !app.tipsSeen.includes(ELEMENT_TIP.id) && inElementRoom(w)) openElementCard('tip');
 }
 
 /** 下樓：淡出、產生下一層、淡入，並存檔。 */
@@ -3496,7 +3506,16 @@ function showHintOnce(key) {
   if (app.tipsSeen.includes(tip.id)) return;
   app.tipsSeen.push(tip.id);
   store.saveTips(app.tipsSeen);
-  toast(tip.text, 'hint');
+  showHint(tip.text);
+}
+
+/**
+ * 顯示停留較久的說明，這段時間不會被其他短訊息蓋掉。
+ * @param {string} text 說明。
+ */
+function showHint(text) {
+  app.hintUntil = 0;
+  toast(text, 'hint');
   clearTimeout(app.toastTimer);
   app.hintUntil = performance.now() + HINT_MS;
   app.toastTimer = setTimeout(() => {
@@ -3602,6 +3621,7 @@ function pickQuiz(k) {
   const z = app.quiz;
   if (!z || performance.now() < z.ready) return;
   if (z.altar) pickAltar(k);
+  else if (z.elem) pickElement(k);
   else if (z.phase === 'level') {
     app.settings.quizLevel = QUIZ_LEVELS[k].id;
     store.saveSettings(app.settings);
@@ -3635,7 +3655,8 @@ function finishQuiz(picked) {
 function nextQuiz() {
   const z = app.quiz;
   if (!z || performance.now() < z.ready || $('quiz-next').hidden) return;
-  if (z.phase === 'result') closeQuiz();
+  if (z.elem) finishElement(null);
+  else if (z.phase === 'result') closeQuiz();
   else finishQuiz(-1);
 }
 
@@ -3800,6 +3821,121 @@ function reviewHtml(w) {
   const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]);
   if (!list.length) return '';
   return `<h3>可以回去複習</h3><ul class="review-list">${list.map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`).join('')}</ul>`;
+}
+
+// ---------- 元素機關房 ----------
+
+/**
+ * 打開機關房的卡片：tip 為第一次進來的說明，ask 為導電前的預測。世界在關閉前不會推進。
+ * @param {'tip' | 'ask'} phase 階段。
+ */
+function openElementCard(phase) {
+  resetInput();
+  app.quiz = { elem: true, phase, ready: 0, picked: [] };
+  $('quiz').hidden = false;
+  app.renderer.quizView = true;
+  app.hintUntil = 0;
+  els.toast.className = 'toast';
+  renderElement();
+  enterCard();
+  saveRun();
+}
+
+/** 顯示機關房的卡片；剛打開時 0.6 秒內的點按不算。 */
+function renderElement() {
+  const z = app.quiz;
+  const w = app.world;
+  const tip = z.phase === 'tip';
+  if (!z.ready) z.ready = performance.now() + QUIZ_GUARD_MS;
+  $('quiz-title').textContent = tip ? ELEMENT_TIP.title : '如果現在敲雷水晶，電會傳到哪幾隻？';
+  $('quiz-note').textContent = tip ? '' : '看看有編號的怪物，牠們的腳在哪裡？可以選不只一隻';
+  $('quiz-prompt').textContent = '';
+  $('quiz-prompt').classList.remove('study');
+  $('quiz-result').textContent = '';
+  const box = $('quiz-options');
+  box.innerHTML = '';
+  box.className = 'quiz-options elem';
+  if (!tip) {
+    w.elem.ask.forEach((id, k) => {
+      const m = w.monsters.find((o) => o.id === id);
+      const on = z.picked.includes(k);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = on ? 'picked' : '';
+      b.setAttribute('aria-pressed', String(on));
+      b.innerHTML = `<b class="elem-no">${k + 1}</b><img src="${monsterDataUrl(m.type, 2)}" alt=""><small>${on ? '✓ ' : ''}${MONSTERS[m.type].name}</small>`;
+      b.addEventListener('click', () => pickQuiz(k));
+      box.appendChild(b);
+    });
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'elem-ok';
+    ok.disabled = !z.picked.length;
+    ok.textContent = z.picked.length ? `選好 ${z.picked.length} 隻，看結果` : '先點選怪物';
+    ok.addEventListener('click', () => {
+      if (performance.now() >= z.ready && z.picked.length) finishElement(z.picked);
+    });
+    box.appendChild(ok);
+  }
+  const explain = $('quiz-explain');
+  explain.textContent = tip ? ELEMENT_TIP.text : ELEMENT_TEXTS.hint;
+  if (tip) {
+    const safe = document.createElement('b');
+    safe.className = 'elem-safe';
+    safe.textContent = ELEMENT_TIP.safe;
+    explain.appendChild(safe);
+  }
+  const next = $('quiz-next');
+  next.hidden = false;
+  next.textContent = tip ? '知道了' : '跳過';
+  next.className = `quiz-next${tip ? ' primary' : ''}`;
+}
+
+/**
+ * 點選或取消第 k 隻怪物。
+ * @param {number} k 位置。
+ */
+function pickElement(k) {
+  const z = app.quiz;
+  if (z.phase !== 'ask' || k >= app.world.elem.ask.length) return;
+  z.picked = z.picked.includes(k) ? z.picked.filter((n) => n !== k) : [...z.picked, k];
+  renderElement();
+}
+
+/**
+ * 關閉機關房的卡片：說明記為看過；預測（或跳過）先交給世界並存檔，再開始導電預警。
+ * @param {number[] | null} picked 選了哪幾隻；null 為跳過或看完說明。
+ */
+function finishElement(picked) {
+  const w = app.world;
+  if (app.quiz.phase === 'tip') {
+    app.tipsSeen.push(ELEMENT_TIP.id);
+    store.saveTips(app.tipsSeen);
+    w.player.invuln = Math.max(w.player.invuln, ELEMENTS.grace);
+  } else answerElement(w, picked);
+  hideQuiz();
+  resetInput();
+  app.acc = 0;
+  saveRun();
+}
+
+/**
+ * 機關房的事件：火盆翻倒、冰融化成水、開始預警、導電；會改變進度的都立即存檔，重新整理不能重複使用。
+ * @param {{type: string, wet?: boolean, hit?: number, self?: boolean, pred?: string, why?: string}} e 事件。
+ */
+function elementEvent(e) {
+  if (e.type === 'elem-fire') buzz(15);
+  else if (e.type === 'elem-water') showHint(ELEMENT_TEXTS.water);
+  else if (e.type === 'elem-warn') {
+    if (e.wet) showHint(ELEMENT_TEXTS.wet);
+  } else {
+    app.renderer.shake(2, 0.2);
+    buzz(30);
+    // 預測的結果與自己被電到的提醒可能同時發生，兩句都要看得到。
+    const lines = [e.pred ? ELEMENT_TEXTS[e.pred === 'right' ? 'right' : e.why] : '', e.self ? ELEMENT_TEXTS.self : ''].filter(Boolean);
+    if (lines.length) showHint(lines.join('。'));
+  }
+  saveRun();
 }
 
 // ---------- 怪物研究冊 ----------
@@ -4191,10 +4327,10 @@ function onKeyDown(e) {
     return;
   }
   if (app.quiz) {
-    // 題目卡：1～4 作答，0 跳過或繼續；其他按鍵（含空白鍵攻擊）都不會傳到戰鬥，Tab 與 Enter 留給按鈕操作。
+    // 題目卡：1～6 作答，0 跳過或繼續；其他按鍵（含空白鍵攻擊）都不會傳到戰鬥，Tab 與 Enter 留給按鈕操作。
     if (e.key === 'Tab' || e.key === 'Enter') return;
     e.preventDefault();
-    const n = ['1', '2', '3', '4'].indexOf(e.key);
+    const n = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
     if (e.repeat) return;
     if (n >= 0 && n < $('quiz-options').children.length) pickQuiz(n);
     else if (e.key === '0') nextQuiz();

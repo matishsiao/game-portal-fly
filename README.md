@@ -99,6 +99,7 @@ game-portal/
 | `npm test` | 執行共用模組與所有遊戲的單元測試 |
 | `npm run test:update` | 以本機 Chrome 驗證舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
+| `npm run check:banks` | 同上，但不含口袋地城的數值平衡檢查（約需數分鐘） |
 | `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
 | `npm run preview` | 建置大廳與所有遊戲、組合成 `site/`，以 `http://localhost:5180/` 預覽 |
 | `npm run assemble` | 只建置並組合成 `site/`（加 `-- --no-build` 則不重新建置遊戲） |
@@ -118,7 +119,7 @@ game-portal/
 - 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
 - HTTPS 憑證由 GitHub 自動提供與續期。
 - 首次使用需在 repo 的 **Settings → Pages** 把 Source 設為 **GitHub Actions**。公開 repo 使用 GitHub Actions 與 Pages 不需付費。
-- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run check:puzzles` 並組合網站（不部署）；全部通過才合併。
+- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run check:puzzles` 的全部內容並組合網站（不部署）；題庫與平衡檢查分成 6 份同時執行，新增部分時要一起加進 `ci.yml`（測試會檢查）；全部通過才合併。
 - 也可在 Actions 分頁對「Deploy to GitHub Pages」按 **Run workflow** 手動重新部署。
 
 ## iPhone 注意
