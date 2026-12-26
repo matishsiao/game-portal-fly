@@ -25,6 +25,12 @@ const POTION_CD = 3;
 const AGGRO = 6.5;
 /** 斜走補償：45° 斜走時額外的速度比例。 */
 const DIAGONAL_BOOST = 0.33;
+/**
+ * 背包空位不夠時，自動撿起先放進背包的順序。
+ * @param {object} it 掉落物。
+ * @returns {number} 愈大愈先放：裝備與技能書依稀有度（1～4），其他為 0。
+ */
+const keepFirst = (it) => (it.kind === 'item' ? 1 + it.item.rarity : it.kind === 'skillBook' ? 1 + (SKILLS[it.skill].rarity || 0) : 0);
 /** 地刺循環（秒）：前 1 秒升起。 */
 const SPIKE_CYCLE = 2.5;
 /** 同時存在的怪物、投射物與效果上限（效能）。 */
@@ -200,6 +206,8 @@ export class World {
     this.chests = f.chests.map((c) => ({ x: c.x, y: c.y, opened: false }));
     this.portalOpen = false;
     this.bossDefeated = false;
+    /** 離開 Boss 房時自動撿起的東西（takePickup 的結果，it 為原本的掉落物），供畫面顯示；不存檔。 */
+    this.swept = [];
     this.nextId = 1;
     for (const m of f.monsters) this.spawnMonster(m.type, m.x, m.y, { elite: m.elite });
     if (f.boss) this.spawnMonster(f.boss.type, f.boss.x, f.boss.y, { boss: true, abyss: this.area === 'expert', evolved: this.evo });
@@ -1972,141 +1980,191 @@ export class World {
       }
       if (d > 0.6 || it.t < 0.3) continue;
       this.pickups.splice(this.pickups.indexOf(it), 1);
-      if (it.kind === 'gold') {
-        this.loot.gold += it.amount;
-        this.ch.gold += it.amount;
-        this.effect('text', p.x, p.y - 0.6, { text: `+${it.amount}G`, color: '#e8b84a' });
-      } else if (it.kind === 'bagExpand') {
-        this.ch.bagExpand = (this.ch.bagExpand || 0) + 1;
-        this.events.push({ type: 'message', text: '撿到背包擴充袋！回村莊到「倉庫」使用' });
-      } else if (it.kind === 'skillBook') {
-        const name = SKILLS[it.skill].name;
-        if (addSkillBook(this.ch, it.skill)) this.events.push({ type: 'message', text: `撿到技能書「${name}」！回村莊到「倉庫」學習` });
-        else {
-          const price = skillBookPrice(it.skill);
-          this.ch.gold += price;
-          this.loot.gold += price;
-          this.events.push({ type: 'message', text: `背包已滿，技能書「${name}」自動賣出（+${price}G）` });
+      this.takePickup(it);
+    }
+    for (const c of this.chests) if (!c.opened && dist(p.x, p.y, c.x, c.y) <= 0.8) this.openChest(c);
+  }
+
+  /**
+   * 撿起一個掉落物並入帳（親手撿與離開 Boss 房時的自動撿起共用）：放不下或超過持有上限的部分換成金幣，不會消失。
+   * @param {object} it 掉落物（呼叫前已從地上移除）。
+   * @returns {{name: string, got: number, sold: number, gold: number}} 名稱、收下的數量、換成金幣的數量與換得的金幣。
+   */
+  takePickup(it) {
+    const p = this.player;
+    const ch = this.ch;
+    /**
+     * 把放不下的部分換成金幣（計入本趟所得）。
+     * @param {number} gold 金幣。
+     * @returns {number} 換得的金幣。
+     */
+    const cash = (gold) => {
+      ch.gold += gold;
+      this.loot.gold += gold;
+      return gold;
+    };
+    /**
+     * 背包中某種堆疊道具還能疊幾個（不看背包格數）。
+     * @param {Record<string, number>} [stacks] 該類道具。
+     * @param {string} key 種類。
+     * @returns {number} 數量。
+     */
+    const room = (stacks, key) => LIMITS.stack - ((stacks && stacks[key]) || 0);
+    /** 在角色頭上飄出文字。 */
+    const float = (text, color, up = 1) => this.effect('text', p.x, p.y - up, { text, color });
+    /** 跳出短訊息。 */
+    const say = (text) => this.events.push({ type: 'message', text });
+    switch (it.kind) {
+      case 'gold':
+        cash(it.amount);
+        float(`+${it.amount}G`, '#e8b84a', 0.6);
+        return { name: '金幣', got: it.amount, sold: 0, gold: 0 };
+      case 'bagExpand':
+        ch.bagExpand = (ch.bagExpand || 0) + 1;
+        say('撿到背包擴充袋！回村莊到「倉庫」使用');
+        return { name: '背包擴充袋', got: 1, sold: 0, gold: 0 };
+      case 'skillBook': {
+        const name = `技能書「${SKILLS[it.skill].name}」`;
+        if (room(ch.skillBooks, it.skill) > 0 && addSkillBook(ch, it.skill)) {
+          say(`撿到${name}！回村莊到「倉庫」學習`);
+          return { name, got: 1, sold: 0, gold: 0 };
         }
-      } else if (it.kind === 'mat') {
-        // 材料：頭上飄出名稱與數量（不跳出訊息）；背包滿時換成金幣。
-        const name = MATERIALS.find((mt) => mt.key === it.mat).name;
-        if (addMaterial(this.ch, it.mat, it.n)) {
-          this.loot.mats = (this.loot.mats || 0) + it.n;
-          this.effect('text', p.x, p.y - 1, { text: `+${name}×${it.n}`, color: '#c8d0e0' });
-        } else {
-          const gold = MAT_DROP.matGold * it.n;
-          this.ch.gold += gold;
-          this.loot.gold += gold;
+        const gold = cash(skillBookPrice(it.skill));
+        say(`背包已滿，${name}自動賣出（+${gold}G）`);
+        return { name, got: 0, sold: 1, gold };
+      }
+      case 'mat': {
+        // 材料：頭上飄出名稱與數量（不跳出訊息）；背包沒有空位或已疊滿時換成金幣。
+        const { name } = MATERIALS.find((mt) => mt.key === it.mat);
+        const fit = Math.min(it.n, room(ch.mats, it.mat));
+        const got = fit > 0 && addMaterial(ch, it.mat, fit) ? fit : 0;
+        if (got > 0) {
+          this.loot.mats = (this.loot.mats || 0) + got;
+          float(`+${name}×${got}`, '#c8d0e0');
         }
-      } else if (it.kind === 'homeMat') {
+        return { name, got, sold: it.n - got, gold: cash(MAT_DROP.matGold * (it.n - got)) };
+      }
+      case 'homeMat': {
         // 家園材料：不佔背包格，頭上飄出名稱與數量；達到上限時換成金幣。
-        const got = addHomeMat(this.ch, it.mat, it.n);
+        const name = homeMatName(it.mat);
+        const got = addHomeMat(ch, it.mat, it.n);
         if (got > 0) {
           this.loot.homeMats = (this.loot.homeMats || 0) + got;
-          this.effect('text', p.x, p.y - 1, { text: `+${homeMatName(it.mat)}×${got}`, color: '#f0d8a0' });
+          float(`+${name}×${got}`, '#f0d8a0');
         }
-        if (got < it.n) {
-          const gold = MAT_DROP.matGold * (it.n - got);
-          this.ch.gold += gold;
-          this.loot.gold += gold;
-        }
-      } else if (it.kind === 'recipe') {
-        const r = gainRecipe(this.ch, it.recipe);
+        return { name, got, sold: it.n - got, gold: cash(MAT_DROP.matGold * (it.n - got)) };
+      }
+      case 'recipe': {
+        const name = recipeName(it.recipe);
+        const r = gainRecipe(ch, it.recipe);
         if (r.learned) this.loot.recipes = (this.loot.recipes || 0) + 1;
         else this.loot.gold += r.gold;
-        this.events.push({ type: 'message', text: r.learned ? `撿到${recipeName(it.recipe)}！${r.message}` : r.message });
-      } else if (it.kind === 'meat') {
-        const got = addGood(this.ch, 'meat', it.n || 1);
-        if (got > 0) this.effect('text', p.x, p.y - 1, { text: `+獸肉×${got}`, color: '#f0b090' });
-      } else if (it.kind === 'seed') {
-        if (addSeed(this.ch, it.seed, 1)) this.effect('text', p.x, p.y - 1, { text: `+${CROPS[it.seed].name}種子`, color: '#a8f0a0' });
-      } else if (it.kind === 'book') {
-        if (addBook(this.ch, it.slot)) {
+        say(r.learned ? `撿到${name}！${r.message}` : r.message);
+        return { name, got: r.learned ? 1 : 0, sold: r.learned ? 0 : 1, gold: r.gold };
+      }
+      case 'meat':
+      case 'seed': {
+        // 獸肉與種子：不佔背包格；達到上限時和家園材料一樣換成金幣。
+        const meat = it.kind === 'meat';
+        const n = meat ? it.n || 1 : 1;
+        const name = meat ? '獸肉' : `${CROPS[it.seed].name}種子`;
+        const got = meat ? addGood(ch, 'meat', n) : addSeed(ch, it.seed, n);
+        const gold = cash(MAT_DROP.matGold * (n - got));
+        if (got > 0) float(meat ? `+${name}×${got}` : `+${name}`, meat ? '#f0b090' : '#a8f0a0');
+        else float(`+${gold}G`, '#e8b84a');
+        return { name, got, sold: n - got, gold };
+      }
+      case 'book': {
+        const name = bookName(it.slot);
+        if (room(ch.books, it.slot) > 0 && addBook(ch, it.slot)) {
           this.loot.books = (this.loot.books || 0) + 1;
-          this.events.push({ type: 'message', text: `撿到${bookName(it.slot)}！回村莊到「鐵匠」合成裝備` });
-        } else {
-          const price = Math.round(CRAFT.bookPrice / 4);
-          this.ch.gold += price;
-          this.loot.gold += price;
-          this.events.push({ type: 'message', text: `背包已滿，${bookName(it.slot)}自動賣出（+${price}G）` });
+          say(`撿到${name}！回村莊到「鐵匠」合成裝備`);
+          return { name, got: 1, sold: 0, gold: 0 };
         }
-      } else if (it.kind === 'potion') {
+        const gold = cash(Math.round(CRAFT.bookPrice / 4));
+        say(`背包已滿，${name}自動賣出（+${gold}G）`);
+        return { name, got: 0, sold: 1, gold };
+      }
+      case 'potion':
+      case 'cure': {
         // 身上已帶滿時放進村莊的庫存（回村莊後可用），庫存也滿了才換成金幣。
-        if (p.potions < LIMITS.potions) p.potions++;
-        else if ((this.ch.potions || 0) < LIMITS.potionHold) this.ch.potions = (this.ch.potions || 0) + 1;
-        else {
-          this.ch.gold += LIMITS.potionPrice / 2;
-          this.loot.gold += LIMITS.potionPrice / 2;
-        }
-        this.events.push({ type: 'message', text: '撿到回復藥水' });
-      } else if (it.kind === 'stone') {
+        const cure = it.kind === 'cure';
+        const field = cure ? 'cures' : 'potions';
+        const name = cure ? '淨化藥水' : '回復藥水';
+        let gold = 0;
+        if (p[field] < LIMITS[field]) p[field]++;
+        else if ((ch[field] || 0) < (cure ? LIMITS.cureHold : LIMITS.potionHold)) ch[field] = (ch[field] || 0) + 1;
+        else gold = cash((cure ? LIMITS.curePrice : LIMITS.potionPrice) / 2);
+        say(`撿到${name}`);
+        return { name, got: gold ? 0 : 1, sold: gold ? 1 : 0, gold };
+      }
+      case 'stone': {
         // 強化石、升級石：放進石頭袋（不佔背包格），頭上飄出名稱與數量；達到上限時換成金幣。
         const st = STONES[it.stone];
-        const got = addStones(this.ch, it.stone, it.n);
+        const got = addStones(ch, it.stone, it.n);
         if (got > 0) {
           this.loot.stones = this.loot.stones || {};
           this.loot.stones[it.stone] = (this.loot.stones[it.stone] || 0) + got;
-          this.effect('text', p.x, p.y - 1, { text: `+${st.name}×${got}`, color: it.stone === 'upgrade' ? '#f0d070' : '#9ad0ff' });
+          float(`+${st.name}×${got}`, it.stone === 'upgrade' ? '#f0d070' : '#9ad0ff');
         }
-        if (got < it.n) {
-          const gold = Math.round(st.price / 4) * (it.n - got);
-          this.ch.gold += gold;
-          this.loot.gold += gold;
-        }
-      } else if (it.kind === 'cure') {
-        // 淨化藥水：身上帶滿 5 瓶時放進村莊庫存，庫存也滿了才換成金幣。
-        if (p.cures < LIMITS.cures) p.cures++;
-        else if ((this.ch.cures || 0) < LIMITS.cureHold) this.ch.cures = (this.ch.cures || 0) + 1;
-        else {
-          this.ch.gold += LIMITS.curePrice / 2;
-          this.loot.gold += LIMITS.curePrice / 2;
-        }
-        this.events.push({ type: 'message', text: '撿到淨化藥水' });
-      } else if (it.kind === 'item') {
-        this.takeItem(it.item);
-      } else if (it.kind === 'gem') {
-        this.ch.gems = this.ch.gems || {};
-        this.ch.gems[it.gem] = (this.ch.gems[it.gem] || 0) + 1;
-        this.loot.gems.push(it.gem);
-        this.events.push({ type: 'gem', gem: it.gem, name: gemName(it.gem) });
+        return { name: st.name, got, sold: it.n - got, gold: cash(Math.round(st.price / 4) * (it.n - got)) };
       }
+      case 'item': {
+        const gold = this.takeItem(it.item);
+        return { name: it.item.name, got: gold ? 0 : 1, sold: gold ? 1 : 0, gold };
+      }
+      case 'gem': {
+        const name = gemName(it.gem);
+        ch.gems = ch.gems || {};
+        ch.gems[it.gem] = (ch.gems[it.gem] || 0) + 1;
+        this.loot.gems.push(it.gem);
+        this.events.push({ type: 'gem', gem: it.gem, name });
+        return { name, got: 1, sold: 0, gold: 0 };
+      }
+      default:
+        return { name: '', got: 0, sold: 0, gold: 0 };
     }
-    for (const c of this.chests) {
-      if (c.opened || dist(p.x, p.y, c.x, c.y) > 0.8) continue;
-      c.opened = true;
-      const gold = Math.round((20 + 8 * this.level) * (1 + REBIRTH.reward * this.rebirth()));
-      this.addPickup({ kind: 'gold', x: c.x, y: c.y + 0.3, amount: gold, t: 0 });
-      if (c.evolved) this.dropItem(c.x + 0.4, c.y + 0.2, 'evolved', EVOLVE.levelBonus);
-      else if (c.boss || this.rng() < 0.6) this.dropItem(c.x + 0.4, c.y + 0.2, c.boss ? 'boss' : 'chest');
-      if (!c.boss && this.rng() < CRAFT.drop.chest) this.dropBook(c.x - 0.3, c.y + 0.6);
-      if (!c.boss && this.rng() < HOME_DROP.recipe.chest) this.dropRecipe(c.x + 0.3, c.y + 0.6);
-      if (!c.boss && this.rng() < HOME_DROP.seed.chest) this.addPickup({ kind: 'seed', x: c.x - 0.5, y: c.y - 0.2, seed: rollSeed(this.rng), t: 0 });
-      // Boss 寶箱有 25% 機會出現背包擴充袋（進化 Boss 50%）。
-      if (c.boss && this.rng() < (c.evolved ? EVOLVE.pouch : 0.25)) this.addPickup({ kind: 'bagExpand', x: c.x, y: c.y + 0.5, t: 0 });
-      if (this.rng() < 0.3) this.addPickup({ kind: 'potion', x: c.x - 0.4, y: c.y + 0.2, t: 0 });
-      if (this.rng() < LIMITS.cureChestDrop) this.addPickup({ kind: 'cure', x: c.x + 0.4, y: c.y - 0.2, t: 0 });
-      if (!c.boss) this.dropStones(c.x - 0.4, c.y + 0.5, 'chest');
-      if (!c.boss && this.rng() < GEM_RULES.drop.chest) this.dropGem(c.x, c.y + 0.5);
-      this.effect('poof', c.x, c.y, { r: 0.4, color: '#e8b84a' });
-    }
+  }
+
+  /**
+   * 打開寶箱：把內容放在寶箱附近的地上。
+   * @param {object} c 寶箱（會標記為已開）。
+   */
+  openChest(c) {
+    c.opened = true;
+    const gold = Math.round((20 + 8 * this.level) * (1 + REBIRTH.reward * this.rebirth()));
+    this.addPickup({ kind: 'gold', x: c.x, y: c.y + 0.3, amount: gold, t: 0 });
+    if (c.evolved) this.dropItem(c.x + 0.4, c.y + 0.2, 'evolved', EVOLVE.levelBonus);
+    else if (c.boss || this.rng() < 0.6) this.dropItem(c.x + 0.4, c.y + 0.2, c.boss ? 'boss' : 'chest');
+    if (!c.boss && this.rng() < CRAFT.drop.chest) this.dropBook(c.x - 0.3, c.y + 0.6);
+    if (!c.boss && this.rng() < HOME_DROP.recipe.chest) this.dropRecipe(c.x + 0.3, c.y + 0.6);
+    if (!c.boss && this.rng() < HOME_DROP.seed.chest) this.addPickup({ kind: 'seed', x: c.x - 0.5, y: c.y - 0.2, seed: rollSeed(this.rng), t: 0 });
+    // Boss 寶箱有 25% 機會出現背包擴充袋（進化 Boss 50%）。
+    if (c.boss && this.rng() < (c.evolved ? EVOLVE.pouch : 0.25)) this.addPickup({ kind: 'bagExpand', x: c.x, y: c.y + 0.5, t: 0 });
+    if (this.rng() < 0.3) this.addPickup({ kind: 'potion', x: c.x - 0.4, y: c.y + 0.2, t: 0 });
+    if (this.rng() < LIMITS.cureChestDrop) this.addPickup({ kind: 'cure', x: c.x + 0.4, y: c.y - 0.2, t: 0 });
+    if (!c.boss) this.dropStones(c.x - 0.4, c.y + 0.5, 'chest');
+    if (!c.boss && this.rng() < GEM_RULES.drop.chest) this.dropGem(c.x, c.y + 0.5);
+    this.effect('poof', c.x, c.y, { r: 0.4, color: '#e8b84a' });
   }
 
   /**
    * 拾取裝備：放入背包；背包已滿（依角色目前的背包上限）時自動賣出。
    * @param {object} item 裝備。
+   * @returns {number} 自動賣出的金幣；收進背包時為 0。
    */
   takeItem(item) {
     if (bagUsed(this.ch) < bagLimit(this.ch)) {
       this.ch.bag.push(item);
       this.loot.items.push(item);
       this.events.push({ type: 'item', item });
-    } else {
-      const price = sellPrice(item);
-      this.ch.gold += price;
-      this.loot.gold += price;
-      this.events.push({ type: 'message', text: `背包已滿，${item.name} 自動賣出（+${price}G）` });
+      return 0;
     }
+    const price = sellPrice(item);
+    this.ch.gold += price;
+    this.loot.gold += price;
+    this.events.push({ type: 'message', text: `背包已滿，${item.name} 自動賣出（+${price}G）` });
+    return price;
   }
 
   /**
@@ -2170,22 +2228,20 @@ export class World {
   }
 
   /**
-   * 擊敗 Boss 回城時，自動打開剩下的寶箱並收下地上所有的金幣、藥水與裝備。
+   * 打倒 Boss 後離開 Boss 房（傳送點、放棄探險等所有方式）時，自動打開剩下的寶箱並撿起地上所有的掉落物。
+   * 入帳規則與親手撿相同；重複呼叫不會重複領。撿到的東西記在 `swept` 供畫面顯示一行摘要，不逐一發出事件與飄字。
+   * Boss 還沒打倒或玩家已倒下時不做任何事。
    */
   collectAll() {
-    const p = this.player;
-    for (const c of this.chests) {
-      if (c.opened) continue;
-      c.x = p.x;
-      c.y = p.y;
-    }
-    this.updatePickups(0);
-    for (const it of this.pickups) {
-      it.x = p.x;
-      it.y = p.y;
-      it.t = 1;
-    }
-    this.updatePickups(0);
+    if (!this.portalOpen || this.player.hp <= 0) return;
+    const events = this.events.length;
+    const effects = this.effects.slice();
+    for (const c of this.chests) if (!c.opened) this.openChest(c);
+    // 背包空位不夠時，稀有度高的裝備與技能書先放進背包，剩下的才依規則賣出。
+    const list = this.pickups.splice(0).sort((a, b) => keepFirst(b) - keepFirst(a));
+    for (const it of list) this.swept.push({ it, ...this.takePickup(it) });
+    this.events.length = events;
+    this.effects = effects;
   }
 
   /**

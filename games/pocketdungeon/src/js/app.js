@@ -7,7 +7,7 @@ import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, I
 import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
-import { heroDataUrl, itemDataUrl, monsterDataUrl, itemArt, itemIconName, SLOT_ICONS } from './pd/sprites.js';
+import { heroDataUrl, itemDataUrl, monsterDataUrl, itemArt, itemIconName, pickupIconName, SLOT_ICONS } from './pd/sprites.js';
 import * as village from './pd/village.js';
 import * as skills from './pd/skills.js';
 import * as home from './pd/home.js';
@@ -24,6 +24,7 @@ import { answerElement, inElementRoom } from './pd/elements.js';
 import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, altarRng } from './pd/altar.js';
 import { CODEX_TYPES, codexAreas, canRead, stampCount, markRead, returnHome, codexQuestion, answerCodex, codexNews, newCodex } from './pd/codex.js';
 import { CODEX_PAGES } from './pd/codexData.js';
+import { sweptText } from './pd/sweep.js';
 import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
 import { skillHint, departHint, markHinted } from './pd/skillHint.js';
 import { pendingTips, tipText, BREAK_TIPS, ELEMENT_TIP, ELEMENT_TEXTS } from './pd/tips.js';
@@ -32,6 +33,9 @@ import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
 
 /** 固定時間步（秒）。 */
 const STEP = 1 / 60;
+/** 自動撿起的吸取效果：每個圖示飛行的時間（毫秒）與最多幾個圖示。 */
+const SWEEP_MS = 380;
+const SWEEP_MAX = 14;
 /** 探險中自動存檔的間隔（秒）。 */
 const AUTOSAVE = 10;
 /** 短訊息顯示時間（毫秒）。 */
@@ -444,6 +448,7 @@ async function createCharacter(cls) {
  * @param {string} id 角色 id。
  */
 async function selectCharacter(id) {
+  let swept = '';
   if (app.run && app.run.charId === id) {
     continueRun();
     return;
@@ -466,7 +471,8 @@ async function selectCharacter(id) {
     }
     if (v === 'abandon') {
       const w = World.restore(other, app.run.snap, Math.random, app.codex);
-      await finishRun(w, other, 'abandon', { silent: true });
+      swept = await finishRun(w, other, 'abandon', { silent: true });
+      if (swept) swept = `${other.name}：${swept}`;
     } else if (v !== 'keep') return;
   }
   app.current = id;
@@ -475,6 +481,7 @@ async function selectCharacter(id) {
   app.tab = 'gate';
   showScreen('village');
   renderVillage();
+  if (swept) villageMessage(swept);
 }
 
 // ---------- 村莊 ----------
@@ -3494,11 +3501,13 @@ async function endRun(result) {
  * @param {object} ch 角色。
  * @param {'victory' | 'dead' | 'recall' | 'abandon'} result 結果。
  * @param {{silent: boolean}} opts silent 時不顯示結算畫面（例如在首頁放棄另一個角色的探險）。
+ * @returns {Promise<string | undefined>} silent 時為自動撿起的摘要（沒有時為空字串）。
  */
 async function finishRun(w, ch, result, { silent }) {
   app.ending = true;
   hideQuiz();
   const r = village.settleRun(ch, w, result);
+  const swept = sweptText(w.swept);
   const { newRecord } = store.recordEnd(r.area, { result: result === 'abandon' ? 'dead' : result, ms: r.ms, kills: r.kills, potionsUsed: r.potionsUsed });
   village.refreshShop(ch, Math.random);
   // 回到村莊：決定這次要不要問研究冊的題目（替另一個角色放棄探險時不算回村）。
@@ -3506,7 +3515,7 @@ async function finishRun(w, ch, result, { silent }) {
   app.run = null;
   app.world = null;
   await store.saveProgress(ch, null, app.codex);
-  if (silent) return;
+  if (silent) return swept;
   const title = { victory: '探險成功！', dead: '倒下了…', recall: '使用回城卷軸', abandon: '放棄探險' }[result];
   const items = r.items.length ? `<ul class="loot-list">${r.items.map((it) => `<li>${itemTitle(it)}</li>`).join('')}</ul>` : '<p class="muted">這趟沒有取得裝備。</p>';
   // 倒下時若還有技能沒用，在結算畫面最上方提醒（不另外跳視窗）；同樣內容的新手提示就不再出現。
@@ -3516,6 +3525,7 @@ async function finishRun(w, ch, result, { silent }) {
     store.saveTips(app.tipsSeen);
   }
   const html = `${hint ? skillHintHtml(hint) : ''}${newRecord ? '<span class="record-badge">最快擊敗紀錄！</span>' : ''}
+    ${swept ? `<p class="swept" id="swept">${esc(swept)}</p>` : ''}
     <dl class="result-list">
       <dt>地城</dt><dd>${AREAS[r.area].name} ${r.evo ? '進化 Boss 挑戰' : `深度 ${r.depth}`}${r.result === 'victory' ? `（第 ${r.clears} 次${r.evo ? '打倒' : `破關${r.evolved ? '・進化 Boss' : ''}`}）` : ''}</dd>
       <dt>耗時</dt><dd>${formatTime(r.ms)}</dd>
@@ -3527,7 +3537,9 @@ async function finishRun(w, ch, result, { silent }) {
     </dl>
     ${r.unlocks.length ? `<p class="unlock">解鎖：${r.unlocks.join('、')}</p>` : ''}
     <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${foundHtml(w)}${reviewHtml(w)}`;
-  const act = await openModal({ title, html, actions: [...(hint ? [{ label: '去看技能', value: 'skill' }] : []), { label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
+  const closed = openModal({ title, html, actions: [...(hint ? [{ label: '去看技能', value: 'skill' }] : []), { label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
+  if (swept) flySwept(w.swept);
+  const act = await closed;
   app.ending = false;
   app.current = ch.id;
   app.skillTrip = null;
@@ -3540,6 +3552,37 @@ async function finishRun(w, ch, result, { silent }) {
     return;
   }
   renderVillage();
+}
+
+/**
+ * 自動撿起的吸取效果：掉落物的圖示從原本在畫面上的位置飛進結算畫面的摘要。
+ * 只是裝飾，不擋點按、不延後結算；系統設定減少動態效果時不播放。
+ * @param {Array<{it: object}>} list World.swept。
+ */
+function flySwept(list) {
+  const line = $('swept');
+  if (!line || !line.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const view = els.canvas.getBoundingClientRect();
+  const goal = line.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'sweep-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  list.slice(0, SWEEP_MAX).forEach(({ it }, k) => {
+    const at = app.renderer.worldToScreen(it.x, it.y);
+    // 在畫面外的掉落物從畫面邊緣飛入。
+    const x = view.left + Math.max(0, Math.min(view.width, at.x));
+    const y = view.top + Math.max(0, Math.min(view.height, at.y));
+    const img = document.createElement('img');
+    img.src = itemDataUrl(pickupIconName(it));
+    img.alt = '';
+    layer.appendChild(img);
+    img.animate([
+      { transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1 },
+      { transform: `translate(${goal.left + goal.width / 2}px, ${goal.top + goal.height / 2}px) scale(0.4)`, opacity: 0.6 },
+    ], { duration: SWEEP_MS, delay: k * 12, easing: 'ease-in', fill: 'both' });
+  });
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), SWEEP_MS + SWEEP_MAX * 12);
 }
 
 /**

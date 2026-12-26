@@ -874,6 +874,20 @@ export function itemIconName(item) {
 }
 
 /**
+ * 地上掉落物的圖示。
+ * @param {object} it 掉落物（見 world.js 的 addPickup）。
+ * @returns {string} 圖示名稱（ITEM_ART 的鍵）。
+ */
+export function pickupIconName(it) {
+  if (it.kind === 'item') return itemIconName(it.item);
+  if (it.kind === 'gem') return `gem-${it.gem.split('-')[0]}`;
+  if (it.kind === 'mat') return it.mat;
+  if (it.kind === 'homeMat') return `hm-${it.mat}`;
+  if (it.kind === 'stone') return `${it.stone}Stone`;
+  return { gold: 'coin', potion: 'potion', cure: 'cure', bagExpand: 'pouch', book: 'book', skillBook: 'skillbook', recipe: 'blueprint', seed: 'seedBag', meat: 'meat' }[it.kind] || 'bag';
+}
+
+/**
  * 取得道具圖。
  * @param {string} name 名稱。
  * @returns {HTMLCanvasElement} 畫布。

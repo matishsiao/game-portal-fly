@@ -1180,6 +1180,8 @@ export function packForRun(ch) {
  * @returns {{result: string, area: string, depth: number, ms: number, kills: number, damageTaken: number, xp: number, stones: Record<string, number>, gold: number, goldLost: number, items: object[], unlocks: string[], levels: number, evo: boolean}} 結算內容（evo 為進化 Boss 挑戰）。
  */
 export function settleRun(ch, world, result) {
+  // Boss 已打倒：不管用哪種方式離開，都先撿起房裡剩下的掉落物再結算（倒下不算；走傳送點時已經撿過，不會重複）。
+  if (result !== 'dead') world.collectAll();
   const loot = world.loot;
   let goldLost = 0;
   if (result === 'dead' || result === 'abandon') {

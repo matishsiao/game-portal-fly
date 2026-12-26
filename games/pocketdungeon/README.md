@@ -59,6 +59,7 @@ src/
   js/pd/codex.js        怪物研究冊：打倒數、印章、回村提問、傷害加成
   js/pd/codexData.js    研究冊的 15 頁內容與 30 題（來源見 data/reviews/codex.md）
   js/pd/skillHint.js    技能還沒用的提醒：判斷與已提醒的紀錄
+  js/pd/sweep.js        離開 Boss 房時自動撿起掉落物的一行摘要
   js/pd/elements.js     元素機關房：融化、導電、預測、中途存檔
   data/study.json       祭壇的短題題庫（由 scripts/gen-study-bank.mjs 產生）
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
