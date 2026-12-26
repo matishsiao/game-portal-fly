@@ -6,7 +6,7 @@ import { World } from '../src/js/pd/world.js';
 import { walkable } from '../src/js/pd/dungeon.js';
 import { seededRng, rarityWeights, damage, defenceBase } from '../src/js/pd/rules.js';
 import { newCharacter } from '../src/js/storage.js';
-import { LIMITS, MONSTERS, BOSSES, BOSS_HEAL, AREAS, AREA_KEYS, FLOORS, MONSTER_POWER } from '../src/js/pd/data.js';
+import { LIMITS, MONSTERS, BOSSES, BOSS_BASIC, BOSS_HEAL, AREAS, AREA_KEYS, FLOORS, MONSTER_POWER } from '../src/js/pd/data.js';
 
 const IDLE = { mx: 0, my: 0, attack: false, dodge: false, potion: false };
 const DT = 1 / 60;
@@ -484,6 +484,43 @@ test('Boss 強度：有預警的招式依區域加重且單次有上限，普攻
   // 逐區提高，不能比前一區弱。
   const list = AREA_KEYS.map((k) => AREAS[k].bossPower);
   for (let k = 1; k < list.length; k++) for (const f of ['heavy', 'pace', 'hp', 'potionCd']) assert.ok(list[k][f] >= list[k - 1][f], `${AREA_KEYS[k]} ${f}`);
+});
+
+test('天空之城的 Boss 強度介於冰晶要塞與死靈墓地之間，普攻較輕但招式間隔不變', () => {
+  for (const f of ['heavy', 'pace', 'hp', 'potionCd']) {
+    const [a, b, c] = ['hard', 'sky', 'necro'].map((k) => AREAS[k].bossPower[f]);
+    assert.ok(a <= b && b <= c, f);
+  }
+  assert.ok(AREAS.sky.bossPower.heavy > AREAS.hard.bossPower.heavy, '有預警的招式比冰晶要塞重');
+  assert.ok(AREAS.sky.bossBasic.mult < BOSS_BASIC.mult && AREAS.sky.bossBasic.mult > AREAS.grass.bossBasic.mult);
+  // 只改了傷害倍率，蓄力與間隔沿用預設。
+  assert.deepEqual(Object.keys(AREAS.sky.bossBasic), ['mult']);
+});
+
+test('調整前打到一半的天空之城照常讀取：Boss 剩下的血量、位置、所得、玩家與藥水都不變，之後可以繼續打', () => {
+  const now = AREAS.sky.bossPower;
+  const ch = newCharacter('warrior', 'a');
+  let snap;
+  try {
+    // 用調整前的數值打到一半並存檔。
+    AREAS.sky.bossPower = { heavy: 5, pace: 1.6, hp: 1.6, potionCd: 10 };
+    const old = new World(ch, { area: 'sky', depth: 2, seed: 7, floor: FLOORS, potions: 6 }, seededRng(1));
+    old.boss().hp = Math.round(old.boss().maxHp * 0.6);
+    Object.assign(old.loot, { gold: 321, xp: 654, kills: 40 });
+    old.player.hp = Math.round(old.player.maxHp / 2);
+    snap = JSON.parse(JSON.stringify(old.snapshot()));
+  } finally {
+    AREAS.sky.bossPower = now;
+  }
+  const w = World.restore(ch, snap, seededRng(2));
+  assert.deepEqual([w.boss().hp, w.boss().maxHp, w.boss().x, w.boss().y], [snap.monsters[0].hp, snap.monsters[0].maxHp, snap.monsters[0].x, snap.monsters[0].y]);
+  assert.deepEqual([w.loot.gold, w.loot.xp, w.loot.kills, w.player.hp, w.player.potions], [321, 654, 40, snap.player.hp, 6]);
+  assert.equal(w.potionCooldown(), now.potionCd);
+  for (let k = 0; k < 60; k++) w.update(1 / 30, { mx: 0, my: 0 });
+  assert.ok(w.boss() && w.boss().hp > 0);
+  // 新開的一趟才用新的血量。
+  const fresh = new World(ch, { area: 'sky', depth: 2, seed: 7, floor: FLOORS }, seededRng(1));
+  assert.ok(fresh.boss().maxHp < snap.monsters[0].maxHp);
 });
 
 test('防禦折減常數隨地城等級提高：高等區域的防禦仍能減傷，但不會讓傷害幾乎歸零', () => {

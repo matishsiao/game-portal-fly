@@ -104,7 +104,8 @@ export const REBIRTH = {
  * 死靈墓地之後的五個區域（黃沙神殿～魔王城）銜接 Lv.27～52，每個區域涵蓋約 5 級，深度 5 的地城等級比下一區的起點再高一些。
  * bossPower 為這一區 Boss 的強度，逐區提高：heavy 有預警招式的傷害倍率（站著不動會倒下，看到紅色範圍就閃開則不受影響；普攻與投射物不乘）、
  * pace 出招速度倍率、hp 血量倍率、potionCd Boss 層回復藥水的冷卻秒數（不能只靠喝藥水硬撐）。數值以 `npm run check:balance` 的模擬校正。
- * bossBasic（選用）調整這一區 Boss 的近身普攻：傷害倍率、蓄力秒數與間隔倍率；第一個 Boss 較弱，讓新手有時間反應。
+ * bossBasic（選用）調整這一區 Boss 的近身普攻：傷害倍率、蓄力秒數與間隔倍率（省略的沿用 BOSS_BASIC）；第一個 Boss 較弱，讓新手有時間反應。
+ * 天空之城的普攻（沒有預警、躲不掉）較輕，讓沒拿盾牌的近戰職業不會突然過不了；有預警的招式仍比冰晶要塞重。
  * easy、medium、hard、expert 四個鍵沿用最初的區域代碼，以相容既有存檔。
  */
 export const AREAS = {
@@ -112,7 +113,7 @@ export const AREAS = {
   easy: { name: '苔蘚遺跡', bossPower: { heavy: 1.6, pace: 1.1, hp: 1.1, potionCd: 3 }, code: 'easy', baseLevel: 5, monsters: ['slime', 'bat', 'skeleton', 'skelArcher', 'mushroom', 'vineflower'], boss: ['treant'], recommend: [5, 9], theme: 'moss' },
   medium: { name: '熔岩礦坑', bossPower: { heavy: 2.6, pace: 1.2, hp: 1.2, potionCd: 5 }, code: 'medium', baseLevel: 9, monsters: ['bat', 'goblin', 'lavaWorm', 'fireSpirit', 'spider', 'bomber', 'magmaSlime'], boss: ['golem'], recommend: [9, 14], theme: 'lava' },
   hard: { name: '冰晶要塞', bossPower: { heavy: 4, pace: 1.4, hp: 1.4, potionCd: 8 }, code: 'hard', baseLevel: 14, monsters: ['skeleton', 'iceWolf', 'wraith', 'crystal', 'yeti', 'frostSprite', 'gargoyle'], boss: ['lich'], recommend: [14, 19], theme: 'ice' },
-  sky: { name: '天空之城', bossPower: { heavy: 5, pace: 1.6, hp: 1.6, potionCd: 10 }, code: 'hard', baseLevel: 19, monsters: ['harpy', 'thunderSprite', 'skyKnight', 'gargoyle', 'frostSprite', 'skelArcher'], boss: ['thunderbird'], recommend: [19, 23], theme: 'sky' },
+  sky: { name: '天空之城', bossPower: { heavy: 4.75, pace: 1.5, hp: 1.4, potionCd: 8 }, bossBasic: { mult: 0.35 }, code: 'hard', baseLevel: 19, monsters: ['harpy', 'thunderSprite', 'skyKnight', 'gargoyle', 'frostSprite', 'skelArcher'], boss: ['thunderbird'], recommend: [19, 23], theme: 'sky' },
   necro: { name: '死靈墓地', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 23, monsters: ['zombie', 'boneMage', 'banshee', 'skeleton', 'wraith', 'shade'], boss: ['necromancer'], recommend: [23, 27], theme: 'necro' },
   desert: { name: '黃沙神殿', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 27, monsters: ['scorpion', 'mummy', 'sandWorm', 'skelArcher', 'fireSpirit', 'bomber'], boss: ['pharaoh'], recommend: [27, 32], theme: 'desert' },
   sea: { name: '沉沒神殿', bossPower: { heavy: 6, pace: 1.7, hp: 1.6, potionCd: 12 }, code: 'expert', baseLevel: 32, monsters: ['crab', 'siren', 'jelly', 'frostSprite', 'wraith', 'skeleton'], boss: ['kraken'], recommend: [32, 37], theme: 'sea' },

@@ -147,8 +147,8 @@ function playElements(w, mode, st, ranged, range) {
  * @param {object} ch 角色（會被修改）。
  * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number, quiz?: number, brk?: boolean, blessings?: string[], codex?: object, elem?: false | 'skip' | 'use' | 'misuse', roomOnly?: boolean, unstick?: boolean}} opts
  *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）、破綻題目的答對率、是否開啟看破與破綻（false 為加入之前的規則）、一開始就有的祝福（自動玩家不去祭壇）、怪物研究冊（省略時沒有加成）、元素機關房（false 為加入之前的規則；skip 不理它，只會不小心打到；use 會用而且預測正確；misuse 站在水裡亂敲、預測都錯）、是否只打一間機關房（從房間門口開始，只留房裡的怪物，全部打倒就結束）、是否在走位卡住時隨機換個位置（預設否，讓原有檢查的模擬維持不變；否則有些趟會站著不動到時間用完，不是真的打不過）。
- * @returns {{result: 'victory' | 'dead' | 'timeout' | 'cleared', floor: number, time: number, floorTime: number, xp: number, taken: number, maxHit: number, potions: number, breaks: number, shocks: number, self: number, rooms: number}}
- *   結果、結束時的樓層、耗時（秒）、到達 Boss 層的時間（秒，沒到達時等於耗時）、得到的經驗值、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水、打出的破綻次數、導電電到的怪物數、自己被電的次數、遇到的機關房數。
+ * @returns {{result: 'victory' | 'dead' | 'timeout' | 'cleared', floor: number, time: number, floorTime: number, xp: number, taken: number, maxHit: number, potions: number, breaks: number, shocks: number, self: number, rooms: number, items: number}}
+ *   結果、結束時的樓層、耗時（秒）、到達 Boss 層的時間（秒，沒到達時等於耗時）、得到的經驗值、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水、打出的破綻次數、導電電到的怪物數、自己被電的次數、遇到的機關房數、撿到的裝備與寶石數。
  */
 export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0, quiz = 0.8, brk = true, blessings, codex, elem = 'skip', roomOnly = false, unstick = false }) {
   const carry = village.packForRun(ch);
@@ -277,7 +277,7 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
       else if (e.type === 'hurt') maxHit = Math.max(maxHit, e.dmg / p.maxHp);
     }
   }
-  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, floorTime: floorTime || w.elapsed, xp: w.loot.xp, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.count : 0, shocks, self, rooms };
+  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, floorTime: floorTime || w.elapsed, xp: w.loot.xp, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.count : 0, shocks, self, rooms, items: w.loot.items.length + w.loot.gems.length };
   village.settleRun(ch, w, result || 'recall');
   return out;
 }
