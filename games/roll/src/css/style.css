@@ -958,6 +958,12 @@ a:focus-visible {
     grid-column: 1 / -1;
   }
 
+  /* 沒有提示文字的關卡也固定在第三列，盤面才會用滿剩下的高度。 */
+  .board-wrap,
+  .controls {
+    grid-row: 3;
+  }
+
   .controls {
     justify-content: flex-end;
   }
