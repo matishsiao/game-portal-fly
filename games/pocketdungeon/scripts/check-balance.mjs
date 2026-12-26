@@ -1,4 +1,4 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，怪物研究冊的傷害加成，元素機關房，以及沒學技能與學好技能、有沒有盾牌的差別。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，怪物研究冊的傷害加成，元素機關房，沒學技能與學好技能、有沒有盾牌的差別，以及天空之城的難度。
 // 用法：node scripts/check-balance.mjs [--part <名稱>]（不符合規格時以非 0 結束）。省略 --part 時全部檢查；CI 用 --part 把 PARTS 的每一部分分到不同機器同時執行，內容與場數相同。
 
 import { availableParallelism } from 'node:os';
@@ -10,8 +10,8 @@ import {
 import { CODEX_TYPES } from '../src/js/pd/codex.js';
 import { gearedCharacter } from './bot.mjs';
 
-/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）、沒學技能（第 11 項，區域分成兩半，盾牌在第一半）。 */
-const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements', 'skills-1', 'skills-2'];
+/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）、沒學技能（第 11 項，區域分成兩半，盾牌在第一半）、天空之城的難度（第 12 項）。 */
+const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements', 'skills-1', 'skills-2', 'sky'];
 /** 這次只執行哪一部分；省略時為全部。 */
 const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (PART !== null && !PARTS.includes(PART)) {
@@ -517,6 +517,101 @@ if (wants('skills-1') || wants('skills-2')) {
     if (shield('good', false) < 0.7) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 70%`);
     for (const learn of ['none', 'good']) if (shield(learn, true) < shield(learn, false) - 0.1) problems.push('冰晶要塞拿盾牌的勝率反而比沒拿低');
   }
+}
+
+// 12. 天空之城的難度：介於冰晶要塞與死靈墓地之間。學好技能的近戰沒拿盾牌也過得去、拿了就穩；沒學技能的近戰有機會但明顯較難；
+//     不閃避仍然多半會輸（祝福由第 8 項檢查）；進化 Boss 與最深的深度不能變得過於簡單；破關的所得和調整前相同。
+if (wants('sky')) {
+  /** 每一組每個職業的趟數（勝率 67% 時標準誤約 3.3 個百分點）；進化與深度、和冰晶要塞比較時的趟數。 */
+  const [RUNS, SIDE] = [200, 60];
+  /** 近戰職業與能拿盾牌的職業。 */
+  const MELEE = ['warrior', 'thief', 'monk', 'knight'];
+  const HOLDERS = ALL.filter((cls) => gearedCharacter(cls, 21, 1, 2).equipped.offhand);
+  /** 學好技能但沒拿盾牌時，每個職業的勝率下限（盜賊為調整前的勝率）；拿了盾牌（或不能拿）時每個職業的下限。 */
+  const BARE = { warrior: 0.6, thief: 0.79, knight: 0.7 };
+  const FULL = 0.85;
+  /** 沒學技能的近戰：平均勝率的範圍、每個職業的上限，以及平均至少要比學好技能低多少。 */
+  const NONE = { low: 0.15, high: 0.45, gap: 0.3 };
+  /** 完全不閃避的勝率上限（六種職業平均）；進化 Boss 與深度 5 學好技能的勝率，至少要比原本低多少；深度 5 沒學技能的近戰勝率上限。 */
+  const [STAND, HARDER, DEEP_NONE] = [0.6, 0.1, 0.2];
+  /** 調整前的天空之城，用來比較所得。 */
+  const OLD = { bossPower: { heavy: 5, pace: 1.6, hp: 1.6, potionCd: 10 } };
+  /** 所得比較的趟數，以及容許的變化。 */
+  const [LOOT_RUNS, CHANGE] = [160, 0.05];
+  /**
+   * 建立一組的工作（每 20 趟一批）。
+   * @param {string} part 組別。
+   * @param {string[]} classes 職業。
+   * @param {number} runs 每個職業的趟數。
+   * @param {object} [more] 其他設定。
+   * @returns {object[]} 工作。
+   */
+  const jobs = (part, classes, runs, more = {}) => classes.flatMap((cls) => Array.from({ length: runs / 20 }, (_, k) => ({ kind: 'loot', part, cls, area: 'sky', depth: 1, skill: 0.6, learn: 'good', unstick: true, runs: 20, from: 5000 + k * 20, ...more })));
+  const list = await simulateAll([
+    ...jobs('bare', HOLDERS, RUNS, { shield: false }),
+    ...jobs('good', ALL, RUNS),
+    ...jobs('none', MELEE, RUNS, { learn: 'none' }),
+    ...jobs('stand', ALL, SIDE, { learn: 'full', skill: 0 }),
+    ...jobs('evo', ALL, SIDE, { evo: true }),
+    ...jobs('evoStand', ALL, SIDE, { evo: true, learn: 'full', skill: 0 }),
+    ...jobs('deep', ALL, SIDE, { depth: MAX_DEPTH }),
+    ...jobs('deepNone', MELEE, SIDE, { depth: MAX_DEPTH, learn: 'none' }),
+    ...jobs('deepStand', ALL, SIDE, { depth: MAX_DEPTH, learn: 'full', skill: 0 }),
+    ...['hard', 'sky'].flatMap((area) => jobs(`few-${area}`, HOLDERS, SIDE, { area, skill: 0.2, shield: false })),
+    ...jobs('lootNew', ALL, LOOT_RUNS, { skill: 0.9 }),
+    ...jobs('lootOld', ALL, LOOT_RUNS, { skill: 0.9, power: OLD }),
+  ]);
+  /**
+   * 一組的勝率與標準誤：破關的趟數 ÷（破關＋倒下），不含卡住的趟。
+   * @param {string} part 組別。
+   * @param {string} [cls] 職業（省略時為全部）。
+   * @returns {{rate: number, text: string}} 勝率與顯示文字（含標準誤）。
+   */
+  const result = (part, cls) => {
+    const rows = list.filter((r) => r.part === part && (!cls || r.cls === cls));
+    const n = rows.reduce((a, r) => a + r.runs - r.stuck, 0);
+    const rate = rows.reduce((a, r) => a + r.won, 0) / n;
+    return { rate, text: `${percent(rate)}（±${(100 * Math.sqrt((rate * (1 - rate)) / n)).toFixed(1)}）` };
+  };
+  /**
+   * 列出一組每個職業的勝率。
+   * @param {string} label 說明。
+   * @param {string} part 組別。
+   * @param {string[]} classes 職業。
+   */
+  const show = (label, part, classes) => console.log(`天空之城 ${label}：平均 ${result(part).text}；${classes.map((cls) => `${CLASSES[cls].name} ${result(part, cls).text}`).join('、')}`);
+  show('學好技能、沒拿盾牌', 'bare', HOLDERS);
+  show('學好技能、能拿盾牌的都拿', 'good', ALL);
+  show('沒學技能的近戰', 'none', MELEE);
+  show('完全不閃避', 'stand', ALL);
+  show('進化 Boss、學好技能', 'evo', ALL);
+  show('進化 Boss、完全不閃避', 'evoStand', ALL);
+  show(`深度 ${MAX_DEPTH}、學好技能`, 'deep', ALL);
+  show(`深度 ${MAX_DEPTH}、沒學技能的近戰`, 'deepNone', MELEE);
+  show(`深度 ${MAX_DEPTH}、完全不閃避`, 'deepStand', ALL);
+  const lost = list.reduce((a, r) => a + r.stuck, 0) / list.reduce((a, r) => a + r.runs, 0);
+  if (lost > 0.05) problems.push(`天空之城有 ${percent(lost)} 的趟數卡住（應在 5% 以內）`);
+  for (const cls of HOLDERS) if (result('bare', cls).rate < BARE[cls]) problems.push(`天空之城學好技能、沒拿盾牌的${CLASSES[cls].name}勝率 ${percent(result('bare', cls).rate)} < ${percent(BARE[cls])}`);
+  for (const cls of ALL) if (result('good', cls).rate < FULL) problems.push(`天空之城學好技能的${CLASSES[cls].name}勝率 ${percent(result('good', cls).rate)} < ${percent(FULL)}`);
+  const none = result('none').rate;
+  if (none < NONE.low || none > NONE.high) problems.push(`天空之城沒學技能的近戰平均勝率 ${percent(none)}（應為 ${percent(NONE.low)}～${percent(NONE.high)}）`);
+  for (const cls of MELEE) if (result('none', cls).rate > NONE.high) problems.push(`天空之城沒學技能的${CLASSES[cls].name}勝率 ${percent(result('none', cls).rate)} > ${percent(NONE.high)}`);
+  const good = MELEE.reduce((a, cls) => a + result('good', cls).rate, 0) / MELEE.length;
+  if (none > good - NONE.gap) problems.push(`天空之城沒學技能的近戰 ${percent(none)}，和學好技能的 ${percent(good)} 差不到 ${percent(NONE.gap)}`);
+  for (const [part, label] of [['stand', ''], ['evoStand', '進化 Boss'], ['deepStand', `深度 ${MAX_DEPTH}`]]) if (result(part).rate > STAND) problems.push(`天空之城${label}完全不閃避的勝率 ${percent(result(part).rate)} > ${percent(STAND)}`);
+  for (const [part, label] of [['evo', '進化 Boss'], ['deep', `深度 ${MAX_DEPTH}`]]) if (result(part).rate > result('good').rate - HARDER) problems.push(`天空之城${label}太簡單：學好技能 ${percent(result(part).rate)}，深度 1 為 ${percent(result('good').rate)}`);
+  if (result('deepNone').rate > DEEP_NONE) problems.push(`天空之城深度 ${MAX_DEPTH} 沒學技能的近戰勝率 ${percent(result('deepNone').rate)} > ${percent(DEEP_NONE)}`);
+  const [ice, sky] = [result('few-hard'), result('few-sky')];
+  console.log(`只閃開兩成、學好技能、沒拿盾牌（${HOLDERS.map((cls) => CLASSES[cls].name).join('、')}）：冰晶要塞 ${ice.text} → 天空之城 ${sky.text}`);
+  if (sky.rate > ice.rate - HARDER) problems.push(`天空之城沒有比冰晶要塞難：${percent(ice.rate)} → ${percent(sky.rate)}`);
+  // 先求每個職業破關的平均再合計，避免某個職業勝場變多而改變比重。
+  const mean = (part, key) => ALL.reduce((a, cls) => {
+    const rows = list.filter((r) => r.part === part && r.cls === cls);
+    return a + rows.reduce((n, r) => n + r[key] * r.won, 0) / Math.max(1, rows.reduce((n, r) => n + r.won, 0));
+  }, 0) / ALL.length;
+  const changes = Object.entries({ gold: '金幣', xp: '經驗值', stones: '強化石', items: '裝備與寶石' }).map(([key, label]) => [label, mean('lootOld', key), mean('lootNew', key)]);
+  console.log(`天空之城破關一趟的所得（調整前 → 後，各 ${LOOT_RUNS * ALL.length} 趟）：${changes.map(([label, a, b]) => `${label} ${a.toFixed(1)} → ${b.toFixed(1)}（${((b / a - 1) * 100).toFixed(1)}%）`).join('、')}`);
+  for (const [label, a, b] of changes) if (Math.abs(b / a - 1) > CHANGE) problems.push(`天空之城破關一趟的${label}變化 ${((b / a - 1) * 100).toFixed(1)}%（應在 5% 以內）`);
 }
 
 if (problems.length) {

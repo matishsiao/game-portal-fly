@@ -61,6 +61,8 @@ jobs:
             run: npm --prefix games/pocketdungeon run check:balance -- --part skills-1
           - name: 沒學技能 2
             run: npm --prefix games/pocketdungeon run check:balance -- --part skills-2
+          - name: 天空之城
+            run: npm --prefix games/pocketdungeon run check:balance -- --part sky
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
