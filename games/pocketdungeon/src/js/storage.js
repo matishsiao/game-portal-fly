@@ -5,6 +5,7 @@ import { newHome, normalizeHome } from './pd/home.js';
 import { AREAS, AREA_KEYS, CLASS_KEYS, CLASSES, SHARED_SLOTS, STATUS, MATERIALS, CRAFT, LIMITS, GIFT, MAX_DEPTH, TICKET, STONES } from './pd/data.js';
 import { newSkills, SKILLS, SKILL_SLOTS, bookSkillIds } from './pd/skills.js';
 import { parseDaily, dailyTickets, passCount } from './learnReward.js';
+import { normalizeHint } from './pd/skillHint.js';
 import { normalizeCodex } from './pd/codex.js';
 import { STUDY_GAMES } from './pd/study.js';
 import { levelCap, parseGem, socketCount, makeItem } from './pd/rules.js';
@@ -229,6 +230,8 @@ export async function loadAll() {
     if (ch && ch.skills && typeof ch.skills === 'object' && !ch.skills.passive) ch.skills.passive = {};
     // 技能欄擴充為 4 格之前（2 格）的角色：補上空的技能 3、4。
     if (ch && ch.skills && Array.isArray(ch.skills.slots)) while (ch.skills.slots.length < SKILL_SLOTS) ch.skills.slots.push(null);
+    // 出發前的技能提醒紀錄：格式不對時清掉。
+    if (ch && ch.skills && typeof ch.skills === 'object') normalizeHint(ch.skills);
     // 寶石與淨化藥水加入之前的角色：補上空的寶石袋與 0 瓶淨化藥水。
     if (ch && typeof ch === 'object') {
       if (!ch.gems || typeof ch.gems !== 'object') ch.gems = {};

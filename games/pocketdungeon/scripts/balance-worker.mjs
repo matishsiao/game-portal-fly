@@ -9,12 +9,12 @@ import { playRun, gearedCharacter } from './bot.mjs';
 
 /**
  * 執行一批模擬。
- * @param {{kind: 'start' | 'naked' | 'boss' | 'loot' | 'room', cls: string, area: string, depth: number, skill: number, runs: number, brk?: boolean, quiz?: number, from?: number, blessings?: string[], studied?: boolean, elem?: false | 'skip' | 'use' | 'misuse'}} job
+ * @param {{kind: 'start' | 'naked' | 'boss' | 'loot' | 'room', cls: string, area: string, depth: number, skill: number, runs: number, brk?: boolean, quiz?: number, from?: number, blessings?: string[], studied?: boolean, elem?: false | 'skip' | 'use' | 'misuse', learn?: 'full' | 'good' | 'equip' | 'none', shield?: boolean}} job
  *   start 為新角色的第一趟、naked 為沒有武器的第一趟、boss 為同等級整套精良 +2 裝備直接打 Boss，
- *   room 為同樣的裝備只打一間元素機關房，loot 為同樣的裝備從第一層打完整趟。brk 為 false 時關閉看破與破綻；quiz 為破綻題目的答對率；from 為第一場的編號；blessings 為求知祭壇的祝福；studied 為 true 時研究冊的 15 種怪物都已理解；elem 為元素機關房的用法（見 bot.mjs）。
+ *   room 為同樣的裝備只打一間元素機關房，loot 為同樣的裝備從第一層打完整趟。brk 為 false 時關閉看破與破綻；quiz 為破綻題目的答對率；from 為第一場的編號；blessings 為求知祭壇的祝福；studied 為 true 時研究冊的 15 種怪物都已理解；elem 為元素機關房的用法、learn 為技能的學習程度、shield 為 false 時不拿盾牌（見 bot.mjs）。
  * @returns {{won: number, hit: number, stones: number, gold: number, time: number, breaks: number, floorTime: number, xp: number, reach: number, taken: number, shocks: number, self: number, rooms: number, n: number}} 勝場、每趟最重一擊的平均（最大 HP 的比例），以及破關的探險平均得到的強化石與金幣，以及每趟平均耗時（秒）、破綻次數、到達 Boss 層的時間（秒）與經驗值（破關的平均）；到達 Boss 層的次數、每趟受到的傷害（最大 HP 的倍數）、電到的怪物數、自己被電的次數、機關房數與實際打的場數。
  */
-function simulate({ kind, cls, area, depth, skill, runs, brk, quiz, from = 0, blessings, studied, elem }) {
+function simulate({ kind, cls, area, depth, skill, runs, brk, quiz, from = 0, blessings, studied, elem, learn, shield }) {
   const rng = seededRng(5 + from);
   const level = Math.round(dungeonLevel(area, depth, FLOORS));
   let won = 0;
@@ -29,7 +29,7 @@ function simulate({ kind, cls, area, depth, skill, runs, brk, quiz, from = 0, bl
   let n = 0;
   const extra = { taken: 0, shocks: 0, self: 0, rooms: 0 };
   for (let k = 0; k < runs; k++) {
-    const ch = kind !== 'start' && kind !== 'naked' ? gearedCharacter(cls, Math.max(AREAS[area].recommend[0], level), 1, 2) : newCharacter(cls, '');
+    const ch = kind !== 'start' && kind !== 'naked' ? gearedCharacter(cls, Math.max(AREAS[area].recommend[0], level), 1, 2, { learn, shield }) : newCharacter(cls, '');
     if (kind === 'naked') ch.equipped.weapon = null;
     const before = { stones: (ch.stones && ch.stones.enhance) || 0, gold: ch.gold };
     const r = playRun(ch, { area, depth, skill, seed: from + k + 1, rng, brk, quiz, blessings, elem, roomOnly: kind === 'room', codex: studied ? { ...newCodex(), done: [...CODEX_TYPES] } : undefined, floor: kind === 'boss' ? FLOORS : 0 });

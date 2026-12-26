@@ -273,16 +273,25 @@ export function skillLevel(ch, id) {
 }
 
 /**
- * 可用的技能點：角色等級 − 1 ＋ 歷次轉職前滿級所得的點數（29、39、49）− 主動技能已升級的次數 − 被動技能的等級。
+ * 到目前為止得到的技能點總數：角色等級 − 1 ＋ 歷次轉職前滿級所得的點數（29、39、49）。只增不減。
+ * @param {object} ch 角色。
+ * @returns {number} 點數。
+ */
+export function earnedPoints(ch) {
+  let earned = ch.level - 1;
+  for (let n = 0; n < (ch.rebirth || 0); n++) earned += 29 + 10 * n;
+  return earned;
+}
+
+/**
+ * 可用的技能點：得到的總數 − 主動技能已升級的次數 − 被動技能的等級。
  * @param {object} ch 角色。
  * @returns {number} 點數。
  */
 export function skillPoints(ch) {
   const spent = [...classSkills(ch.cls), ...learnedBooks(ch)].reduce((sum, id) => sum + Math.max(0, skillLevel(ch, id) - 1), 0)
     + classPassives(ch.cls).reduce((sum, id) => sum + passiveLevel(ch, id), 0);
-  let earned = ch.level - 1;
-  for (let n = 0; n < (ch.rebirth || 0); n++) earned += 29 + 10 * n;
-  return Math.max(0, earned - spent);
+  return Math.max(0, earnedPoints(ch) - spent);
 }
 
 /**
@@ -320,13 +329,14 @@ export function equipSkill(ch, id, slot) {
 }
 
 /**
- * 重置技能：所有主動技能（含已學會的技能書技能）回到 Lv.1、被動技能歸零，退回全部技能點（免費）；學會的技能書技能保留。
+ * 重置技能：所有主動技能（含已學會的技能書技能）回到 Lv.1、被動技能歸零，退回全部技能點（免費）；學會的技能書技能保留。退回的點數等於重新拿到，出發前會再提醒一次。
  * @param {object} ch 角色（會被修改）。
  * @returns {{ok: boolean, message: string}} 結果。
  */
 export function resetSkills(ch) {
   ch.skills.lv = {};
   ch.skills.passive = {};
+  delete ch.skills.hint;
   return { ok: true, message: `技能已重置，退回 ${skillPoints(ch)} 點` };
 }
 
