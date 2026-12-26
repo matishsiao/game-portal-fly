@@ -2610,6 +2610,35 @@ button:focus-visible {
   font-weight: 700;
 }
 
+/* 離開 Boss 房時自動撿起的摘要與吸取效果 */
+.modal-body p.swept {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.sweep-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sweep-layer img {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
 .loot-list {
   list-style: none;
   padding: 0 !important;

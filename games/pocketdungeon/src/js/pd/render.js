@@ -4,7 +4,7 @@
 import { AREAS, ELEMENTS as ROOM_RULES, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
 import { canRead, breakNeed } from './break.js';
 import { WALL, STAIRS, SPIKES, walkable } from './dungeon.js';
-import { heroArt, monsterArt, itemArt, itemIconName } from './sprites.js';
+import { heroArt, monsterArt, itemArt, pickupIconName } from './sprites.js';
 import { PROP_SPRITES } from './propSprites.js';
 import { readyAltar, hasBlessing } from './altar.js';
 import { elementRoom, feet } from './elements.js';
@@ -2806,7 +2806,7 @@ export class Renderer {
     }
     for (const it of world.pickups) {
       const bob = Math.round(Math.sin(world.time * 5 + it.x) * 1);
-      const name = it.kind === 'item' ? itemIconName(it.item) : it.kind === 'gem' ? `gem-${it.gem.split('-')[0]}` : it.kind === 'mat' ? it.mat : it.kind === 'homeMat' ? `hm-${it.mat}` : it.kind === 'stone' ? `${it.stone}Stone` : { gold: 'coin', potion: 'potion', cure: 'cure', bagExpand: 'pouch', book: 'book', skillBook: 'skillbook', recipe: 'blueprint', seed: 'seedBag', meat: 'meat' }[it.kind] || 'bag';
+      const name = pickupIconName(it);
       const img = itemArt(name);
       // 高密度的道具圖（density）以實際大小（世界像素）繪製。
       const iw = (img.width / (img.density || 1)) * PICKUP_SCALE;
@@ -4498,5 +4498,16 @@ export class Renderer {
   screenToWorld(sx, sy) {
     const dpr = window.devicePixelRatio || 1;
     return { x: ((sx * dpr) / this.scale + this.cam.x) / T, y: ((sy * dpr) / this.scale + this.cam.y) / T };
+  }
+
+  /**
+   * 把地圖座標（格）轉成畫面座標（CSS 像素，相對於畫布）。
+   * @param {number} x 地圖 x。
+   * @param {number} y 地圖 y。
+   * @returns {{x: number, y: number}} 畫面座標。
+   */
+  worldToScreen(x, y) {
+    const dpr = window.devicePixelRatio || 1;
+    return { x: ((x * T - this.cam.x) * this.scale) / dpr, y: ((y * T - this.cam.y) * this.scale) / dpr };
   }
 }
