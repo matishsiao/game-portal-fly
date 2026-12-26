@@ -23,6 +23,9 @@ const DROPS = ['coin', 'potion', 'cure', 'bag', 'pouch', 'key', 'book', 'skillbo
   'iron', 'steel', 'mithril', 'blueprint', 'seedBag', 'meat', 'ticket1', 'gem-atk',
   'gem-hp', 'gem-def', 'gem-spd', 'gem-leech', 'gem-shield', 'gem-ward'];
 
+/** 求知祭壇的六種祝福（沒有手寫圖，只用在介面，以 16 × 16 為範圍）。 */
+const BLESSINGS = ['bless-blade', 'bless-gale', 'bless-counter', 'bless-guard', 'bless-nectar', 'bless-scout'];
+
 /** 裝備款式的圖示（ITEM_VARIANTS 依類型順序）。 */
 const VARIANT_KEYS = Object.values(ITEM_VARIANTS).flatMap((list) => list.map((v) => v[0]));
 
@@ -76,12 +79,13 @@ export const SETS = {
     dir: 'design/items', out: 'src/js/pd/itemSprites.js', name: 'ITEM_SPRITES', source: 'item', density: 2, colors: 14,
     // 強化石與升級石（新道具，沒有手寫圖）放在另一張設計圖，原本 5 張的排列不變；尺寸與寶石（8×7）相近，掉在地上才不會比其他道具大。
     // 裝備款式（每種類型 5 種，各有自己的圖示）沒有手寫圖，與經典款武器同樣以 8 × 8 為範圍。
-    sizes: { enhanceStone: [8, 8], upgradeStone: [8, 8], ...Object.fromEntries(VARIANT_KEYS.map((k) => [k, [8, 8]])) },
+    sizes: { enhanceStone: [8, 8], upgradeStone: [8, 8], ...Object.fromEntries(BLESSINGS.map((k) => [k, [16, 16]])), ...Object.fromEntries(VARIANT_KEYS.map((k) => [k, [8, 8]])) },
     sheets: [
       ...chunk(DROPS, 8).map((keys, i) => ({ file: `drops-${i + 1}.png`, keys, cols: 4 })),
       { file: 'drops-6.png', keys: ['enhanceStone', 'upgradeStone'], cols: 2 },
       ...chunk(VARIANT_KEYS, 8).map((keys, i) => ({ file: `drops-${i + 7}.png`, keys, cols: 4 })),
       { file: 'drops-17.png', keys: ['gem-venom', 'gem-dream', 'gem-thunder'], cols: 3 },
+      { file: 'drops-18.png', keys: BLESSINGS, cols: 3 },
     ],
   },
   homeIcons: {

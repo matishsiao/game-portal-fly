@@ -70,7 +70,7 @@ export async function launch(path) {
    * 開啟新分頁。
    * @param {string} url 網址。
    * @param {string} [script] 每次載入頁面前先執行的程式。
-   * @returns {Promise<object>} 分頁：evaluate、until、reload。
+   * @returns {Promise<object>} 分頁：evaluate、until、reload，以及送出其他除錯指令的 send。
    */
   const open = async (url, script = '') => {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -105,7 +105,7 @@ export async function launch(path) {
       throw new Error(`逾時：${what}`);
     };
     await send('Page.navigate', { url }, sessionId);
-    return { evaluate, until, reload: () => send('Page.reload', {}, sessionId) };
+    return { evaluate, until, reload: () => send('Page.reload', {}, sessionId), send: (method, params) => send(method, params, sessionId) };
   };
 
   /** 關閉瀏覽器並刪除暫存設定檔。 */

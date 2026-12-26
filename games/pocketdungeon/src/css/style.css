@@ -1404,6 +1404,72 @@ button:focus-visible {
   box-shadow: inset 0 0 120px 40px rgba(30, 20, 70, 0.75);
 }
 
+/* 這趟得到的祝福：圖示加名稱，反擊可以使出時亮起。 */
+.hud-bless {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hud-bless:empty { display: none; }
+
+.bless-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px 1px 3px;
+  border: 1px solid #7fe0e8;
+  border-radius: 999px;
+  background: rgba(16, 32, 48, 0.85);
+  color: #e6fbff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bless-chip img {
+  width: 18px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+.bless-chip.on {
+  border-color: #ffd77a;
+  background: #8a4a12;
+}
+
+/* 站在求知祭壇旁邊時出現的按鈕：按了才會翻開，戰鬥中經過不會誤觸。 */
+.altar-btn {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  z-index: 6;
+  min-width: 150px;
+  min-height: 52px;
+  padding: 6px 18px;
+  transform: translateX(-50%);
+  border: 2px solid #7fe0e8;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #2a6a8a, #173a5a);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  touch-action: manipulation;
+}
+
+.altar-btn[hidden] { display: none; }
+
+.altar-btn small {
+  display: block;
+  color: #c8f4ff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .minimap-frame {
   border-radius: 10px;
   padding: 2px;
@@ -1640,6 +1706,53 @@ button:focus-visible {
 
 .quiz-options.levels button { font-size: 18px; }
 
+/* 求知祭壇：題幹較長的複習題（四個選項直向排列）與祝福卡。 */
+.quiz-prompt.study {
+  font-size: 19px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.quiz-options.study { grid-template-columns: 1fr; gap: 8px; }
+
+.quiz-options.study button {
+  min-height: 48px;
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.quiz-options.study button:disabled.right { opacity: 1; }
+
+.quiz-options.bless.two { grid-template-columns: repeat(2, 1fr); }
+
+.quiz-options.bless button {
+  min-height: 132px;
+  padding: 8px 4px;
+  border-color: #e8b84a;
+  background: linear-gradient(180deg, #2c4a7a, #1a2650);
+  font-size: 18px;
+}
+
+.quiz-options.bless img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 4px;
+  image-rendering: pixelated;
+}
+
+.quiz-options.bless small {
+  color: #dcecff;
+  font-size: 13px;
+}
+
+.quiz-explain {
+  margin-top: 10px !important;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: left;
+}
+
 .quiz-options small {
   display: block;
   margin-top: 2px;
@@ -1712,6 +1825,14 @@ button:focus-visible {
   .quiz-card { width: min(380px, 48%); }
 
   .quiz-prompt { font-size: 28px; }
+
+  .quiz-prompt.study { font-size: 17px; }
+
+  .quiz-options.study { grid-template-columns: 1fr 1fr; }
+
+  .quiz-options.study button { font-size: 16px; }
+
+  .altar-btn { top: 8%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4863,4 +4984,12 @@ button:focus-visible {
   background: var(--surface);
   box-shadow: var(--shadow);
   font-weight: 600;
+}
+
+/* 結算時提示可以回去複習的題目。 */
+.review-list {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 14px;
+  line-height: 1.6;
 }

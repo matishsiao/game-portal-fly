@@ -67,7 +67,7 @@
 
 ### 本機儲存鍵
 
-- 遊戲寫入的所有 localStorage 鍵都以 `<目錄>.` 開頭（例如 `sudoku.save`）；不得寫入其他前綴的鍵，例外只有讀取 `games.portal`（見下方）、口袋地城唯讀 `words.book`（只出學過的單字，見其規格）與其他遊戲的統計、知識卡、學習遊戲附加寫入共用的 `games.rewards`（見「跨遊戲獎勵紀錄」），以及由共用模組 `playlog.js` 寫入的 `games.history`、讀取的 `games.freeze`（見「遊玩歷程與帳號凍結」）。
+- 遊戲寫入的所有 localStorage 鍵都以 `<目錄>.` 開頭（例如 `sudoku.save`）；不得寫入其他前綴的鍵，例外只有讀取 `games.portal`（見下方）、口袋地城唯讀 `words.book`（只出學過的單字，見其規格）、`science.record` 與 `social.record`（求知祭壇只出做過的題目，不改變複習進度，見其規格）與其他遊戲的統計、知識卡、學習遊戲附加寫入共用的 `games.rewards`（見「跨遊戲獎勵紀錄」），以及由共用模組 `playlog.js` 寫入的 `games.history`、讀取的 `games.freeze`（見「遊玩歷程與帳號凍結」）。
 - 大廳以**唯讀**方式讀取下列兩個鍵，格式須維持相容；欄位可以增加，但不得刪除或改變意義：
 
   | 鍵 | 大廳使用的欄位 |

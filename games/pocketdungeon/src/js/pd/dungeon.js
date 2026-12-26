@@ -3,7 +3,7 @@
 //
 // 地圖格子代碼：0 牆、1 地板、2 下樓樓梯、3 地刺陷阱。
 
-import { AREAS, FLOORS } from './data.js';
+import { AREAS, FLOORS, ALTAR } from './data.js';
 import { seededRng, pick } from './rules.js';
 
 export const WALL = 0;
@@ -134,14 +134,50 @@ function bossFloor({ area }, rng) {
     chests: [],
     boss: { type: boss, x: 10.5, y: 6.5 },
     portal: { x: 10.5, y: 8.5 },
+    altar: null,
   };
+}
+
+/**
+ * 找祭壇的位置：房間最上排、背後是牆的地板，優先選離「起點到樓梯最短路線」較遠的房間，不擋路也不必經過。
+ * 使用自己的亂數，不影響同一個種子原本的地圖、怪物與寶箱（舊存檔重建的樓層不變）。
+ * @param {{tiles: Uint8Array, rooms: object[], start: {x: number, y: number}, stairs: {x: number, y: number}}} f 樓層。
+ * @param {Set<number>} used 已放東西的格子。
+ * @param {Int32Array} dist 各格到起點的步數。
+ * @param {() => number} rng 亂數函式。
+ * @returns {{x: number, y: number} | null} 格子中心座標；完全沒有空地板時為 null。
+ */
+function altarSpot(f, used, dist, rng) {
+  const path = [];
+  for (let i = Math.floor(f.stairs.y) * W + Math.floor(f.stairs.x); dist[i] > 0;) {
+    path.push(i);
+    i = [i - 1, i + 1, i - W, i + W].find((j) => dist[j] === dist[i] - 1);
+  }
+  let best = null;
+  for (const wallOnly of [true, false]) {
+    for (const r of f.rooms) {
+      for (let j = r.y; j < r.y + (wallOnly ? 1 : r.h); j++) {
+        for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
+          const i = j * W + x;
+          const free = [i, i - 1, i + 1].every((k) => f.tiles[k] === FLOOR) && !used.has(i) && dist[i] > 0;
+          if (!free || (wallOnly && walkable(f.tiles[i - W]))) continue;
+          // 離路線 4 格以上就算夠遠，在這些位置中隨機選。
+          const away = path.reduce((m, k) => Math.min(m, Math.abs((k % W) - x) + Math.abs(Math.floor(k / W) - j)), 99);
+          const score = Math.min(4, away) + rng() * 0.9;
+          if (!best || score > best.score) best = { x: x + 0.5, y: j + 0.5, score };
+        }
+      }
+    }
+    if (best) return { x: best.x, y: best.y };
+  }
+  return null;
 }
 
 /**
  * 產生一個樓層。
  * @param {{seed: number, area: string, depth: number, floor: number}} params 種子、區域、深度、樓層（0 起算，等於 FLOORS 時為 Boss 層）。
  * @returns {{w: number, h: number, tiles: Uint8Array, rooms: object[], start: {x: number, y: number}, stairs: {x: number, y: number} | null,
- *   monsters: {type: string, x: number, y: number, elite: boolean}[], chests: {x: number, y: number}[], boss: object | null, portal: object | null}} 樓層資料。
+ *   monsters: {type: string, x: number, y: number, elite: boolean}[], chests: {x: number, y: number}[], boss: object | null, portal: object | null, altar: {x: number, y: number} | null}} 樓層資料（altar 為求知祭壇，只有部分樓層有）。
  */
 export function generateFloor({ seed, area, depth, floor }) {
   const rng = seededRng(seed);
@@ -216,11 +252,12 @@ export function generateFloor({ seed, area, depth, floor }) {
     const p = spotIn(pick(others, rng), tiles, W, used, rng);
     if (p) tiles[Math.floor(p.y) * W + Math.floor(p.x)] = SPIKES;
   }
-  return { w: W, h: H, tiles, rooms, start, stairs, monsters, chests, boss: null, portal: null };
+  const altar = ALTAR.floors.includes(floor) ? altarSpot({ tiles, rooms, start, stairs }, used, dist, seededRng((seed ^ 0x5a17a2) >>> 0)) : null;
+  return { w: W, h: H, tiles, rooms, start, stairs, monsters, chests, boss: null, portal: null, altar };
 }
 
 /**
- * 驗證樓層：起點可到達樓梯與所有房間、所有可行走格彼此連通，怪物與寶箱在地板上且不在起點周圍 3 格內。
+ * 驗證樓層：起點可到達樓梯與所有房間、所有可行走格彼此連通，怪物、寶箱與祭壇在地板上且不在起點周圍 3 格內，祭壇不和寶箱、怪物重疊。
  * @param {object} f 樓層資料。
  * @returns {string[]} 不符合的項目，空陣列表示通過。
  */
@@ -239,6 +276,10 @@ export function validateFloor(f) {
   const onFloor = (p) => f.tiles[Math.floor(p.y) * f.w + Math.floor(p.x)] === FLOOR;
   for (const m of f.monsters) if (near(m) || !onFloor(m)) problems.push('怪物位置');
   for (const c of f.chests) if (near(c) || !onFloor(c)) problems.push('寶箱位置');
+  if (f.altar) {
+    const same = (p) => p.x === f.altar.x && p.y === f.altar.y;
+    if (near(f.altar) || !onFloor(f.altar) || f.monsters.some(same) || f.chests.some(same)) problems.push('祭壇位置');
+  }
   if (!f.stairs && !f.boss) problems.push('沒有樓梯也沒有 Boss');
   return [...new Set(problems)];
 }

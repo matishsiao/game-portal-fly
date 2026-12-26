@@ -217,4 +217,55 @@ describe('舊版換新版', { skip, concurrency: 3 }, () => {
     await page.until(IS_NEW, '換成新版');
     assert.equal(await page.evaluate(read), saved, '同一局的進度不變');
   });
+
+  test('口袋地城的求知祭壇：作答與選祝福時不顯示橫幅；暫停後換版，同一題與同一組祝福還在', async (t) => {
+    const site = await serve(t);
+    const page = await openOld(site, 'pocketdungeon', FAST_CLOCK);
+    /** 依序點按開新探險會遇到的按鈕，直到進入地城。 */
+    const enter = `(() => {
+      const modal = document.getElementById('modal');
+      const pick = (sel) => document.querySelector(sel);
+      const b = !modal.hidden ? modal.querySelector('button.primary') : !document.getElementById('home').hidden ? pick('[data-create="warrior"]') : pick('[data-map-node$=":1"]') || pick('[data-gate-area]');
+      if (b) b.click();
+      return !document.getElementById('game').hidden;
+    })()`;
+    await page.until(`!!window.__pd && !!document.querySelector('[data-create="warrior"]')`, '首頁', 30000);
+    for (let k = 0; k < 40 && !(await page.evaluate(enter)); k++) await sleep(300);
+    await page.evaluate(`(() => {
+      const app = __pd();
+      if (app.tutorial) document.getElementById('tutorial-skip').click();
+      const w = app.world;
+      Object.assign(w.player, { x: w.floor.altar.x, y: w.floor.altar.y });
+      app.settings.quizLevel = 'easy';
+    })()`);
+    await page.until(`!document.getElementById('altar-btn').hidden`, '走到祭壇');
+    await page.evaluate(`document.getElementById('altar-btn').click()`);
+    await page.until(`__pd().world.altar.question && document.querySelectorAll('#quiz-options button').length === 3`, '出題');
+    /** 祭壇目前的進度與探險耗時。 */
+    const read = `(() => { const w = __pd().world; return JSON.stringify([w.altar, w.elapsed, w.player.hp]); })()`;
+    /** 模擬切到背景（自動暫停並存檔）。 */
+    const hide = `(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); })()`;
+    await sleep(BROWSER_CHECK_MS);
+    site.deploy();
+    await page.until('navigator.serviceWorker.getRegistration().then((r) => !!r.waiting)', '下載新版');
+    await sleep(1500);
+    assert.equal(await page.evaluate(BANNER), false, '作答中不顯示橫幅');
+    await page.evaluate(`document.querySelectorAll('#quiz-options button')[__pd().world.altar.question.answer].click()`);
+    await page.until(`__pd().quiz.phase === 'pick'`, '選祝福');
+    await sleep(1500);
+    assert.equal(await page.evaluate(BANNER), false, '選祝福時不顯示橫幅');
+    const saved = await page.evaluate(read);
+    await page.evaluate(hide);
+    await page.until(BANNER, '暫停後顯示橫幅', 3000);
+    await page.evaluate(`document.getElementById('update-btn').click()`);
+    await page.until(`${IS_NEW} && !!window.__pd && !document.getElementById('continue-btn').hidden`, '換成新版', 15000);
+    await page.evaluate(`document.getElementById('continue-btn').click()`);
+    await page.until(`!document.getElementById('pause-cover').hidden`, '繼續探險');
+    await page.evaluate(`document.getElementById('resume-btn').click()`);
+    await page.until(`document.querySelectorAll('#quiz-options button').length === 3 && __pd().quiz.phase === 'pick'`, '還在選祝福');
+    assert.equal(await page.evaluate(read), saved, '題目、祝福與探險進度不變');
+    await sleep(800);
+    await page.evaluate(`document.querySelector('#quiz-options button').click()`);
+    assert.equal(await page.evaluate(`__pd().world.altar.blessings.length`), 1, '只得到一個祝福');
+  });
 });

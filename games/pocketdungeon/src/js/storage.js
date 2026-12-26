@@ -5,6 +5,7 @@ import { newHome, normalizeHome } from './pd/home.js';
 import { AREAS, AREA_KEYS, CLASS_KEYS, CLASSES, SHARED_SLOTS, STATUS, MATERIALS, CRAFT, LIMITS, GIFT, MAX_DEPTH, TICKET, STONES } from './pd/data.js';
 import { newSkills, SKILLS, SKILL_SLOTS, bookSkillIds } from './pd/skills.js';
 import { parseDaily, dailyTickets, passCount } from './learnReward.js';
+import { STUDY_GAMES } from './pd/study.js';
 import { levelCap, parseGem, socketCount, makeItem } from './pd/rules.js';
 
 /** IndexedDB 資料庫名稱。 */
@@ -21,7 +22,11 @@ const KEYS = {
   areaStats: 'pocketdungeon.areaStats',
   settings: 'pocketdungeon.settings',
   tips: 'pocketdungeon.tips',
+  altar: 'pocketdungeon.altar',
 };
+
+/** 記住最近幾題祭壇題目。 */
+const ALTAR_RECENT = 20;
 
 /** IndexedDB 無法使用時的記憶體備援：{characters: Map, run: Map, meta: Map}。 */
 const memoryDb = { characters: new Map(), run: new Map(), meta: new Map() };
@@ -627,7 +632,7 @@ export function resetStats() {
   writeStats(emptyStats(AREA_KEYS));
 }
 
-/** 預設設定（quizLevel 為破綻題目的心算等級 1～3，0 表示還沒選過）。 */
+/** 預設設定（quizLevel 為破綻與祭壇題目的心算等級 1～3，0 表示還沒選過）。 */
 const DEFAULT_SETTINGS = { theme: 'system', tapMove: false, aimAssist: true, saver: false, shake: true, minimap: true, refillPrompt: true, autoGem: true, quizLevel: 0 };
 
 /**
@@ -651,6 +656,31 @@ export function loadLearnedWords() {
   const book = readJson('words.book');
   if (!book || typeof book !== 'object' || Array.isArray(book)) return [];
   return Object.keys(book).filter((id) => book[id] && book[id].learned === true);
+}
+
+/**
+ * 讀取學習遊戲的題目紀錄，供求知祭壇挑題（唯讀，不寫回；內容由 study.js 檢查）。
+ * @returns {Record<string, any>} 以遊戲目錄為鍵的原始紀錄；沒有或無法解析時為 null。
+ */
+export function loadStudyRecords() {
+  return Object.fromEntries(Object.keys(STUDY_GAMES).map((game) => [game, readJson(`${game}.record`)]));
+}
+
+/**
+ * 讀取最近在祭壇出過的題目。
+ * @returns {string[]} 題目代碼（「遊戲:題目 id」），最舊的在前。
+ */
+export function loadAltarRecent() {
+  const data = readJson(KEYS.altar);
+  return Array.isArray(data) ? data.filter((k) => typeof k === 'string') : [];
+}
+
+/**
+ * 記下在祭壇出過的題目（只留最近 20 題），之後優先出別的錯題。
+ * @param {string} key 題目代碼。
+ */
+export function addAltarRecent(key) {
+  writeJson(KEYS.altar, [...loadAltarRecent().filter((k) => k !== key), key].slice(-ALTAR_RECENT));
 }
 
 /**

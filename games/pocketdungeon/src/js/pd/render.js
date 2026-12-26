@@ -6,6 +6,7 @@ import { canRead, breakNeed } from './break.js';
 import { WALL, STAIRS, SPIKES, walkable } from './dungeon.js';
 import { heroArt, monsterArt, itemArt, itemIconName } from './sprites.js';
 import { PROP_SPRITES } from './propSprites.js';
+import { readyAltar, hasBlessing } from './altar.js';
 import { DUNGEON_TILES } from './dungeonTiles.js';
 import { drawTerrain } from './terrain.js';
 
@@ -1189,7 +1190,7 @@ function drawSpikeBlades(g, x, y) {
  * 各裝飾物的顯示倍率（配合約 1.4 格高的角色，擺設放大才看得出是什麼）；
  * 要對齊格子的樓梯、石階、拱門、地刺與嵌在牆裡的鐵柵門維持 1 倍，地毯稍微放大。
  */
-const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3 };
+const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3, altar: 1 };
 /** 沒有列在 PROP_SCALE 的裝飾物的顯示倍率。 */
 const PROP_SCALE_DEFAULT = 1.4;
 /** 地上掉落物的顯示倍率。 */
@@ -2108,7 +2109,7 @@ export class Renderer {
   placeRoomDecor(g, world, ramps, solid, theme) {
     const f = world.floor;
     const braziers = [];
-    const busy = new Set([f.stairs, f.start, ...world.chests.map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) }))].filter(Boolean).map((p) => `${Math.floor(p.x)},${Math.floor(p.y)}`));
+    const busy = new Set([f.stairs, f.start, f.altar, ...world.chests.map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) }))].filter(Boolean).map((p) => `${Math.floor(p.x)},${Math.floor(p.y)}`));
     /**
      * 這一格能不能放擺設（地板、不是樓梯地刺、附近沒有寶箱與起點）。
      * @param {number} i 格子 x。
@@ -2225,6 +2226,7 @@ export class Renderer {
     this.drawDecals(dt);
     this.drawTelegraphs(world);
     this.drawStrikes(world);
+    this.drawAltar(world);
     this.drawChestsAndPickups(world);
     this.drawPortal(world);
     this.drawEntities(world);
@@ -2567,6 +2569,30 @@ export class Renderer {
     g.lineTo(x + c * len + s * w, y + s * len - c * w);
     g.lineTo(x + s * w, y - c * w);
     g.closePath();
+  }
+
+  /**
+   * 畫求知祭壇：還沒用過時書本翻開、書頁上飄著光點；用過後書本闔上。
+   * @param {object} world 探險。
+   */
+  drawAltar(world) {
+    const a = world.floor.altar;
+    const art = a && propArt('altar');
+    if (!art) return;
+    const g = this.ctx;
+    const x = Math.round(a.x * T);
+    const by = Math.round(a.y * T + T / 2);
+    const ready = !!readyAltar(world);
+    groundShadow(g, x, by, (art.w / 2) * art.scale - 2);
+    blitProp(g, art, x, by - art.h / 2, ready ? 0 : 1);
+    if (!ready) return;
+    g.fillStyle = '#9af4ff';
+    for (let n = 0; n < 4; n++) {
+      const ph = (world.time * 0.6 + n / 4) % 1;
+      g.globalAlpha = 1 - ph;
+      g.fillRect(Math.round(x + Math.sin(n * 2.3 + world.time) * 8), Math.round(by - 20 - ph * 14), 1, 2);
+    }
+    g.globalAlpha = 1;
   }
 
   /**
@@ -4092,6 +4118,11 @@ export class Renderer {
     for (const c of world.chests) if (!c.opened) add(c.x * T, c.y * T, 1.6 * T, 0.7);
     const st = world.floor.stairs;
     if (st) add(st.x * T, st.y * T, 1.8 * T, 0.6);
+    const altar = readyAltar(world);
+    if (altar) {
+      add(altar.x * T, altar.y * T - 4, 2.6 * T, 0.9);
+      glows.push({ x: altar.x * T, y: altar.y * T - 10, r: 1.8 * T, c: '90,220,240', a: 0.26 + 0.06 * Math.sin(t * 2) });
+    }
     const pt = world.floor.portal;
     if (world.portalOpen && pt) {
       add(pt.x * T, pt.y * T, 3 * T, 0.9);
@@ -4162,7 +4193,7 @@ export class Renderer {
   }
 
   /**
-   * 小地圖：已探索的地板、樓梯、玩家與 Boss。
+   * 小地圖：已探索的地板、樓梯、求知祭壇、玩家與 Boss；有祝福「探路」時另外標出沒開的寶箱與樓梯。
    * @param {object} world 探險。
    */
   drawMinimap(world) {
@@ -4186,9 +4217,35 @@ export class Renderer {
         g.fillRect(i * s, j * s, s, s);
       }
     }
+    const scout = hasBlessing(world, 'scout');
+    if (scout) {
+      // 寶箱：橘色小方塊加深色外框。
+      for (const ct of world.chests) {
+        if (ct.opened) continue;
+        g.fillStyle = '#1a1020';
+        g.fillRect(Math.floor(ct.x) * s - 2, Math.floor(ct.y) * s - 2, s + 4, s + 4);
+        g.fillStyle = '#ff9a3a';
+        g.fillRect(Math.floor(ct.x) * s - 1, Math.floor(ct.y) * s - 1, s + 2, s + 2);
+      }
+    }
+    const altar = readyAltar(world);
+    if (altar) {
+      // 求知祭壇：還沒走到也看得到的青色菱形，用過後消失。
+      const ax = Math.floor(altar.x) * s + 1.5;
+      const ay = Math.floor(altar.y) * s + 1.5;
+      for (const [r, color] of [[6, '#1a1020'], [4.5, '#5ff0ff']]) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(ax, ay - r);
+        g.lineTo(ax + r, ay);
+        g.lineTo(ax, ay + r);
+        g.lineTo(ax - r, ay);
+        g.fill();
+      }
+    }
     if (world.floor.stairs) {
       const st = world.floor.stairs;
-      if (world.explored[Math.floor(st.y) * f.w + Math.floor(st.x)]) {
+      if (scout || world.explored[Math.floor(st.y) * f.w + Math.floor(st.x)]) {
         g.fillStyle = '#e8b84a';
         g.fillRect(Math.floor(st.x) * s - 1, Math.floor(st.y) * s - 1, s + 2, s + 2);
       }
