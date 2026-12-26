@@ -37,7 +37,7 @@ const NAMES = {
   ...Object.fromEntries(Object.entries(MONSTERS).map(([k, m]) => [k, m.name])),
   barrel: '木桶', crates: '木箱', boulder: '大石', statue: '石像', trophy: '戰利品', skulls: '頭骨堆', banner: '掛旗', torch: '火把座',
   bone: '骨頭', rubble: '碎石', stairs: '樓梯', spikes: '地刺', chest: '寶箱',
-  weaponRack: '武器架', wallShield: '牆上圓盾', chains: '鐵鏈', cobweb: '蜘蛛網', brazier: '火盆', urns: '陶罐', sacks: '麻布袋', rug: '地毯', pillarStump: '斷柱', candles: '蠟燭', archway: '石拱門', steps: '石階', ironGate: '鐵柵門',
+  weaponRack: '武器架', wallShield: '牆上圓盾', chains: '鐵鏈', cobweb: '蜘蛛網', brazier: '火盆', urns: '陶罐', sacks: '麻布袋', rug: '地毯', pillarStump: '斷柱', candles: '蠟燭', archway: '石拱門', steps: '石階', ironGate: '鐵柵門', altar: '求知祭壇',
 };
 
 /**

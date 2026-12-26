@@ -111,6 +111,7 @@
             <div class="bar xp-bar" aria-label="經驗值"><span id="xp-fill" class="fill"></span></div>
             <div class="hud-line"><span id="hud-floor" class="pill"></span><span class="pill coin-pill"><i class="coin" aria-hidden="true"></i><b id="hud-gold"></b></span><span id="timer" class="pill">00:00</span></div>
             <div id="hud-status" class="hud-status" aria-live="polite"></div>
+            <div id="hud-bless" class="hud-bless" aria-label="這趟的祝福"></div>
           </div>
         </div>
         <div class="hud-right">
@@ -124,6 +125,7 @@
         <button type="button" id="tutorial-skip" class="tutorial-skip" aria-label="略過教學">略過</button>
       </div>
       <p id="toast" class="toast" aria-live="polite"></p>
+      <button type="button" id="altar-btn" class="altar-btn" hidden>翻開書本<small>答一題，換祝福</small></button>
       <div id="hurt-flash" class="hurt-flash"></div>
       <div id="pad" class="pad">
         <div id="stick-zone" class="stick-zone" aria-label="移動搖桿：在此按住並拖曳">
@@ -150,6 +152,7 @@
           <p id="quiz-prompt" class="quiz-prompt"></p>
           <div id="quiz-options" class="quiz-options"></div>
           <p id="quiz-result" class="quiz-result" aria-live="polite"></p>
+          <p id="quiz-explain" class="quiz-explain" aria-live="polite"></p>
           <button type="button" id="quiz-next" class="quiz-next"></button>
         </div>
       </div>

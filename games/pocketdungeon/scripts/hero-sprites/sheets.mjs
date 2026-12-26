@@ -125,6 +125,7 @@ export const PROP_SHEETS = Object.fromEntries(Object.entries({
   weaponRack: { h: 26 }, wallShield: { h: 18 }, chains: { h: 18 }, cobweb: { h: 16, gray: true }, brazier: { h: 20 },
   urns: { h: 18 }, sacks: { h: 16 }, rug: { w: 44 }, pillarStump: { h: 22, gray: true }, candles: { h: 16 },
   archway: { w: 96, gray: true, bg: [236, 12] }, steps: { w: 32, gray: true, H: 1254 }, ironGate: { w: 28, gray: true, H: 1536 },
+  altar: { h: 34, n: 2, H: 724, bg: [236, 12] },
 }).map(([k, o]) => [k, {
   file: `${k}.png`, auto: { n: o.n || 1, y: [0, o.H || 99999] }, cells: {}, hole: 0, bg: o.bg || [254, 3], edge: o.gray ? 0 : 1,
   h: o.h, w: o.w, gray: !!o.gray, colors: o.gray ? 10 : 16,

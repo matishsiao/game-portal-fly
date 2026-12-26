@@ -3,7 +3,7 @@
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
+import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
 import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
@@ -20,6 +20,8 @@ import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
 import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, updateTutorial } from './pd/tutorial.js';
 import { answerBreak } from './pd/break.js';
 import { makeQuestion, QUIZ_LEVELS } from './pd/quiz.js';
+import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, altarRng } from './pd/altar.js';
+import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
 import { pendingTips, tipText, BREAK_TIPS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
@@ -126,7 +128,7 @@ const app = {
   toastTimer: 0,
   /** 新手提示類短訊息顯示到什麼時候（performance.now()）。 */
   hintUntil: 0,
-  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz）。 */
+  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard）。 */
   quiz: null,
   hudCache: {},
   registration: null,
@@ -3125,6 +3127,9 @@ function enterWorld(world, ch, paused) {
   // 上次離開時題目還沒作答：重新顯示同一題。
   hideQuiz();
   if (world.brk && world.brk.asking) openQuiz();
+  // 翻開祭壇的書後離開：接著同一題或同一組祝福。
+  if (world.altar.open >= 0) openAltarCard();
+  loadStudyBank();
   app.tutorial = needTutorial(world, app.tipsSeen) ? createTutorial(world) : null;
   renderTutorial();
   if (paused) pauseGame();
@@ -3366,7 +3371,7 @@ async function finishRun(w, ch, result, { silent }) {
       <dt>金幣</dt><dd>+${r.gold}G${r.goldLost ? `<small class="muted">（倒下失去 ${r.goldLost}G）</small>` : ''}</dd>
     </dl>
     ${r.unlocks.length ? `<p class="unlock">解鎖：${r.unlocks.join('、')}</p>` : ''}
-    <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}`;
+    <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${reviewHtml(w)}`;
   await openModal({ title, html, actions: [{ label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
   app.ending = false;
   app.current = ch.id;
@@ -3518,7 +3523,9 @@ function renderQuiz() {
   const box = $('quiz-options');
   box.innerHTML = '';
   box.className = `quiz-options${phase === 'level' ? ' levels' : q.kind === 'word' ? ' words' : ''}`;
-  const labels = phase === 'level' ? QUIZ_LEVELS.map((l) => `${l.name}<small>${l.desc}<br>例如 ${l.sample}</small>`) : q.options.map(esc);
+  $('quiz-prompt').classList.remove('study');
+  $('quiz-explain').textContent = '';
+  const labels = phase === 'level' ? levelLabels() : q.options.map(esc);
   labels.forEach((label, k) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -3536,21 +3543,35 @@ function renderQuiz() {
   next.hidden = right;
   next.textContent = phase === 'result' ? '繼續戰鬥' : '跳過';
   next.className = `quiz-next${phase === 'result' ? ' primary' : ''}`;
-  // 重新播放淡入動畫，讓孩子看出這段時間還不能按。
+  enterCard();
+}
+
+/**
+ * 三個心算等級的按鈕內容。
+ * @returns {string[]} HTML。
+ */
+function levelLabels() {
+  return QUIZ_LEVELS.map((l) => `${l.name}<small>${l.desc}<br>例如 ${l.sample}</small>`);
+}
+
+/** 換頁：回到卡片頂端並重新播放淡入動畫，讓孩子看出這段時間還不能按。 */
+function enterCard() {
   const card = document.querySelector('.quiz-card');
   card.classList.remove('enter');
   void card.offsetWidth;
   card.classList.add('enter');
+  card.scrollTop = 0;
 }
 
 /**
  * 點選項（或按數字鍵）：選等級，或作答。剛換頁時的點按不算。
- * @param {number} k 選項位置（0～2）。
+ * @param {number} k 選項位置（從 0 起算）。
  */
 function pickQuiz(k) {
   const z = app.quiz;
   if (!z || performance.now() < z.ready) return;
-  if (z.phase === 'level') {
+  if (z.altar) pickAltar(k);
+  else if (z.phase === 'level') {
     app.settings.quizLevel = QUIZ_LEVELS[k].id;
     store.saveSettings(app.settings);
     z.tip = false;
@@ -3593,6 +3614,161 @@ function closeQuiz() {
   resetInput();
   app.acc = 0;
   showHintOnce('read');
+}
+
+// ---------- 求知祭壇 ----------
+
+/** 等待短題題庫載入的時間上限（毫秒），超過就改出心算。 */
+const STUDY_WAIT_MS = 3000;
+/** 短題題庫（載入中或已載入的 Promise）。 */
+let studyBank = null;
+
+/**
+ * 載入短題題庫（進入地城時先載入，離線時由快取提供）；失敗時為 null，下次再試。
+ * @returns {Promise<object | null>} 題庫。
+ */
+function loadStudyBank() {
+  studyBank ||= fetch('data/study.json').then((r) => (r.ok ? r.json() : null)).catch(() => null).then((bank) => {
+    if (!bank) studyBank = null;
+    return bank;
+  });
+  return studyBank;
+}
+
+/** 按下「翻開書本」：世界停住並打開題目卡。 */
+function pressAltar() {
+  if (!app.running || app.transition || app.quiz || !openAltar(app.world)) return;
+  buzz(15);
+  openAltarCard();
+}
+
+/** 打開祭壇的卡片，接續目前的階段（作答、看解說、選祝福）。 */
+async function openAltarCard() {
+  resetInput();
+  $('altar-btn').hidden = true;
+  const w = app.world;
+  const a = w.altar;
+  const z = { altar: true, phase: 'wait', ready: Infinity, picked: -1 };
+  app.quiz = z;
+  $('quiz').hidden = false;
+  app.hintUntil = 0;
+  els.toast.className = 'toast';
+  renderAltar();
+  if (a.phase === 'ask' && !a.question) {
+    // 先找做過的自然與社會題；沒有時改出心算（還沒選過等級時先選）。
+    const bank = await Promise.race([loadStudyBank(), new Promise((resolve) => setTimeout(resolve, STUDY_WAIT_MS, null))]);
+    // 等待期間離開了地城，或已重新打開。
+    if (app.quiz !== z) return;
+    const q = pickStudy(bank, studyHistory(store.loadStudyRecords()), { used: a.used, recent: store.loadAltarRecent() }, altarRng(w, 1));
+    if (q) {
+      setAltarQuestion(w, q);
+      store.addAltarRecent(q.key);
+    } else if (app.settings.quizLevel) askAltarMath();
+    else z.phase = 'level';
+  }
+  if (z.phase === 'wait') z.phase = a.phase;
+  renderAltar();
+  saveRun();
+}
+
+/** 祭壇改出心算（等級與破綻題目共用）。 */
+function askAltarMath() {
+  const w = app.world;
+  setAltarQuestion(w, makeQuestion({ level: app.settings.quizLevel, used: w.altar.used }, altarRng(w, 1)));
+}
+
+/**
+ * 顯示祭壇卡片目前的階段（wait 翻書、level 選心算等級、ask 作答、fix 看解說點正解、right 答對、pick 選祝福），並重新開始防誤觸計時。
+ */
+function renderAltar() {
+  const z = app.quiz;
+  const a = app.world.altar;
+  const q = a.question;
+  const { phase } = z;
+  z.ready = phase === 'wait' ? Infinity : performance.now() + QUIZ_GUARD_MS;
+  const asking = phase === 'ask' || phase === 'fix' || phase === 'right';
+  const study = asking && q.kind === 'study';
+  $('quiz-title').textContent = { wait: '求知祭壇', level: '選擇題目等級', ask: '求知祭壇', fix: '差一點！看看解說', right: '答對了！', pick: '選一個祝福' }[phase];
+  $('quiz-note').textContent = {
+    wait: '翻開書頁中…', level: '題目等級之後可以在首頁的「設定」更改', ask: `${study ? `${STUDY_GAMES[q.game]}・你做過的題目。` : ''}慢慢想，答錯也有祝福`,
+    fix: '點一下正確答案，就能選祝福', right: '', pick: '只在這一趟有效',
+  }[phase];
+  const prompt = $('quiz-prompt');
+  prompt.textContent = !asking ? '' : phase !== 'ask' && q.kind === 'math' ? q.prompt.replace('？', q.options[q.answer]) : q.prompt;
+  prompt.classList.toggle('study', study);
+  const box = $('quiz-options');
+  box.innerHTML = '';
+  box.className = `quiz-options${phase === 'level' ? ' levels' : study ? ' study' : phase === 'pick' ? ` bless${a.offers.length === 2 ? ' two' : ''}` : ''}`;
+  const labels = phase === 'level' ? levelLabels()
+    : phase === 'pick' ? a.offers.map((id) => `<img src="${itemDataUrl(`bless-${id}`)}" alt="">${BLESSINGS[id].name}<small>${BLESSINGS[id].text}</small>`)
+      : asking ? q.options.map(esc) : [];
+  labels.forEach((label, k) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = label;
+    if (phase === 'fix' || phase === 'right') {
+      b.disabled = phase === 'right' || k !== q.answer;
+      if (k === q.answer) b.className = 'right';
+      else if (k === z.picked) b.className = 'wrong';
+    }
+    b.addEventListener('click', () => pickQuiz(k));
+    box.appendChild(b);
+  });
+  $('quiz-result').textContent = '';
+  $('quiz-explain').textContent = phase === 'fix' && study ? q.explain : '';
+  $('quiz-next').hidden = true;
+  enterCard();
+}
+
+/**
+ * 在祭壇卡片點第 k 個按鈕：選等級、作答、點正解或選祝福；每一步都先交給世界並存檔，再換頁。
+ * @param {number} k 按鈕位置。
+ */
+function pickAltar(k) {
+  const z = app.quiz;
+  const w = app.world;
+  const a = w.altar;
+  if (z.phase === 'level') {
+    if (!QUIZ_LEVELS[k]) return;
+    app.settings.quizLevel = QUIZ_LEVELS[k].id;
+    store.saveSettings(app.settings);
+    askAltarMath();
+    z.phase = 'ask';
+  } else if (z.phase === 'ask' || z.phase === 'fix') {
+    if (!answerAltar(w, k)) return;
+    z.picked = k;
+    if (z.phase === 'ask' && a.right) {
+      z.phase = 'right';
+      setTimeout(() => {
+        if (app.quiz !== z) return;
+        z.phase = 'pick';
+        renderAltar();
+      }, QUIZ_HIT_MS);
+    } else z.phase = a.phase;
+  } else if (z.phase === 'pick') {
+    const id = a.offers[k];
+    if (!chooseBlessing(w, id)) return;
+    saveRun();
+    hideQuiz();
+    resetInput();
+    app.acc = 0;
+    buzz(30);
+    toast(`得到「${BLESSINGS[id].name}」：${BLESSINGS[id].text}`);
+    return;
+  } else return;
+  saveRun();
+  renderAltar();
+}
+
+/**
+ * 結算時提示可以回去複習的題目（在祭壇答錯的自然與社會題）；沒有時為空字串。
+ * @param {World} w 探險。
+ * @returns {string} HTML。
+ */
+function reviewHtml(w) {
+  const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]);
+  if (!list.length) return '';
+  return `<h3>可以回去複習</h3><ul class="review-list">${list.map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`).join('')}</ul>`;
 }
 
 /** 收起題目卡（不影響探險的狀態）。 */
@@ -3680,6 +3856,15 @@ function updateHud(force) {
     $('hud-status').innerHTML = chipHtml;
     els.stage.classList.toggle('asleep', st.sleep > 0);
   });
+  // 祝福：圖示與名稱；守護顯示剩下的護盾，反擊可以使出時亮起。
+  const counter = w.altar.blessings.includes('counter') && p.counterT > 0;
+  set('bless', `${w.altar.blessings}|${counter}|${w.altar.shield}`, () => {
+    $('hud-bless').innerHTML = w.altar.blessings.map((id) => `<span class="bless-chip${id === 'counter' && counter ? ' on' : ''}"><img src="${itemDataUrl(`bless-${id}`)}" alt="">${BLESSINGS[id].name}${id === 'guard' && w.altar.shield > 0 ? ` ${w.altar.shield}` : ''}</span>`).join('');
+  });
+  const near = nearAltar(w) && !app.quiz && !app.transition;
+  set('altar', near, () => {
+    $('altar-btn').hidden = !near;
+  });
   for (const n of [0, 1]) {
     const kind = p.actives[n];
     const cd = kind ? Math.max(0, p.gemCd[n]) : 0;
@@ -3721,7 +3906,7 @@ function updateHud(force) {
     });
     set(`skill${n}`, Math.ceil(cd * 10), () => cooldown(`skill${n + 1}`, cd, sk ? sk.cd : 1, Math.ceil(cd)));
   }
-  set('dodgeCd', Math.ceil(Math.max(0, p.dodgeCd) * 10), () => cooldown('dodge', p.dodgeCd, 1.2 * (1 - p.pb.dodgeCd / 100), p.dodgeCd.toFixed(1)));
+  set('dodgeCd', Math.ceil(Math.max(0, p.dodgeCd) * 10), () => cooldown('dodge', p.dodgeCd, w.dodgeTime(), p.dodgeCd.toFixed(1)));
   // Boss 血條畫在 Boss 頭上（Renderer.bossBar），HUD 不另外顯示。
 }
 
@@ -3841,16 +4026,17 @@ function onKeyDown(e) {
     return;
   }
   if (app.quiz) {
-    // 題目卡：1～3 作答，0 跳過或繼續；其他按鍵（含空白鍵攻擊）都不會傳到戰鬥，Tab 與 Enter 留給按鈕操作。
+    // 題目卡：1～4 作答，0 跳過或繼續；其他按鍵（含空白鍵攻擊）都不會傳到戰鬥，Tab 與 Enter 留給按鈕操作。
     if (e.key === 'Tab' || e.key === 'Enter') return;
     e.preventDefault();
-    const n = ['1', '2', '3'].indexOf(e.key);
+    const n = ['1', '2', '3', '4'].indexOf(e.key);
     if (e.repeat) return;
-    if (n >= 0) pickQuiz(n);
+    if (n >= 0 && n < $('quiz-options').children.length) pickQuiz(n);
     else if (e.key === '0') nextQuiz();
     return;
   }
   if (e.code === 'KeyK' || e.key === 'Shift') app.input.dodge = true;
+  else if (e.code === 'KeyE') pressAltar();
   else if (e.code === 'KeyL') app.input.potion = true;
   else if (e.code === 'KeyH') pressCure();
   else if (e.code === 'KeyU') pressSkill(0);
@@ -4100,6 +4286,12 @@ function bindButtons() {
   atk.addEventListener('pointercancel', pointerUp);
   $('tutorial-skip').addEventListener('click', endTutorial);
   $('quiz-next').addEventListener('click', nextQuiz);
+  // 另一隻手指還按著搖桿時不會產生 click，所以觸控與滑鼠都用 pointerdown；click 留給鍵盤與輔助工具。
+  $('altar-btn').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pressAltar();
+  });
+  $('altar-btn').addEventListener('click', pressAltar);
   $('dodge-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     app.input.dodge = true;
@@ -4164,6 +4356,7 @@ function openRules() {
       <li>打倒怪物得到經驗值、金幣與裝備；裝備有<b>普通、精良、稀有、傳說</b>四種稀有度。</li>
       <li>地上出現<b>紅色範圍</b>或<b>虛線</b>時，代表怪物即將攻擊那裡，趕快閃避！</li>
       <li><b>看破與破綻</b>：在 Boss 的紅色範圍快打到時才閃開，血條下的寶石就會亮一顆；全部亮起時 Boss 會停下 3 秒，答對一題就使出重擊（每場最多 2 次）。不限時，可以跳過，答錯也不會受傷。</li>
+      <li><b>求知祭壇</b>：第 1 層與第 3 層各有一座（小地圖上的青色菱形），走到旁邊按「翻開書本」。答一題就能選一個只在這趟有效的祝福：答對 3 選 1，答錯看完解說後 2 選 1。題目來自你在自然探險、社會科學做過的題目，沒有時出心算。不去也沒關係。</li>
       <li>倒下時保留經驗值與裝備，但會失去一半本趟撿到的金幣。回城卷軸可以帶著全部所得回村。</li>
       <li>擊敗 Boss 後解鎖更深的深度與下一個地城。</li>
       <li>每個職業有 4 個基本技能，在 Lv.1、5、12、20 解鎖；每轉職一次再解鎖 2 個轉職技能。每升 1 級得到 1 技能點。技能欄 2 格，獲得第 3、第 4 個技能（升級或學會技能書）時開放第 3、第 4 格。另有<b>被動技能</b>（Lv.8、Lv.16 各 1 個，每轉職一次再 1 個），花技能點學習，學會後一直生效。</li>
@@ -4176,7 +4369,7 @@ function openRules() {
     <ul>
       <li>手機：左下按住拖曳移動；右下「攻擊」按住連續攻擊、「閃避」翻滾（短暫無敵）；金色按鈕是技能（2 × 2，轉職後最多 4 顆）；右上是回城卷軸與道具按鈕（藥水回復 40% HP、淨化藥水解除異常狀態、主動寶石）。</li>
       <li>設定中可開啟「點地移動」：點地圖上的位置，角色自動走過去。</li>
-      <li>鍵盤：WASD／方向鍵移動、J／空白鍵攻擊、K／Shift 閃避、L 藥水、H 淨化藥水、U／I／O／Y 技能 1～4、1／2 主動寶石、M 小地圖、P／Esc 暫停；題目卡用 1～3 作答、0 跳過或繼續。</li>
+      <li>鍵盤：WASD／方向鍵移動、J／空白鍵攻擊、K／Shift 閃避、E 翻開求知祭壇的書、L 藥水、H 淨化藥水、U／I／O／Y 技能 1～4、1／2 主動寶石、M 小地圖、P／Esc 暫停；題目卡用 1～4 作答、0 跳過或繼續。</li>
     </ul>
     <h3>注意</h3>
     <ul>
@@ -4204,7 +4397,7 @@ async function openSettings() {
       title: '設定',
       menu: [
         ...items.map(([k, name, desc]) => ({ label: `<span>${name}<small>${desc}</small></span><b class="toggle ${app.settings[k] ? 'on' : ''}">${app.settings[k] ? '開' : '關'}</b>`, value: k, className: 'setting-row' })),
-        { label: `<span>破綻題目<small>打出 Boss 破綻時的心算：${QUIZ_LEVELS.map((l) => `${l.name}＝${l.desc}`).join('、')}</small></span><b class="toggle on">${(QUIZ_LEVELS.find((l) => l.id === app.settings.quizLevel) || { name: '未選' }).name}</b>`, value: 'quizLevel', className: 'setting-row' },
+        { label: `<span>破綻與祭壇題目<small>打出 Boss 破綻、翻開求知祭壇時的心算：${QUIZ_LEVELS.map((l) => `${l.name}＝${l.desc}`).join('、')}</small></span><b class="toggle on">${(QUIZ_LEVELS.find((l) => l.id === app.settings.quizLevel) || { name: '未選' }).name}</b>`, value: 'quizLevel', className: 'setting-row' },
         { label: `<span>重新顯示新手提示<small>道具、技能的說明再顯示一次</small></span><b class="toggle${tipsReset ? ' on' : ''}">${tipsReset ? '已重設' : '重設'}</b>`, value: 'resetTips', className: 'setting-row' },
       ],
       actions: [{ label: '完成', value: null, className: 'primary' }],

@@ -221,6 +221,22 @@ export const BOSS_HEAL = { below: 0.7, chance: 0.35, channel: 2, pct: 0.15, abys
 export const BREAK = { window: 0.5, every: 1, need: [1, 1, 2, 2, 2, 3], stun: 3, max: 2, pct: 0.08, grace: 1, late: 4, hp: 1.15 };
 
 /**
+ * 求知祭壇：floors 有祭壇的樓層（0 起算）、reach 可以翻開書的距離（格）、答對與答錯各有幾張祝福可選（right、wrong）、
+ * 每趟最多 max 個祝福、選完後玩家 grace 秒內不會受傷、dodgeMin 為疾風縮短後閃避冷卻的下限（秒）。
+ */
+export const ALTAR = { floors: [0, 2], reach: 1.6, right: 3, wrong: 2, max: 2, grace: 1, dodgeMin: 0.7 };
+
+/** 祝福（只在這一趟有效）：名稱、說明與數值；window 為反擊的時間（秒）、boss 為甘露在 Boss 層的數值。 */
+export const BLESSINGS = {
+  blade: { name: '利刃', value: 0.05, text: '攻擊 +5%' },
+  gale: { name: '疾風', value: 0.2, text: '閃避冷卻 −20%' },
+  counter: { name: '反擊', value: 0.4, window: 2, text: '翻滾後 2 秒內第一擊 +40%' },
+  guard: { name: '守護', value: 0.15, text: '每到新樓層得到 15% HP 的護盾' },
+  nectar: { name: '甘露', value: 0.1, boss: 0.02, text: '回復藥水多補 10% HP（Boss 層 2%）' },
+  scout: { name: '探路', value: 1, text: '小地圖顯示寶箱與樓梯' },
+};
+
+/**
  * 難度：菁英詞綴（迅捷：移動 +30%、出招間隔 −30%；爆裂：每 6 秒在身邊爆發；射手：每 5 秒朝玩家射出 3 發投射物）、
  * 怪物出招頻率（每深 1 層 +5%、每轉職 1 次 +10%，最多 +50%）、Boss 狂暴（HP 25% 以下出招間隔 −30%）。
  */

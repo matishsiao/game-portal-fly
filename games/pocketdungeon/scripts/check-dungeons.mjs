@@ -1,7 +1,7 @@
 // 地城生成檢查：每個區域的每個深度（1～5）各產生 200 個樓層（含 Boss 層），驗證連通性與配置，並統計生成時間。
 // 用法：node scripts/check-dungeons.mjs（有不合格樓層或生成超過 50ms 時以非 0 結束）。
 
-import { AREA_KEYS, AREAS, MAX_DEPTH, FLOORS } from '../src/js/pd/data.js';
+import { AREA_KEYS, AREAS, MAX_DEPTH, FLOORS, ALTAR } from '../src/js/pd/data.js';
 import { generateFloor, validateFloor } from '../src/js/pd/dungeon.js';
 
 const COUNT = 200;
@@ -21,6 +21,7 @@ for (const area of AREA_KEYS) {
       slowest = Math.max(slowest, ms);
       monsters += f.monsters.length;
       const problems = validateFloor(f);
+      if (!!f.altar !== ALTAR.floors.includes(floor)) problems.push('祭壇數量');
       if (problems.length) {
         bad++;
         console.error(`${area} 深度 ${depth} 種子 ${seed} 第 ${floor} 層：${problems.join('、')}`);

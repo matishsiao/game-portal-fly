@@ -1,9 +1,9 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，以及「看破與破綻」加入前後的勝率。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，以及求知祭壇的六種祝福與所有兩張組合。
 // 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
 
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { CLASSES, AREAS, MONSTER_POWER, AREA_KEYS, MONSTERS, BOSSES, FLOORS, MAX_LEVEL, MAX_DEPTH, CRIT_MULT } from '../src/js/pd/data.js';
+import { CLASSES, AREAS, MONSTER_POWER, AREA_KEYS, MONSTERS, BOSSES, FLOORS, MAX_LEVEL, MAX_DEPTH, CRIT_MULT, BLESSINGS } from '../src/js/pd/data.js';
 import {
   characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext, defenceBase,
 } from '../src/js/pd/rules.js';
@@ -262,6 +262,67 @@ const ALL = Object.keys(CLASSES);
     const [a, b] = [sum('old', STAND, areas), sum('right', STAND, areas)];
     console.log(`看破與破綻 ${name}平均：不閃避 ${(a.rate * 100).toFixed(1)}% → ${(b.rate * 100).toFixed(1)}%；閃避六成 ${(sum('old', SOME, areas).rate * 100).toFixed(1)}% → ${(sum('wrong', SOME, areas).rate * 100).toFixed(1)}%（全部答錯）`);
     if (b.rate > a.rate + margin(a, b, 2)) problems.push(`${name}加入看破與破綻後，不閃避的平均勝率 ${percent(a.rate)} → ${percent(b.rate)}`);
+  }
+}
+
+// 8. 求知祭壇：沒有祝福、六種祝福與所有兩張組合，都和看破與破綻一起開。天空之城以後每一區，不閃避的勝率不得超過 60%；
+//    每一區閃避九成的勝率至少 90%；前四區不能比沒有祝福時難。題目同樣取最不利的假設（不閃避全對、閃避全錯）。
+{
+  /** 不閃避與閃開九成；每種組合在每個職業、每個區域的場數。 */
+  const [STAND, DODGE] = [0, 0.9];
+  const RUNS = { [STAND]: 16, [DODGE]: 8 };
+  /** 勝率超出範圍或很接近上限（NEAR）時，用更多場數重打一次再判定，避免抽樣誤差誤判。 */
+  const RETRY = 150;
+  const NEAR = 0.56;
+  /** 不閃避的勝率上限、閃避九成的下限。 */
+  const LIMIT = { [STAND]: 0.6, [DODGE]: 0.9 };
+  const EARLY = AREA_KEYS.slice(0, 4);
+  const ids = Object.keys(BLESSINGS);
+  const sets = [[], ...ids.map((id) => [id]), ...ids.flatMap((a, k) => ids.slice(k + 1).map((b) => [a, b]))];
+  /**
+   * 建立一個組合在一個區域的所有職業的工作。
+   * @param {number} n 組合的編號。
+   * @param {string} area 區域。
+   * @param {number} skill 閃避機率。
+   * @param {number} runs 每個職業的場數。
+   * @returns {object[]} 工作。
+   */
+  const jobs = (n, area, skill, runs) => ALL.map((cls) => ({ kind: 'boss', n, blessings: sets[n], cls, area, depth: 1, skill, runs, quiz: skill === STAND ? 1 : 0, from: 100 }));
+  const list = await simulateAll(sets.flatMap((s, n) => AREA_KEYS.flatMap((area) => [STAND, DODGE].flatMap((skill) => jobs(n, area, skill, RUNS[skill])))));
+  /**
+   * 工作結果的勝率。
+   * @param {object[]} rows 結果。
+   * @returns {number} 勝率。
+   */
+  const rate = (rows) => rows.reduce((a, r) => a + r.won, 0) / rows.reduce((a, r) => a + r.runs, 0);
+  /**
+   * 取出一個組合的結果。
+   * @param {number} n 組合的編號。
+   * @param {number} skill 閃避機率。
+   * @param {string[]} areas 區域。
+   * @returns {object[]} 結果。
+   */
+  const rows = (n, skill, areas) => list.filter((r) => r.n === n && r.skill === skill && areas.includes(r.area));
+  const late = AREA_KEYS.slice(4);
+  for (const [n, set] of sets.entries()) {
+    const name = set.map((id) => BLESSINGS[id].name).join('＋') || '沒有祝福';
+    const notes = [];
+    for (const area of AREA_KEYS) {
+      for (const skill of [STAND, DODGE]) {
+        const bad = (v) => (skill === STAND ? !EARLY.includes(area) && v > LIMIT[skill] : v < LIMIT[skill]);
+        const v = rate(rows(n, skill, [area]));
+        if (!bad(v) && !(skill === STAND && !EARLY.includes(area) && v > NEAR)) continue;
+        const again = rate(await simulateAll(jobs(n, area, skill, RETRY)));
+        notes.push(`${AREAS[area].name}${skill === STAND ? '不閃避' : '閃避九成'} ${percent(v)}，重打 ${RETRY * ALL.length} 場為 ${(again * 100).toFixed(1)}%`);
+        if (bad(again)) problems.push(`祝福「${name}」在${AREAS[area].name}，${skill === STAND ? '不閃避' : '閃避九成'}的勝率 ${(again * 100).toFixed(1)}%（應${skill === STAND ? '不超過 60%' : '至少 90%'}）`);
+      }
+    }
+    for (const skill of [STAND, DODGE]) {
+      const [a, b] = [rows(0, skill, EARLY), rows(n, skill, EARLY)];
+      if (rate(b) < rate(a) - 0.03) problems.push(`祝福「${name}」讓前四區變難：${percent(rate(a))} → ${percent(rate(b))}`);
+    }
+    const top = late.map((area) => [rate(rows(n, STAND, [area])), area]).sort((a, b) => b[0] - a[0])[0];
+    console.log(`祝福 ${name}：前四區不閃避 ${(rate(rows(n, STAND, EARLY)) * 100).toFixed(1)}%；天空之城以後不閃避 ${(rate(rows(n, STAND, late)) * 100).toFixed(1)}%（最高${AREAS[top[1]].name} ${percent(top[0])}）、閃避九成 ${(rate(rows(n, DODGE, late)) * 100).toFixed(1)}%${notes.length ? `；${notes.join('；')}` : ''}`);
   }
 }
 

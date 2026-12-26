@@ -5,13 +5,14 @@
 
 import { HOME_DROP, CROPS, MEAT, MEAL_BUFFS } from './homeData.js';
 import { addHomeMat, addSeed, addGood, gainRecipe, homeMatName, recipeName, rollHomeMat, rollRecipe, rollSeed, bossRecipe } from './home.js';
-import { AREAS, BOSS_BASIC, MONSTER_POWER, CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES } from './data.js';
+import { AREAS, BOSS_BASIC, MONSTER_POWER, CLASSES, MONSTERS, BOSSES, FLOORS, LIMITS, BOSS_HEAL, EVOLVE, REBIRTH, STATUS, STATUS_BOSS, STATUS_REPEAT, AUTO_SHIELD_HP, GEMS, GEM_RULES, DIFFICULTY, CRAFT, BAG_EXPAND, CRIT_MULT, SKILL_BOOK, MAT_DROP, MATERIALS, STONES, BLESSINGS } from './data.js';
 import { generateFloor, walkable, STAIRS, SPIKES, WALL } from './dungeon.js';
 import {
   characterStats, speedProfile, damage, defenceBase, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
 } from './rules.js';
 import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js';
 import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp } from './break.js';
+import { newAltar, restoreAltar, packAltar, enterFloor, absorbDamage, dodgeCooldown, hasBlessing, nectarBonus } from './altar.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
 /** 玩家半徑（格）。 */
@@ -73,7 +74,7 @@ export class World {
   /**
    * 建立探險。
    * @param {object} character 角色資料（會被修改：經驗、等級、金幣、背包）。
-   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean}} run 探險設定（brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
+   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean, blessings?: string[]}} run 探險設定（blessings 為一開始就有的祝福，只給平衡檢查與測試；brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
    * @param {() => number} [rng=Math.random] 戰鬥用亂數。
    */
   constructor(character, run, rng = Math.random) {
@@ -86,6 +87,9 @@ export class World {
     this.evo = !!run.evo;
     /** 看破與破綻的進度（見 break.js）；null 表示關閉。 */
     this.brk = run.brk === false ? null : newBreak();
+    /** 求知祭壇的進度與這趟的祝福（見 altar.js）。 */
+    this.altar = newAltar();
+    if (run.blessings) this.altar.blessings.push(...run.blessings);
     this.floorIndex = run.floor ?? (this.evo ? FLOORS : 0);
     this.elapsed = 0;
     this.time = 0;
@@ -117,7 +121,7 @@ export class World {
       hitAt: -9, rolledAt: -9,
       x: 0, y: 0, r: PLAYER_R, facing: { x: 0, y: 1 }, moving: false,
       atkCd: 0, dodgeCd: 0, dodgeT: 0, dodgeDir: { x: 0, y: 1 }, dodgeSpeed: 12, dashHit: null, invuln: 0, potionCd: 0, hurt: 0, attackAnim: 0,
-      skillCd: [0, 0, 0, 0], buffT: 0, buffPct: 0, skillAnim: 0,
+      counterT: 0, skillCd: [0, 0, 0, 0], buffT: 0, buffPct: 0, skillAnim: 0,
       // 異常狀態（剩餘秒數）、中毒計時、睡眠中被打的次數。
       status: { poison: 0, sleep: 0, stun: 0 }, statusAt: {}, poisonTick: 0, poisonLeft: 0, sleepHits: 0, sleepGuard: 0,
       // 技能與寶石的效果：護盾量與時間、抗異常護盾、減傷、吸血、加速；主動寶石的冷卻；連射。
@@ -197,6 +201,7 @@ export class World {
     this.flowAt = -1;
     // Boss 層是單一大房間，一進入就全部揭開。
     if (f.boss) this.explored.fill(1);
+    enterFloor(this);
     this.reveal();
   }
 
@@ -490,13 +495,13 @@ export class World {
   // ---------- 主迴圈 ----------
 
   /**
-   * 推進一個時間步（等待破綻的題目作答時不推進）。
+   * 推進一個時間步（等待破綻的題目作答、或祭壇的書還開著時不推進）。
    * @param {number} dt 秒（固定時間步 1/60）。
    * @param {{mx: number, my: number, attack: boolean, dodge: boolean, potion: boolean, cure?: boolean, skill1?: boolean, skill2?: boolean, skill3?: boolean, skill4?: boolean, gem1?: boolean, gem2?: boolean}} input 輸入：移動向量（長度 ≤ 1）、攻擊按住、閃避、藥水、淨化藥水、技能與主動寶石按下。
    */
   update(dt, input) {
     // 等待作答時整個世界停住，直到 answerBreak() 收到結果。
-    if (this.brk && this.brk.asking) return;
+    if ((this.brk && this.brk.asking) || this.altar.open >= 0) return;
     this.time += dt;
     this.elapsed += dt;
     this.updateFlow();
@@ -524,6 +529,7 @@ export class World {
     if (p.hp <= 0) return;
     p.atkCd -= dt;
     p.dodgeCd -= dt;
+    p.counterT -= dt;
     p.potionCd -= dt;
     p.cureCd -= dt;
     p.invuln -= dt;
@@ -593,7 +599,8 @@ export class World {
       p.dashHit = null;
       p.dodgeDir = { ...p.facing };
       p.invuln = Math.max(p.invuln, 0.3);
-      p.dodgeCd = 1.2 * (1 - p.pb.dodgeCd / 100);
+      p.dodgeCd = this.dodgeTime();
+      if (hasBlessing(this, 'counter')) p.counterT = BLESSINGS.counter.window;
       this.effect('dust', p.x, p.y);
     }
     if (p.dodgeT > 0) {
@@ -615,7 +622,7 @@ export class World {
     if (input.potion && p.potions > 0 && p.potionCd <= 0 && p.hp < p.maxHp) {
       p.potions--;
       p.potionCd = this.potionCooldown();
-      const heal = Math.round(p.maxHp * 0.4);
+      const heal = Math.round(p.maxHp * (0.4 + nectarBonus(this)));
       p.hp = Math.min(p.maxHp, p.hp + heal);
       this.loot.potionsUsed++;
       this.effect('text', p.x, p.y - 0.6, { text: `+${heal}`, color: '#5fd068' });
@@ -842,14 +849,22 @@ export class World {
   }
 
   /**
-   * 玩家目前的攻擊力（含戰吼與狂戰之血的加成）。
+   * 玩家目前的攻擊力（含戰吼、狂戰之血與祝福「利刃」的加成）。
    * @returns {number} 攻擊力。
    */
   effAtk() {
     const p = this.player;
     // 狂戰之血：HP 低於 30% 時攻擊提升。
     const rage = p.pb && p.pb.lowHpAtk && p.hp < p.maxHp * 0.3 ? p.pb.lowHpAtk / 100 : 0;
-    return p.atk * (1 + (p.buffT > 0 ? p.buffPct : 0) + rage + (p.imbueT > 0 ? p.imbuePct : 0));
+    return p.atk * (1 + (p.buffT > 0 ? p.buffPct : 0) + rage + (p.imbueT > 0 ? p.imbuePct : 0)) * (hasBlessing(this, 'blade') ? 1 + BLESSINGS.blade.value : 1);
+  }
+
+  /**
+   * 閃避的冷卻時間（計入被動技能與祝福「疾風」）。
+   * @returns {number} 秒。
+   */
+  dodgeTime() {
+    return dodgeCooldown(this, 1.2 * (1 - this.player.pb.dodgeCd / 100));
   }
 
   /**
@@ -1240,6 +1255,12 @@ export class World {
         dmg = Math.round(dmg * (CRIT_MULT + pb.critDmg / 100));
       }
     }
+    // 祝福「反擊」：翻滾後的第一擊加重，用掉就沒了。
+    if (this.player.counterT > 0) {
+      this.player.counterT = 0;
+      dmg = Math.round(dmg * (1 + BLESSINGS.counter.value));
+      this.effect('text', m.x, m.y - m.r - 1, { text: '反擊！', color: '#ffb02e' });
+    }
     m.hp -= dmg;
     m.hurt = 0.15;
     m.aggro = true;
@@ -1521,6 +1542,16 @@ export class World {
       if (dmg <= 0) {
         p.invuln = 0.6;
         this.effect('text', p.x, p.y - 0.6, { text: `護盾 −${absorbed}`, color: GEMS.shield.color });
+        return;
+      }
+    }
+    // 祝福「守護」的護盾在寶石護盾之後吸收，不會隨時間消失。
+    if (this.altar.shield > 0) {
+      const left = absorbDamage(this, dmg);
+      this.effect('text', p.x, p.y - 0.6, { text: `守護 −${dmg - left}`, color: '#a8f0b0' });
+      dmg = left;
+      if (dmg <= 0) {
+        p.invuln = 0.6;
         return;
       }
     }
@@ -2190,7 +2221,7 @@ export class World {
       area: this.area, depth: this.depth, seed: this.seed, floor: this.floorIndex, elapsed: this.elapsed, time: this.time,
       loot: { ...this.loot, items: this.loot.items.map((i) => i.id) },
       player: { x: p.x, y: p.y, hp: p.hp, potions: p.potions, scroll: p.scroll, cures: p.cures, facing: p.facing },
-      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this),
+      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this),
       monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged })),
       pickups: this.pickups.map((it) => ({ ...it })),
       chests: this.chests.map((c) => ({ ...c })),
@@ -2218,6 +2249,8 @@ export class World {
     }
     // 看破與破綻：加入之前的存檔沒有這個欄位，從 0 開始（Boss 的血量沿用存檔）。
     restoreBreak(w, snap.brk);
+    // 求知祭壇：舊存檔沒有這個欄位，視為還沒用過，沒有祝福。
+    restoreAltar(w, snap.altar);
     // 舊存檔中掉進牆裡的掉落物也移回可走的位置。
     w.pickups = [];
     for (const it of snap.pickups) w.addPickup(it);

@@ -223,7 +223,7 @@
 | `science.save` | 目前一局：`v`、`difficulty`、模式（`preview`、`practice`、`review`、`mixed`）、單元 `id`（綜合與今日複習為 `null`）、題目 `id` 與各題的顯示順序（選項、排序項目、分類卡片）、目前題號、每題的作答紀錄（選過的選項、排序與分類的目前擺放與鎖定狀態、看過的解題重點段數）、錯誤次數、已用提示、本局新收集的科學卡、`elapsedMs`；欄位符合大廳讀取格式 |
 | `science.stats` | 共用格式（`easy`、`medium`、`expert`） |
 | `science.tries` | 今天作答過的題目與結果等級，依共用規格「同一題只算第一次作答」 |
-| `science.record` | 以題目 `id` 為鍵：出現次數、最後出現時間、是否待複習（複習本）、複習盒（0～5）、下次複習日期（`YYYY-MM-DD`） |
+| `science.record` | 以題目 `id` 為鍵：出現次數、最後出現時間、是否待複習（複習本）、複習盒（0～5）、下次複習日期（`YYYY-MM-DD`）；口袋地城唯讀，求知祭壇只出做過的題目，更改題庫後執行 `node games/pocketdungeon/scripts/gen-study-bank.mjs` |
 | `science.cards` | 科學圖鑑：已收集的科學卡 `id` 與收集時間 |
 | `science.settings` | 主題設定、休息提醒開關、上次選的學習階段 |
 
