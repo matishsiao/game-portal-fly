@@ -4069,8 +4069,8 @@ button:focus-visible {
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   min-width: 0;
   min-height: 0;
   padding: 0;
@@ -4098,6 +4098,215 @@ button:focus-visible {
 
 .gift-btn b:empty {
   display: none;
+}
+
+/* 怪物研究冊：地城分頁的入口。 */
+.codex-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.codex-banner > span:first-child { font-size: 24px; }
+
+.codex-banner > span:nth-child(2) { flex: 1; }
+
+.codex-banner small { display: block; color: var(--text-muted); font-size: 13px; }
+
+.codex-banner em { color: var(--text-muted); font-size: 14px; font-style: normal; font-weight: 700; }
+
+.codex-banner.has { border-color: var(--gold); }
+
+.codex-banner.has em { color: var(--gold); }
+
+.codex-intro { font-size: 14px; }
+
+/* 列表：每格是圖、名稱與三枚印章的圓點；沒遇見的只有剪影。 */
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.codex-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 118px;
+  padding: 8px 2px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.codex-cell img,
+.codex-head img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.codex-cell b { font-size: 14px; white-space: nowrap; }
+
+.codex-cell em {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #b3261e;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.codex-cell.unseen img,
+.codex-head.unseen img { filter: brightness(0) invert(0.5); }
+
+.stamps { display: inline-flex; gap: 4px; }
+
+.stamps i {
+  width: 12px;
+  height: 12px;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: 50%;
+  font-style: normal;
+}
+
+.stamps i.on { border: 1.5px solid #b3261e; background: #b3261e; }
+
+.stamps.big { gap: 6px; }
+
+.stamps.big i {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.stamps.big i.on {
+  border: 2.5px double #b3261e;
+  background: #fff3ea;
+  color: #b3261e;
+  transform: rotate(-8deg);
+}
+
+.stamps i.fresh { animation: codex-stamp 0.5s ease-out; }
+
+@keyframes codex-stamp {
+  from { opacity: 0; transform: scale(2.4) rotate(12deg); }
+}
+
+.codex-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.codex-head img { flex: none; width: 72px; height: 72px; }
+
+.codex-head small { display: block; margin-top: 4px; color: var(--text-muted); font-size: 13px; }
+
+.codex-lock { padding: 18px 8px; border: 1.5px dashed var(--line); border-radius: 12px; font-size: 16px; text-align: center; }
+
+/* 兩欄：直向手機上下排列、較寬的畫面左右並排，用顏色與標題分清楚真實與遊戲。 */
+.codex-cols { display: grid; gap: 8px; }
+
+.codex-cols section { padding: 8px 12px; border-radius: 12px; border-left: 5px solid; }
+
+.codex-cols h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; white-space: nowrap; margin: 0 0 4px; font-size: 16px; }
+
+.codex-cols h3 small { color: var(--text-muted); font-size: 13px; }
+
+.codex-cols p { margin: 0 0 4px; font-size: 16px; line-height: 1.5; }
+
+.codex-real { border-color: #2f8f4a !important; background: rgba(47, 143, 74, 0.12); }
+
+.codex-game { border-color: #7a5ac0 !important; background: rgba(122, 90, 192, 0.12); }
+
+.codex-cols dl { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 14px; line-height: 1.45; }
+
+.codex-cols dt { display: inline; font-weight: 700; }
+
+.codex-cols dt::after { content: '：'; }
+
+.codex-cols dd { display: inline; margin: 0; }
+
+.codex-note { margin: 8px 0 0 !important; font-size: 14px; font-weight: 700; text-align: center; }
+
+.modal-body p.codex-ask { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.5; }
+
+.codex-options { display: grid; gap: 10px; }
+
+.codex-options button {
+  min-height: 52px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.modal-body .codex-answers { padding: 0; font-size: 17px; font-weight: 700; list-style: none; }
+
+.codex-answers .right { color: var(--good); }
+
+.codex-answers .wrong { color: var(--wrong); }
+
+.codex-stamped { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+
+/* 矮的手機：縮小圖與間距，讓一頁在一個畫面內看完。 */
+@media (max-height: 720px) {
+  .codex-head { margin-bottom: 6px; }
+
+  .codex-head img { width: 48px; height: 48px; }
+
+  .stamps.big i { width: 38px; height: 38px; font-size: 13px; }
+
+  .codex-cols section { padding: 5px 10px; }
+
+  .codex-cols p { margin-bottom: 2px; font-size: 15px; line-height: 1.42; }
+
+  .codex-cols dl { margin-top: 3px; padding-top: 3px; font-size: 13px; }
+
+  .codex-note { margin-top: 5px !important; }
+
+  .dialog:has(.codex-cols) { padding: 12px 14px; }
+
+  .dialog:has(.codex-cols) h2 { margin-bottom: 4px; }
+
+  .dialog:has(.codex-cols) .modal-actions { margin-top: 8px; }
+}
+
+@media (min-width: 620px) {
+  .codex-cols { grid-template-columns: 3fr 2fr; }
+
+  .dialog:has(.codex-cols) { width: min(680px, 100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamps i.fresh { animation: none; }
 }
 
 .gift-cell.tier1 { border-color: #c08040; }

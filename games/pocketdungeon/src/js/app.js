@@ -3,7 +3,7 @@
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
+import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, CODEX, MONSTERS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
 import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
@@ -21,6 +21,8 @@ import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, 
 import { answerBreak } from './pd/break.js';
 import { makeQuestion, QUIZ_LEVELS } from './pd/quiz.js';
 import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, altarRng } from './pd/altar.js';
+import { CODEX_TYPES, codexAreas, canRead, stampCount, markRead, returnHome, codexQuestion, answerCodex, codexNews, newCodex } from './pd/codex.js';
+import { CODEX_PAGES } from './pd/codexData.js';
 import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
 import { pendingTips, tipText, BREAK_TIPS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
@@ -95,6 +97,10 @@ const app = {
   claimCleared: 0,
   /** 共用倉庫（所有角色共用的 20 格裝備與金幣）。 */
   shared: village.newShared(),
+  /** 怪物研究冊（所有角色共用，見 codex.js）。 */
+  codex: newCodex(),
+  /** 研究冊的回村提問開著（這時不顯示更新提示）。 */
+  codexAsking: false,
   /** 進行中的探險 {charId, snap}。 */
   run: null,
   current: null,
@@ -133,6 +139,8 @@ const app = {
   hudCache: {},
   registration: null,
   modalResolve: null,
+  /** 對話框的按鈕從什麼時候開始有效（performance.now()）。 */
+  modalReady: 0,
 };
 
 // ---------- 共用工具 ----------
@@ -250,10 +258,12 @@ function cycleTheme() {
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @param {string} [options.menuClass='menu-list'] 選單的版面（menu-list 直向清單、menu-grid 格子）。
+ * @param {number} [options.guard=0] 剛出現的這段時間（毫秒）內點按不算，防止連點誤觸。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null, menuClass = 'menu-list' }) {
+function openModal({ title, html = '', menu = [], actions = [], dismissValue = null, menuClass = 'menu-list', guard = 0 }) {
   closeModal(dismissValue);
+  app.modalReady = performance.now() + guard;
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
@@ -269,7 +279,9 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
     if (item.className) b.className = item.className;
     if (item.style) b.setAttribute('style', item.style);
     if (item.disabled) b.disabled = true;
-    b.addEventListener('click', () => closeModal(item.value));
+    b.addEventListener('click', () => {
+      if (performance.now() >= app.modalReady) closeModal(item.value);
+    });
     return b;
   };
   if (menu.length) {
@@ -282,6 +294,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
+  els.modal.firstElementChild.scrollTop = 0;
   // 勾選框不搶焦點，優先聚焦文字輸入框或主要按鈕。
   const first = els.modal.querySelector('input:not([type="checkbox"])') || els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
@@ -448,7 +461,7 @@ async function selectCharacter(id) {
       return;
     }
     if (v === 'abandon') {
-      const w = World.restore(other, app.run.snap);
+      const w = World.restore(other, app.run.snap, Math.random, app.codex);
       await finishRun(w, other, 'abandon', { silent: true });
     } else if (v !== 'keep') return;
   }
@@ -488,6 +501,10 @@ function renderVillage() {
   $('gift-btn').hidden = false;
   $('gift-btn').classList.toggle('has', pending > 0);
   $('gift-count').textContent = pending ? pending : '';
+  // 研究冊：可以讀的新頁與還能回答的題目數量。
+  const news = codexNews(app.codex);
+  $('codex-btn').classList.toggle('has', news > 0);
+  $('codex-count').textContent = news || '';
   for (const b of els.villageTabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === app.tab));
   // 倉庫裡有比目前穿的更好的裝備時，「倉庫」分頁加上提醒點。
   els.villageTabs.querySelector('[data-tab="bag"]').classList.toggle('has-up', ch.bag.some((it) => village.isUpgrade(ch, it)));
@@ -503,7 +520,10 @@ function renderVillage() {
   }
   app.lastTab = app.tab;
   // 新手提示：等畫面更新後，若沒有其他對話框才顯示。
-  setTimeout(() => showTips(ch), 0);
+  setTimeout(async () => {
+    await showTips(ch);
+    askCodex();
+  }, 0);
 }
 
 /**
@@ -518,6 +538,8 @@ async function showTips(ch) {
   const list = pendingTips(ch, app.tipsSeen, app.tab === 'bag' && app.bagTab === 'mine');
   if (!list.length) return;
   app.tipBusy = true;
+  // 這次回村已經有新手提示：研究冊的題目不再跳出來，留在研究冊裡回答。
+  laterCodex();
   try {
     for (const [k, tip] of list.entries()) {
       app.tipsSeen.push(tip.id);
@@ -581,7 +603,8 @@ function gatePanel(ch) {
   }).join('');
   const meal = ch.home && ch.home.meal ? `<span class="carry-chip meal-chip" title="料理加成"><img src="${homeSmallIcon(ch.home.meal)}" alt=""><small>${MEALS[ch.home.meal].name}・${home.mealText(ch.home.meal)}</small></span>` : '';
   const top = `${busy}<div class="gate-top"><div class="carry-chips">${carry}${meal}<small class="muted">在商店補充</small></div>${bonus}</div>
-    <div class="ticket-row" aria-label="入場卷">${tickets}</div>`;
+    <div class="ticket-row" aria-label="入場卷">${tickets}</div>
+    ${codexBanner()}`;
   if (app.gateArea && village.areaUnlocked(ch, app.gateArea)) return top + areaView(ch, app.gateArea);
   app.gateArea = null;
   // 第一層：區域由上往下排成卡片（進度條、破關次數；目前進度所在的區域標示「進行中」）。
@@ -2602,6 +2625,10 @@ async function onVillageClick(e) {
     renderVillage();
     return;
   }
+  if (d.codex) {
+    openCodex();
+    return;
+  }
   if (d.gateBack) {
     app.gateArea = null;
     renderVillage();
@@ -3079,7 +3106,7 @@ async function startRun(area, depth, evo = false) {
   const seed = (Math.floor(Math.random() * 0x7fffffff) ^ Date.now()) >>> 0;
   // 出發前吃的料理：只對這一趟有效。
   const meal = home.takeMeal(ch);
-  const world = new World(ch, { area, depth, seed, potions: carry.potions, scroll: carry.scroll, cures: carry.cures, meal, evo });
+  const world = new World(ch, { area, depth, seed, potions: carry.potions, scroll: carry.scroll, cures: carry.cures, meal, evo, codex: app.codex });
   store.recordStart(area, depth);
   enterWorld(world, ch, false);
   await saveRun();
@@ -3092,7 +3119,7 @@ function continueRun() {
   if (!ch) return;
   app.current = ch.id;
   store.saveMeta(ch.id);
-  const world = World.restore(ch, app.run.snap);
+  const world = World.restore(ch, app.run.snap, Math.random, app.codex);
   enterWorld(world, ch, true);
 }
 
@@ -3177,7 +3204,7 @@ async function saveRun() {
   const w = app.world;
   if (!w || app.ending) return;
   app.run = { charId: w.ch.id, snap: w.snapshot() };
-  await store.saveProgress(w.ch, app.run);
+  await store.saveProgress(w.ch, app.run, app.codex);
 }
 
 /** 開始繪製迴圈。 */
@@ -3255,6 +3282,8 @@ function handleEvents() {
     } else if (e.type === 'skill') {
       if (e.kind === 'slam') app.renderer.shake(3, 0.3);
       buzz(12);
+    } else if (e.type === 'codex') {
+      toast(`研究冊可以讀新的一頁：${MONSTERS[e.monster].name}`);
     } else if (e.type === 'message') {
       toast(e.text);
     } else if (e.type === 'status') {
@@ -3354,9 +3383,11 @@ async function finishRun(w, ch, result, { silent }) {
   const r = village.settleRun(ch, w, result);
   const { newRecord } = store.recordEnd(r.area, { result: result === 'abandon' ? 'dead' : result, ms: r.ms, kills: r.kills, potionsUsed: r.potionsUsed });
   village.refreshShop(ch, Math.random);
+  // 回到村莊：決定這次要不要問研究冊的題目（替另一個角色放棄探險時不算回村）。
+  if (!silent) returnHome(app.codex, Math.random);
   app.run = null;
   app.world = null;
-  await store.saveProgress(ch, null);
+  await store.saveProgress(ch, null, app.codex);
   if (silent) return;
   const title = { victory: '探險成功！', dead: '倒下了…', recall: '使用回城卷軸', abandon: '放棄探險' }[result];
   const items = r.items.length ? `<ul class="loot-list">${r.items.map((it) => `<li>${itemTitle(it)}</li>`).join('')}</ul>` : '<p class="muted">這趟沒有取得裝備。</p>';
@@ -3371,7 +3402,7 @@ async function finishRun(w, ch, result, { silent }) {
       <dt>金幣</dt><dd>+${r.gold}G${r.goldLost ? `<small class="muted">（倒下失去 ${r.goldLost}G）</small>` : ''}</dd>
     </dl>
     ${r.unlocks.length ? `<p class="unlock">解鎖：${r.unlocks.join('、')}</p>` : ''}
-    <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${reviewHtml(w)}`;
+    <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${foundHtml(w)}${reviewHtml(w)}`;
   await openModal({ title, html, actions: [{ label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
   app.ending = false;
   app.current = ch.id;
@@ -3769,6 +3800,140 @@ function reviewHtml(w) {
   const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]);
   if (!list.length) return '';
   return `<h3>可以回去複習</h3><ul class="review-list">${list.map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`).join('')}</ul>`;
+}
+
+// ---------- 怪物研究冊 ----------
+
+/** 三枚印章的名稱。 */
+const STAMPS = ['遇見', '觀察', '理解'];
+
+/**
+ * 地城分頁上的研究冊入口：遇見與理解的種數，有新內容時標示。
+ * @returns {string} HTML。
+ */
+function codexBanner() {
+  const met = CODEX_TYPES.filter((t) => app.codex.kills[t]).length;
+  const news = codexNews(app.codex);
+  return `<button type="button" class="codex-banner${news ? ' has' : ''}" data-codex="1"><span aria-hidden="true">📖</span><span><b>怪物研究冊</b><small>遇見 ${met}／${CODEX_TYPES.length} 種・理解 ${app.codex.done.length} 種</small></span>${news ? `<em>${app.codex.quiz ? '有題目可以回答' : '有新的一頁'}</em>` : '<em>›</em>'}</button>`;
+}
+
+/**
+ * 印章列：蓋過的是紅色印章，還沒蓋的是虛線空格。
+ * @param {number} n 已蓋的印章數。
+ * @param {boolean} [labels=false] 是否顯示完整名稱（列表只顯示圓點）。
+ * @param {boolean} [fresh=false] 最後一枚是否播放蓋章動畫。
+ * @returns {string} HTML。
+ */
+function stampsHtml(n, labels = false, fresh = false) {
+  return `<span class="stamps${labels ? ' big' : ''}" role="img" aria-label="${n ? `印章：${STAMPS.slice(0, n).join('、')}` : '還沒有印章'}">${STAMPS.map((s, k) => `<i class="${k < n ? 'on' : ''}${fresh && k === n - 1 ? ' fresh' : ''}">${labels ? s : ''}</i>`).join('')}</span>`;
+}
+
+/** 打開研究冊的列表；點怪物看那一頁，看完回到列表。沒遇見過的怪物只顯示剪影。 */
+async function openCodex() {
+  for (;;) {
+    const type = await openModal({
+      title: '怪物研究冊',
+      html: `<p class="codex-intro">打倒怪物就會記在這裡，所有角色共用。</p>`,
+      menu: CODEX_TYPES.map((t) => {
+        const n = stampCount(app.codex, t);
+        const fresh = canRead(app.codex, t) && !app.codex.read.includes(t);
+        const ask = app.codex.quiz && app.codex.quiz.type === t;
+        return { value: t, className: `codex-cell${n ? '' : ' unseen'}`, label: `<img src="${monsterDataUrl(t, 4)}" alt=""><b>${n ? MONSTERS[t].name : '？？？'}</b>${stampsHtml(n)}${ask ? '<em>題目</em>' : fresh ? '<em>可讀</em>' : ''}` };
+      }),
+      menuClass: 'codex-grid',
+      actions: [{ label: '關閉', value: null, className: 'primary' }],
+    });
+    if (!type || !(await openCodexPage(type))) break;
+  }
+  if (app.screen === 'village') renderVillage();
+}
+
+/**
+ * 打開一種怪物的頁面。打倒滿 15 隻後分成「真實世界」和「遊戲裡」兩欄；第一次打開就記為讀過。
+ * @param {string} type 怪物種類。
+ * @returns {Promise<boolean>} 是否回到列表。
+ */
+async function openCodexPage(type) {
+  const c = app.codex;
+  const n = stampCount(c, type);
+  const kills = c.kills[type] || 0;
+  if (markRead(c, type)) store.saveCodex(c);
+  const p = CODEX_PAGES[type];
+  const ask = !!c.quiz && c.quiz.type === type;
+  const note = n === 3 ? `你理解牠了：打${MONSTERS[type].name}時傷害 +${CODEX.bonus * 100}%（Boss 層除外）`
+    : ask ? '有一題等你回答' : '讀完了嗎？之後探險回來會問你一題';
+  const body = n < 2
+    ? `<p class="codex-lock">${n ? `再打倒 <b>${CODEX.study - kills}</b> 隻，就能讀這一頁。` : `還沒遇見。去${codexAreas(type).join('、')}找找看！`}</p>`
+    : `<div class="codex-cols"><section class="codex-real"><h3>真實世界<small>${p.topic}</small></h3>${p.real.map((s) => `<p>${s}</p>`).join('')}${p.words.length ? `<dl>${p.words.map(([w, d]) => `<div><dt>${w}</dt><dd>${d}</dd></div>`).join('')}</dl>` : ''}</section>
+      <section class="codex-game"><h3>遊戲裡<small>想像出來的設定</small></h3><p>${p.game}</p><p><b>攻略</b>　${p.tip}</p></section></div><p class="codex-note">${note}</p>`;
+  const act = await openModal({
+    title: n ? MONSTERS[type].name : '？？？',
+    html: `<div class="codex-head${n ? '' : ' unseen'}"><img src="${monsterDataUrl(type, 4)}" alt=""><div>${stampsHtml(n, true)}<small>${n ? `打倒 ${kills} 隻・出沒：${codexAreas(type).join('、')}` : '還沒遇見'}</small></div></div>${body}`,
+    actions: [{ label: '‹ 回研究冊', value: 'back' }, ...(ask ? [{ label: '回答題目', value: 'ask', className: 'primary' }] : [{ label: '關閉', value: null, className: 'primary' }])],
+  });
+  if (act === 'ask') {
+    await showCodexQuiz();
+    return false;
+  }
+  return act === 'back';
+}
+
+/** 把這次回村的題目留到研究冊裡回答，不再主動跳出來。 */
+function laterCodex() {
+  if (!app.codex.quiz || app.codex.quiz.later) return;
+  app.codex.quiz.later = true;
+  store.saveCodex(app.codex);
+}
+
+/** 回村後主動問一題：只在村莊、沒有其他對話框時出現；按過「稍後」就不再跳出來。 */
+async function askCodex() {
+  if (app.screen !== 'village' || app.tipBusy || !els.modal.hidden || !app.codex.quiz || app.codex.quiz.later) return;
+  await showCodexQuiz();
+  if (app.screen === 'village') renderVillage();
+}
+
+/** 顯示題目、作答與結果。作答後先存檔再顯示結果，重新整理也不能重答。 */
+async function showCodexQuiz() {
+  const c = app.codex;
+  const q = codexQuestion(c);
+  if (!q) return;
+  const name = MONSTERS[q.type].name;
+  const head = `<div class="codex-head"><img src="${monsterDataUrl(q.type, 4)}" alt=""><p class="codex-ask">${q.q}</p></div>`;
+  app.codexAsking = true;
+  try {
+    const picked = await openModal({
+      title: `研究冊：${name}`, html: head, menu: q.options.map((label, k) => ({ label, value: k })), menuClass: 'codex-options',
+      actions: [{ label: '稍後', value: null }], guard: QUIZ_GUARD_MS,
+    });
+    if (picked === null) {
+      laterCodex();
+      return;
+    }
+    const right = answerCodex(c, picked);
+    await store.saveCodex(c);
+    const act = await openModal({
+      title: right ? '答對了！' : '差一點！看看解說',
+      html: `${head}<ul class="codex-answers">${q.options.map((o, k) => (k === q.answer ? `<li class="right">✓ ${o}</li>` : k === picked ? `<li class="wrong">✗ ${o}</li>` : '')).join('')}</ul><p>${q.why}</p>
+        ${right ? `<div class="codex-stamped">${stampsHtml(3, true, true)}<p>你理解${name}了！<br>打牠時傷害 +${CODEX.bonus * 100}%（Boss 層除外）</p></div>` : '<p class="muted">沒關係，下次探險回來再試一次。</p>'}`,
+      actions: [{ label: '看這一頁', value: 'page' }, { label: '知道了', value: null, className: 'primary' }], guard: QUIZ_GUARD_MS,
+    });
+    app.codexAsking = false;
+    if (act === 'page' && (await openCodexPage(q.type))) await openCodex();
+  } finally {
+    app.codexAsking = false;
+  }
+}
+
+/**
+ * 結算時列出這一趟在研究冊的新發現；沒有時為空字串。
+ * @param {World} w 探險。
+ * @returns {string} HTML。
+ */
+function foundHtml(w) {
+  const names = (list) => list.map((t) => MONSTERS[t].name).join('、');
+  const { met, open } = w.found;
+  if (!met.length && !open.length) return '';
+  return `<h3>怪物研究冊</h3>${met.length ? `<p>新遇見：${names(met)}</p>` : ''}${open.length ? `<p>可以讀新的一頁：${names(open)}</p>` : ''}`;
 }
 
 /** 收起題目卡（不影響探險的狀態）。 */
@@ -4357,6 +4522,7 @@ function openRules() {
       <li>地上出現<b>紅色範圍</b>或<b>虛線</b>時，代表怪物即將攻擊那裡，趕快閃避！</li>
       <li><b>看破與破綻</b>：在 Boss 的紅色範圍快打到時才閃開，血條下的寶石就會亮一顆；全部亮起時 Boss 會停下 3 秒，答對一題就使出重擊（每場最多 2 次）。不限時，可以跳過，答錯也不會受傷。</li>
       <li><b>求知祭壇</b>：第 1 層與第 3 層各有一座（小地圖上的青色菱形），走到旁邊按「翻開書本」。答一題就能選一個只在這趟有效的祝福：答對 3 選 1，答錯看完解說後 2 選 1。題目來自你在自然探險、社會科學做過的題目，沒有時出心算。不去也沒關係。</li>
+      <li><b>怪物研究冊</b>：前三個地城有 15 種怪物，打倒 1 隻蓋「遇見」章，打倒 ${CODEX.study} 隻蓋「觀察」章，可以讀真實世界的知識與攻略。讀過以後，探險回來會問你一題，答對蓋「理解」章，打那種怪物時傷害 +${CODEX.bonus * 100}%（Boss 層除外）。可以按「稍後」，答錯也沒關係。村莊上方的 📖 可以打開。</li>
       <li>倒下時保留經驗值與裝備，但會失去一半本趟撿到的金幣。回城卷軸可以帶著全部所得回村。</li>
       <li>擊敗 Boss 後解鎖更深的深度與下一個地城。</li>
       <li>每個職業有 4 個基本技能，在 Lv.1、5、12、20 解鎖；每轉職一次再解鎖 2 個轉職技能。每升 1 級得到 1 技能點。技能欄 2 格，獲得第 3、第 4 個技能（升級或學會技能書）時開放第 3、第 4 格。另有<b>被動技能</b>（Lv.8、Lv.16 各 1 個，每轉職一次再 1 個），花技能點學習，學會後一直生效。</li>
@@ -4480,7 +4646,7 @@ async function refreshOfflineStatus() {
  * @returns {boolean} 探險進行中為 true。
  */
 function isPlaying() {
-  return app.screen === 'game' && els.pauseCover.hidden;
+  return app.codexAsking || (app.screen === 'game' && els.pauseCover.hidden);
 }
 
 /** 更新前暫停並存檔。 */
@@ -4556,6 +4722,7 @@ function bindEvents() {
   $('stats-btn').addEventListener('click', openStats);
   $('settings-btn').addEventListener('click', openSettings);
   $('village-home-btn').addEventListener('click', goHome);
+  $('codex-btn').addEventListener('click', () => openCodex());
   $('gift-btn').addEventListener('click', () => {
     const ch = currentChar();
     if (ch) openRewards(ch);
@@ -4585,7 +4752,7 @@ function bindEvents() {
   $('abandon-btn').addEventListener('click', abandonRun);
   $('game-home-btn').addEventListener('click', goHome);
   els.modal.addEventListener('click', (e) => {
-    if (e.target === els.modal) closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
+    if (e.target === els.modal && performance.now() >= app.modalReady) closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
   });
   document.addEventListener('keydown', onKeyDown);
   document.addEventListener('keyup', onKeyUp);
@@ -4667,6 +4834,7 @@ async function init() {
   app.chars = data.characters;
   app.run = data.run;
   app.shared = data.shared;
+  app.codex = data.codex;
   app.claimed = data.claimed;
   app.claimedAt = data.claimedAt;
   app.claimCleared = data.claimCleared;

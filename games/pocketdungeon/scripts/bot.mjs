@@ -95,14 +95,14 @@ function explore(w) {
 /**
  * 玩完一趟探險並結算（角色會像真正玩過一樣得到經驗與所得）。
  * @param {object} ch 角色（會被修改）。
- * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number, quiz?: number, brk?: boolean, blessings?: string[]}} opts
- *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）、破綻題目的答對率、是否開啟看破與破綻（false 為加入之前的規則）、一開始就有的祝福（自動玩家不去祭壇）。
- * @returns {{result: 'victory' | 'dead' | 'timeout', floor: number, time: number, taken: number, maxHit: number, potions: number, breaks: number}}
- *   結果、結束時的樓層、耗時（秒）、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水、打出的破綻次數。
+ * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number, quiz?: number, brk?: boolean, blessings?: string[], codex?: object}} opts
+ *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）、破綻題目的答對率、是否開啟看破與破綻（false 為加入之前的規則）、一開始就有的祝福（自動玩家不去祭壇）、怪物研究冊（省略時沒有加成）。
+ * @returns {{result: 'victory' | 'dead' | 'timeout', floor: number, time: number, floorTime: number, xp: number, taken: number, maxHit: number, potions: number, breaks: number}}
+ *   結果、結束時的樓層、耗時（秒）、到達 Boss 層的時間（秒，沒到達時等於耗時）、得到的經驗值、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水、打出的破綻次數。
  */
-export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0, quiz = 0.8, brk = true, blessings }) {
+export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0, quiz = 0.8, brk = true, blessings, codex }) {
   const carry = village.packForRun(ch);
-  const w = new World(ch, { area, depth, seed, potions: potions ? carry.potions : 0, scroll: 0, cures: potions ? carry.cures : 0, evo, floor, brk, blessings }, rng);
+  const w = new World(ch, { area, depth, seed, potions: potions ? carry.potions : 0, scroll: 0, cures: potions ? carry.cures : 0, evo, floor, brk, blessings, codex }, rng);
   w.aimAssist = true;
   w.autoGem = true;
   const { kind, range } = CLASSES[ch.cls].attack;
@@ -112,6 +112,7 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
   let side = 1;
   let result = null;
   let maxHit = 0;
+  let floorTime = 0;
   while (!result && w.elapsed < MAX_TIME) {
     const p = w.player;
     const input = { mx: 0, my: 0, attack: false, dodge: false, potion: p.hp < p.maxHp * 0.45, cure: p.status.stun > 0 || p.status.sleep > 0 };
@@ -166,12 +167,15 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
     w.update(DT, input);
     for (const e of w.events.splice(0)) {
       if (e.type === 'dead' || e.type === 'victory') result = e.type;
-      else if (e.type === 'stairs') w.nextFloor();
+      else if (e.type === 'stairs') {
+        w.nextFloor();
+        if (w.floorIndex >= FLOORS) floorTime = w.elapsed;
+      }
       else if (e.type === 'break') answerBreak(w, rng() < quiz);
       else if (e.type === 'hurt') maxHit = Math.max(maxHit, e.dmg / p.maxHp);
     }
   }
-  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.count : 0 };
+  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, floorTime: floorTime || w.elapsed, xp: w.loot.xp, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.count : 0 };
   village.settleRun(ch, w, result || 'recall');
   return out;
 }

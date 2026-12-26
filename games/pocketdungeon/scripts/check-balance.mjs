@@ -1,12 +1,13 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，以及求知祭壇的六種祝福與所有兩張組合。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，以及怪物研究冊的傷害加成。
 // 用法：node scripts/check-balance.mjs（不符合規格時以非 0 結束）。
 
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
-import { CLASSES, AREAS, MONSTER_POWER, AREA_KEYS, MONSTERS, BOSSES, FLOORS, MAX_LEVEL, MAX_DEPTH, CRIT_MULT, BLESSINGS } from '../src/js/pd/data.js';
+import { CLASSES, AREAS, MONSTER_POWER, AREA_KEYS, MONSTERS, BOSSES, FLOORS, MAX_LEVEL, MAX_DEPTH, CRIT_MULT, BLESSINGS, CODEX } from '../src/js/pd/data.js';
 import {
   characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext, defenceBase,
 } from '../src/js/pd/rules.js';
+import { CODEX_TYPES } from '../src/js/pd/codex.js';
 
 const problems = [];
 
@@ -323,6 +324,47 @@ const ALL = Object.keys(CLASSES);
     }
     const top = late.map((area) => [rate(rows(n, STAND, [area])), area]).sort((a, b) => b[0] - a[0])[0];
     console.log(`祝福 ${name}：前四區不閃避 ${(rate(rows(n, STAND, EARLY)) * 100).toFixed(1)}%；天空之城以後不閃避 ${(rate(rows(n, STAND, late)) * 100).toFixed(1)}%（最高${AREAS[top[1]].name} ${percent(top[0])}）、閃避九成 ${(rate(rows(n, DODGE, late)) * 100).toFixed(1)}%${notes.length ? `；${notes.join('；')}` : ''}`);
+  }
+}
+
+// 9. 怪物研究冊：15 種全部理解和完全沒有相比，和看破與破綻、求知祭壇（利刃＋守護）一起開。
+//    Boss 戰（同一組種子）必須完全相同；從第一層打完整趟時，勝率不能變低，每趟的金幣與經驗值變化在 5% 以內。
+{
+  const base = { blessings: ['blade', 'guard'], depth: 1, from: 100 };
+  const pair = (job) => [false, true].map((studied) => ({ ...base, ...job, studied }));
+  const boss = await simulateAll(AREA_KEYS.flatMap((area) => [0, 0.9].flatMap((skill) => ALL.flatMap((cls) => pair({ kind: 'boss', cls, area, skill, runs: 4 })))));
+  let same = 0;
+  for (let k = 0; k < boss.length; k += 2) {
+    const [a, b] = [boss[k], boss[k + 1]];
+    if (a.won === b.won && a.time === b.time && a.hit === b.hit) same++;
+    else problems.push(`研究冊改變了${AREAS[a.area].name}的 Boss 戰（${CLASSES[a.cls].name}）：勝 ${a.won} → ${b.won}、${a.time.toFixed(1)} → ${b.time.toFixed(1)} 秒`);
+  }
+  console.log(`研究冊 Boss 戰：${same}／${boss.length / 2} 組完全相同`);
+  /** 每個職業、每個區域的模擬趟數。 */
+  const runs = 12;
+  const early = AREA_KEYS.slice(0, 4);
+  const late = AREA_KEYS.slice(4).filter((area) => AREAS[area].monsters.some((t) => CODEX_TYPES.includes(t)));
+  for (const [name, areas] of [['前四區', early], ['後段區域', late]]) {
+    const list = await simulateAll(areas.flatMap((area) => ALL.flatMap((cls) => pair({ kind: 'loot', cls, area, skill: 0.6, runs }))));
+    /**
+     * 有或沒有研究冊時的平均：勝率、前三層耗時，以及每趟所得（先求每區平均再合計，避免高等區域的權重受勝場影響）。
+     * @param {boolean} studied 是否全部理解。
+     * @returns {{rate: number, n: number, floorTime: number, gold: number, xp: number}} 平均。
+     */
+    const sum = (studied) => {
+      const rows = list.filter((r) => r.studied === studied);
+      const won = rows.reduce((a, r) => a + r.won, 0);
+      const mean = (area, key) => rows.filter((r) => r.area === area).reduce((a, r) => a + r[key] * r.won, 0) / Math.max(1, rows.filter((r) => r.area === area).reduce((a, r) => a + r.won, 0));
+      const each = (key) => areas.map((area) => mean(area, key));
+      return { rate: won / (runs * rows.length), n: runs * rows.length, floorTime: each('floorTime').reduce((a, v) => a + v, 0) / areas.length, gold: each('gold'), xp: each('xp') };
+    };
+    const [a, b] = [sum(false), sum(true)];
+    /** 各區所得變化的平均（比例）。 */
+    const change = (key) => a[key].reduce((n, v, k) => n + b[key][k] / v - 1, 0) / areas.length;
+    console.log(`研究冊 ${name}（全部 +${CODEX.bonus * 100}%）：勝率 ${(a.rate * 100).toFixed(1)}% → ${(b.rate * 100).toFixed(1)}%；前三層 ${a.floorTime.toFixed(0)} → ${b.floorTime.toFixed(0)} 秒；金幣 ${(change('gold') * 100).toFixed(1)}%、經驗值 ${(change('xp') * 100).toFixed(1)}%`);
+    const margin = Math.max(0.03, 2 * Math.sqrt((a.rate * (1 - a.rate)) / a.n + (b.rate * (1 - b.rate)) / b.n));
+    if (b.rate < a.rate - margin) problems.push(`研究冊讓${name}變難：${percent(a.rate)} → ${percent(b.rate)}`);
+    for (const [key, label] of [['gold', '金幣'], ['xp', '經驗值']]) if (Math.abs(change(key)) > 0.05) problems.push(`研究冊讓${name}每趟的${label}變化 ${(change(key) * 100).toFixed(1)}%（應在 5% 以內）`);
   }
 }
 
