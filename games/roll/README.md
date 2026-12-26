@@ -10,9 +10,10 @@
 | `npm run levels` | 把 `levels/*.txt` 合併為 `src/js/levels-data.js`（含每關最少步數） |
 | `npm run build` | 合併關卡並建置到 `dist/` |
 | `npm run preview` | 建置並以 `dist/` 啟動，啟用 Service Worker |
-| `npm test` | 規則引擎、解題器、星等與解鎖的單元測試 |
+| `npm test` | 規則引擎、解題器、星等與解鎖、圖片素材與效果的單元測試 |
 | `npm run check:levels` | 驗證全部 80 關可過關，列出每關最少步數與狀態數 |
-| `npm run icons` | 重新產生圖示 |
+| `npm run art` | 把 `design/` 的設計圖轉成 `src/img/*.webp`（需要本機 Chrome） |
+| `npm run icons` | 由 `design/app-icon.webp` 重新產生圖示（需要本機 Chrome） |
 
 ## 規則（回合制、格子化的物理）
 
@@ -54,6 +55,31 @@ hint: 走向木箱就能推動它；把木箱推進坑裡，就能走過去。
 - 盤面寬 6～10、高 4～12，四周須為牆，恰好一個終點。
 - 關卡 id 一經發布不得更改；新增關卡只能加在章節末尾或新增章節。
 - `scripts/generate-levels.mjs` 是設計輔助：隨機產生候選盤面，以解題器篩選「可過關、物件不可或缺、用到本章機制」的關卡並自動精簡，依難度輸出供挑選。各章前幾關（介紹新物件）為手工設計。
+
+## 美術素材
+
+美術方向見 [spec.md](spec.md)「外觀」。設計圖在 `design/`，由 Codex 的圖片生成功能產生，再以 `npm run art` 轉成遊戲用的圖片；兩者都提交到版本控制，平常建置與 CI 不需要重新產生。
+
+| 設計圖 | 內容 | 產生的圖片 |
+| --- | --- | --- |
+| `hero-key` | 角色基準圖，所有姿勢與插圖都以它為準 | （不輸出） |
+| `hero-poses` | 滾滾 9 種姿勢，3 × 3 格 | `body-*`（身體）、`bun-*`（髮髻）、`hero-idle`、`hero-win`（介面用整張） |
+| `objects` | 木箱、石塊、冰塊、氣球、易碎磚、彈簧、旗子、星星 | 同名圖片 |
+| `effects` | 灰塵、水花、碎片、星光、毛線屑、彈簧圈 | `fx-*` |
+| `ui-icons` | 16 個介面圖示，4 × 4 格 | `ui-*` |
+| `wall-tiles-12`、`wall-tiles-34` | 四章的積木牆面，每章 3 × 6 塊 | `wall-*` |
+| `wall-caps-12`、`wall-caps-34` | 四章的牆頂（第 4 章由 `npm run art` 換成珊瑚色） | `cap-*` |
+| `ladder` | 梯子 | `ladder` |
+| `bg-1`～`bg-4`、`chapter-cards`、`home-hero` | 場景、章節卡、首頁插畫 | `bg-*`、`card-*`、`home` |
+| `tips` | 9 張物理小知識插圖，3 × 3 格 | `tip-*` |
+| `app-icon` | 遊戲圖示 | `src/icons/` |
+
+新增或重做素材：
+
+1. 以 `design/objects.webp`（畫角色時另加 `design/hero-key.webp`）作為參考圖，提示詞寫明「與參考圖相同風格、立體塑膠玩具、正側面、沒有外框線、光源在左上、不要文字」，不得提及任何現有遊戲、角色或畫家。
+2. 需要去背的圖指定「均勻的純洋紅色 `#FF00FF` 背景、沒有陰影」，角色是粉色，改用純藍色 `#0000FF`；每格一個物件並留白。
+3. 轉成 WebP 存到 `design/`，執行 `npm run art`，再到實際畫面檢查 320、375、768 px 寬與深色模式。
+4. 圖示有變更時執行 `npm run icons`，再到根目錄執行 `npm run icons` 更新大廳卡片。
 
 ## 原創聲明
 

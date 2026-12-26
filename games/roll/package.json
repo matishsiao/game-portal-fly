@@ -15,6 +15,7 @@
     "levels": "node scripts/build-levels.mjs",
     "check:levels": "node scripts/check-levels.mjs",
     "check:puzzles": "node scripts/check-levels.mjs",
+    "art": "node scripts/make-art.mjs",
     "icons": "node scripts/make-icons.mjs"
   }
 }
