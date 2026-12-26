@@ -68,11 +68,16 @@ for (const file of files) {
 
 const version = hash.digest('hex').slice(0, 12);
 const label = versionLabel(version);
+/** 各檔案的內容雜湊（SRI 格式），安裝時用來確認下載到的是這一版的檔案。 */
+const integrity = Object.fromEntries(
+  assets.map((url) => [url, `sha256-${createHash('sha256').update(readFileSync(join(DIST, url))).digest('base64')}`]),
+);
 const sw = readFileSync(join(SRC, 'sw.js'), 'utf8')
   .replace("const VERSION = '__VERSION__';", `const VERSION = ${JSON.stringify(version)};`)
   .replace("const LABEL = '__LABEL__';", `const LABEL = ${JSON.stringify(label)};`)
-  .replace('const ASSETS = __ASSETS__;', `const ASSETS = ${JSON.stringify(assets, null, 2)};`);
-if (sw.includes('__VERSION__') || sw.includes('__LABEL__') || sw.includes('__ASSETS__')) throw new Error('sw.js 佔位字串替換失敗');
+  .replace('const ASSETS = __ASSETS__;', `const ASSETS = ${JSON.stringify(assets, null, 2)};`)
+  .replace('const INTEGRITY = __INTEGRITY__;', `const INTEGRITY = ${JSON.stringify(integrity, null, 2)};`);
+if (sw.includes('__VERSION__') || sw.includes('__LABEL__') || sw.includes('__ASSETS__') || sw.includes('__INTEGRITY__')) throw new Error('sw.js 佔位字串替換失敗');
 writeFileSync(join(DIST, 'sw.js'), sw);
 writeFileSync(join(DIST, '.nojekyll'), '');
 

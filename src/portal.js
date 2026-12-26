@@ -622,6 +622,9 @@ async function renderGameVersion(game) {
   el.textContent = text;
 }
 
+/** 大廳一直開著時，檢查大廳與各遊戲新版本的間隔（毫秒）。 */
+const UPDATE_INTERVAL_MS = 10 * 60 * 1000;
+
 /** 上次替遊戲檢查更新的時間。 */
 let lastUpdateCheck = 0;
 
@@ -959,6 +962,11 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshView();
   });
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    checkPortalUpdate();
+    checkGameUpdates(true);
+  }, UPDATE_INTERVAL_MS);
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   setupPortalWorker();
   refreshView();

@@ -11,6 +11,7 @@ import {
 import * as store from './storage.js';
 import { LEARN_REWARD, rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
+import { watchUpdates } from './updater.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -65,7 +66,6 @@ const els = {
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
   updateBanner: $('update-banner'),
-  updateBtn: $('update-btn'),
 };
 
 /** 執行期狀態。 */
@@ -85,9 +85,7 @@ const app = {
   pregenJob: null,
   settings: store.loadSettings(),
   registration: null,
-  updateRequested: false,
   modalResolve: null,
-  lastUpdateCheck: 0,
   /** 桌面鍵盤尚未按 Enter 的數字輸入。 */
   typed: '',
   /** 已完成的算式，用來偵測新完成的算式並閃爍一次。 */
@@ -1215,23 +1213,11 @@ async function refreshOfflineStatus() {
 }
 
 /**
- * 有新版本等待啟用時顯示更新橫幅。
- * @param {ServiceWorkerRegistration} reg 註冊資訊。
+ * 是否正在作答（沒有暫停，也還沒完成）；這時先不顯示更新橫幅。
+ * @returns {boolean} 作答中為 true。
  */
-function checkWaiting(reg) {
-  els.updateBanner.hidden = !(reg.waiting && reg.active);
-}
-
-/** 使用者同意更新：存檔後啟用新版並重新載入。 */
-function applyUpdate() {
-  persist();
-  const reg = app.registration;
-  if (reg && reg.waiting) {
-    app.updateRequested = true;
-    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-  } else {
-    location.reload();
-  }
+function isPlaying() {
+  return app.screen === 'game' && !app.paused && !!app.state && !app.state.completed;
 }
 
 /** 註冊 Service Worker 並監看更新與離線狀態。 */
@@ -1248,28 +1234,14 @@ async function setupServiceWorker() {
     return;
   }
   app.registration = reg;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (app.updateRequested) location.reload();
-    else refreshOfflineStatus();
+  watchUpdates(reg, {
+    banner: els.updateBanner,
+    button: $('update-btn'),
+    busy: isPlaying,
+    beforeReload: persist,
+    onChange: refreshOfflineStatus,
   });
-  reg.addEventListener('updatefound', () => {
-    const worker = reg.installing;
-    if (!worker) return;
-    worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed') checkWaiting(reg);
-      if (worker.state === 'activated') refreshOfflineStatus();
-    });
-  });
-  checkWaiting(reg);
   refreshOfflineStatus();
-}
-
-/** 回到前景時偶爾檢查新版本（最多每小時一次，失敗不影響遊戲）。 */
-function maybeCheckUpdate() {
-  const reg = app.registration;
-  if (!reg || !navigator.onLine || Date.now() - app.lastUpdateCheck < 3600000) return;
-  app.lastUpdateCheck = Date.now();
-  reg.update().catch(() => {});
 }
 
 // ---------- 初始化 ----------
@@ -1307,7 +1279,6 @@ function bindEvents() {
   els.hintBtn.addEventListener('click', onHint);
   els.pauseBtn.addEventListener('click', pauseGame);
   els.resumeBtn.addEventListener('click', resumeGame);
-  els.updateBtn.addEventListener('click', applyUpdate);
   els.modal.addEventListener('click', (e) => {
     if (e.target === els.modal) closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
   });
@@ -1324,7 +1295,6 @@ function bindEvents() {
       if (app.screen === 'game') pauseGame();
       persist();
     } else {
-      maybeCheckUpdate();
       if (app.screen === 'home') renderHome();
     }
   });

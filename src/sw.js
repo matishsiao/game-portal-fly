@@ -1,24 +1,58 @@
 // 選單頁的 Service Worker：只快取並回應選單自己的檔案。
 // 遊戲目錄（例如 ./sudoku/）的請求一律不處理，交給各遊戲自己的 Service Worker 或網路，
 // 確保選單與各遊戲的快取、更新互不影響。
-// VERSION、LABEL 與 ASSETS 的佔位字串由 scripts/build.mjs 在建置時替換；開發模式不提供此檔。
+// VERSION、LABEL、ASSETS 與 INTEGRITY 的佔位字串由 scripts/build.mjs 在建置時替換；開發模式不提供此檔。
 
 const VERSION = '__VERSION__';
 /** 顯示用版本標籤（最後修改日期・雜湊）。 */
 const LABEL = '__LABEL__';
 const ASSETS = __ASSETS__;
+/** 各檔案的內容雜湊；下載到的內容不符（例如 CDN 還留著舊檔）就安裝失敗，不會新舊混用。 */
+const INTEGRITY = __INTEGRITY__;
 const CACHE = `portal-${VERSION}`;
 const OWN_URLS = new Set(ASSETS.map((url) => new URL(url, self.registration.scope).href));
 const ROOT = self.registration.scope;
+
+/**
+ * 確認快取裡的檔案內容與這一版相同。
+ * @param {Response} response 快取的回應。
+ * @param {string} url 檔案路徑（ASSETS 的項目）。
+ * @returns {Promise<boolean>} 雜湊相同時為 true。
+ */
+async function isCurrent(response, url) {
+  const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  return `sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}` === INTEGRITY[url];
+}
+
+/**
+ * 準備新版的快取：舊版快取裡內容完全相同的檔案直接沿用，其餘重新下載並核對雜湊；任何一個失敗即失敗。
+ */
+async function fillCache() {
+  const cache = await caches.open(CACHE);
+  const names = (await caches.keys()).filter((key) => key.startsWith('portal-'));
+  const stored = await Promise.all(names.map((name) => caches.open(name)));
+  const missing = [];
+  await Promise.all(
+    ASSETS.map(async (url) => {
+      for (const old of stored) {
+        const response = await old.match(url);
+        if (response && (await isCurrent(response.clone(), url))) {
+          await cache.put(url, response);
+          return;
+        }
+      }
+      missing.push(url);
+    }),
+  );
+  await cache.addAll(missing.map((url) => new Request(url, { cache: 'reload', integrity: INTEGRITY[url] })));
+}
 
 /**
  * 安裝：下載選單所有資源；任何一個失敗即安裝失敗，舊版繼續運作。
  * @param {ExtendableEvent} event 安裝事件。
  */
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })))),
-  );
+  event.waitUntil(fillCache());
   self.skipWaiting();
 });
 
