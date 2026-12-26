@@ -93,6 +93,9 @@ function explore(w) {
   if (goal && !w.setMoveTarget(goal.x, goal.y)) w.setMoveTarget(Math.floor(goal.x) + 0.5, Math.floor(goal.y) + 0.5);
 }
 
+/** 開啟 unstick 時，站在原地又沒打到怪物多久（秒）就換個位置，以及每次走多久（秒）。 */
+const [STUCK_TIME, NUDGE_TIME] = [4, 0.8];
+
 /** 自動玩家在一間機關房最多花多少秒，超過就照一般方式打。 */
 const ROOM_TIME = 14;
 
@@ -142,12 +145,12 @@ function playElements(w, mode, st, ranged, range) {
 /**
  * 玩完一趟探險並結算（角色會像真正玩過一樣得到經驗與所得）。
  * @param {object} ch 角色（會被修改）。
- * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number, quiz?: number, brk?: boolean, blessings?: string[], codex?: object, elem?: false | 'skip' | 'use' | 'misuse', roomOnly?: boolean}} opts
- *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）、破綻題目的答對率、是否開啟看破與破綻（false 為加入之前的規則）、一開始就有的祝福（自動玩家不去祭壇）、怪物研究冊（省略時沒有加成）、元素機關房（false 為加入之前的規則；skip 不理它，只會不小心打到；use 會用而且預測正確；misuse 站在水裡亂敲、預測都錯）、是否只打一間機關房（從房間門口開始，只留房裡的怪物，全部打倒就結束）。
+ * @param {{area: string, depth: number, evo?: boolean, skill: number, seed: number, rng: () => number, potions?: boolean, floor?: number, quiz?: number, brk?: boolean, blessings?: string[], codex?: object, elem?: false | 'skip' | 'use' | 'misuse', roomOnly?: boolean, unstick?: boolean}} opts
+ *   區域、深度、是否進化 Boss、注意到預警的機率（0 為完全不閃避）、地圖種子、亂數、是否喝藥水、從第幾層開始（3 為直接打 Boss）、破綻題目的答對率、是否開啟看破與破綻（false 為加入之前的規則）、一開始就有的祝福（自動玩家不去祭壇）、怪物研究冊（省略時沒有加成）、元素機關房（false 為加入之前的規則；skip 不理它，只會不小心打到；use 會用而且預測正確；misuse 站在水裡亂敲、預測都錯）、是否只打一間機關房（從房間門口開始，只留房裡的怪物，全部打倒就結束）、是否在走位卡住時隨機換個位置（預設否，讓原有檢查的模擬維持不變；否則有些趟會站著不動到時間用完，不是真的打不過）。
  * @returns {{result: 'victory' | 'dead' | 'timeout' | 'cleared', floor: number, time: number, floorTime: number, xp: number, taken: number, maxHit: number, potions: number, breaks: number, shocks: number, self: number, rooms: number}}
  *   結果、結束時的樓層、耗時（秒）、到達 Boss 層的時間（秒，沒到達時等於耗時）、得到的經驗值、受到的傷害與最大單次傷害（最大 HP 的比例）、喝掉的藥水、打出的破綻次數、導電電到的怪物數、自己被電的次數、遇到的機關房數。
  */
-export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0, quiz = 0.8, brk = true, blessings, codex, elem = 'skip', roomOnly = false }) {
+export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potions = true, floor = 0, quiz = 0.8, brk = true, blessings, codex, elem = 'skip', roomOnly = false, unstick = false }) {
   const carry = village.packForRun(ch);
   const w = new World(ch, { area, depth, seed, potions: potions ? carry.potions : 0, scroll: 0, cures: potions ? carry.cures : 0, evo, floor, brk, blessings, codex, elem: elem !== false }, rng);
   w.aimAssist = true;
@@ -164,6 +167,8 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
   let self = 0;
   let rooms = elementRoom(w) ? 1 : 0;
   let room = { t: 0 };
+  /** 上次有進展的時間、位置與怪物總血量，以及正在換位置的方向與結束時間。 */
+  const still = { t: 0, x: w.player.x, y: w.player.y, hp: 0, until: 0, mx: 0, my: 0 };
   if (roomOnly) {
     while (!elementRoom(w) && w.floorIndex < FLOORS - 1) w.nextFloor();
     const e = elementRoom(w);
@@ -236,6 +241,20 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
       // 路徑走完但還差一點時，直接走向旁邊的掉落物。
       const near = [...w.pickups, ...w.chests.filter((x) => !x.opened)].find((o) => dist(p, o) < 1.5);
       if (near) [input.mx, input.my] = [near.x - p.x, near.y - p.y];
+    }
+    if (unstick) {
+      const hp = w.monsters.reduce((a, o) => a + o.hp, 0);
+      if (Math.hypot(p.x - still.x, p.y - still.y) > 1 || hp < still.hp - 0.5) Object.assign(still, { t: w.elapsed, x: p.x, y: p.y, hp });
+      still.hp = Math.max(still.hp, hp);
+      if (w.elapsed - still.t > STUCK_TIME) {
+        const angle = rng() * Math.PI * 2;
+        Object.assign(still, { t: w.elapsed, until: w.elapsed + NUDGE_TIME, mx: Math.cos(angle), my: Math.sin(angle) });
+      }
+      if (w.elapsed < still.until && !danger) {
+        [input.mx, input.my] = [still.mx, still.my];
+        p.path = [];
+        think = 0;
+      }
     }
     w.update(DT, input);
     if (roomOnly && !w.monsters.length) result = 'cleared';
