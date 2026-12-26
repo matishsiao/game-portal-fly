@@ -131,7 +131,7 @@ function encodePng(rgb, size) {
 const art = await openArt(['app-icon']);
 mkdirSync(OUT, { recursive: true });
 /** 一般圖示裁掉外圍，讓滾滾大一點；maskable 用整張圖，主角在安全區內。 */
-const TIGHT = '[110, 85, 1010, 1010]';
+const TIGHT = '[96, 0, 1062, 1062]';
 /** 圖示：[檔名, 邊長, 來源範圍]。 */
 const ICONS = [['icon-192', 192, TIGHT], ['icon-512', 512, TIGHT], ['icon-maskable-512', 512, '[0, 0, 1254, 1254]'], ['apple-touch-icon', 180, TIGHT]];
 for (const [name, size, src] of ICONS) {

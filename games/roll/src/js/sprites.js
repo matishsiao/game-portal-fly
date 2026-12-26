@@ -3,15 +3,21 @@
 /** 滾滾在盤面上會用到的姿勢。 */
 export const POSES = ['idle', 'step-a', 'step-b', 'push', 'fall', 'land', 'win', 'dizzy', 'climb'];
 
+/** 各姿勢髮髻晃動時的轉軸（畫面框的百分比 [x, y]），由 make-art.mjs 印出的數值而來。 */
+export const BUN_ORIGIN = {
+  idle: [49, 37], 'step-a': [45, 40], 'step-b': [42, 41], push: [34, 52], fall: [45, 35],
+  land: [48, 56], win: [46, 36], dizzy: [63, 53], climb: [51, 37],
+};
+
 /** 物件代碼對應的圖片。 */
 export const OBJECT_IMAGE = { B: 'box', S: 'stone', I: 'ice', O: 'balloon' };
 
 /** 盤面會用到、進入關卡前先解碼的圖片。 */
 const BOARD_IMAGES = [
-  ...POSES.map((p) => `hero-${p}`),
+  ...POSES.flatMap((p) => [`body-${p}`, `bun-${p}`]),
   ...Object.values(OBJECT_IMAGE),
-  'ladder', 'goal', 'crumble', 'spring', 'water',
-  'fx-dust', 'fx-splash', 'fx-drop', 'fx-shard-1', 'fx-shard-2', 'fx-shard-3', 'fx-sparkle', 'fx-leaf', 'fx-ring',
+  'ladder', 'goal', 'crumble', 'spring',
+  'fx-dust', 'fx-splash', 'fx-drop', 'fx-shard-1', 'fx-shard-2', 'fx-shard-3', 'fx-sparkle', 'fx-yarn', 'fx-ring',
 ];
 
 const cache = new Map();

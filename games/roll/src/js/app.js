@@ -1,10 +1,10 @@
 // 主程式：首頁、關卡列表、遊戲畫面、盤面繪製與動畫、操作、提示、星等與解鎖、物理小知識、計時、離線狀態。
 
-import { initialState, applyMove, T } from './engine.js';
+import { initialState, applyMove, terrainAt, T } from './engine.js';
 import { walkPath, solve } from './solver.js';
 import { CHAPTERS, LEVELS } from './levels-data.js';
-import { img, loadImage, preloadBoardImages, OBJECT_IMAGE, POSES } from './sprites.js';
-import { paintBack, paintWater, loadBoardArt } from './boardArt.js';
+import { img, loadImage, preloadBoardImages, OBJECT_IMAGE, POSES, BUN_ORIGIN } from './sprites.js';
+import { framePad, paintBack, paintWater, loadBoardArt } from './boardArt.js';
 import { effectsFor, playEffect } from './effects.js';
 import { TIPS, tipsForLevel } from './tips.js';
 import * as store from './storage.js';
@@ -629,13 +629,19 @@ function buildBoard() {
   board.style.width = `${cell * s.w}px`;
   board.style.height = `${cell * s.h}px`;
   board.style.setProperty('--cell', `${cell}px`);
+  // 扁的關卡：多出來的高度用積木塔與底座補上，盤面的格子與點選位置都不變。
+  const pad = framePad(s.w, Math.floor((wrap.height - 6) / cell - s.h));
+  board.style.margin = `${pad.top * cell}px 0 ${pad.bottom * cell}px`;
+  const room = document.createElement('div');
+  room.className = 'board-room';
+  board.appendChild(room);
   const back = document.createElement('canvas');
   back.className = 'board-back';
   board.appendChild(back);
   const terrainEls = s.terrain.map((t, i) => {
     if (t !== T.LADDER && t !== T.GOAL && t !== T.CRUMBLE && t !== T.SPRING) return null;
     const d = document.createElement('div');
-    d.className = 'cell';
+    d.className = `cell${t === T.GOAL || t === T.SPRING ? ' shaded' : ''}`;
     d.style.cssText = `left:${(i % s.w) * cell}px;top:${Math.floor(i / s.w) * cell}px;width:${cell}px;height:${cell}px`;
     paintTerrain(d, t);
     board.appendChild(d);
@@ -652,7 +658,7 @@ function buildBoard() {
   const player = document.createElement('div');
   player.className = 'entity player';
   player.style.width = player.style.height = `${cell}px`;
-  player.innerHTML = `<div class="ball">${POSES.map((p) => img(`hero-${p}`)).join('')}</div>`;
+  player.innerHTML = `<div class="ball"><div class="layer">${POSES.map((p) => img(`body-${p}`)).join('')}</div><div class="layer">${POSES.map((p) => img(`bun-${p}`)).join('')}</div></div>`;
   board.appendChild(player);
   const water = document.createElement('canvas');
   water.className = 'board-water';
@@ -661,14 +667,18 @@ function buildBoard() {
   fx.className = 'board-fx';
   board.appendChild(fx);
   const ball = player.firstElementChild;
-  const view = { terrainEls, objectEls, player, ball, fx, pose: '', poseEls: Object.fromEntries(POSES.map((p, i) => [p, ball.children[i]])), landTimer: 0, terrain: s.terrain.slice() };
+  const [body, bun] = ball.children;
+  const view = {
+    terrainEls, objectEls, player, ball, bun, fx, pose: '', poseEls: Object.fromEntries(POSES.map((p, i) => [p, [body.children[i], bun.children[i]]])),
+    landTimer: 0, swing: null, settle: null, terrain: s.terrain.slice(),
+  };
   app.view = view;
   // 圖片通常已經載入；第一次進入這一章時先用底色，載入後立刻補上材質。
-  paintBack(back, s, cell, chapter, app.boardArt && app.boardArt.chapter === chapter ? app.boardArt : {});
+  paintBack(back, s, cell, chapter, app.boardArt && app.boardArt.chapter === chapter ? app.boardArt : {}, pad);
   if (!app.boardArt || app.boardArt.chapter !== chapter) {
     loadBoardArt(loadImage, chapter).then((art) => {
       app.boardArt = { ...art, chapter };
-      if (app.view === view) paintBack(back, s, cell, chapter, art);
+      if (app.view === view) paintBack(back, s, cell, chapter, art, pad);
     });
   }
 }
@@ -690,8 +700,9 @@ function paintTerrain(d, t) {
 function setPose(pose) {
   const v = app.view;
   if (!v || v.pose === pose) return;
-  if (v.pose) v.poseEls[v.pose].classList.remove('on');
-  v.poseEls[pose].classList.add('on');
+  if (v.pose) v.poseEls[v.pose].forEach((el) => el.classList.remove('on'));
+  v.poseEls[pose].forEach((el) => el.classList.add('on'));
+  v.bun.style.transformOrigin = BUN_ORIGIN[pose].map((n) => `${n}%`).join(' ');
   v.pose = pose;
 }
 
@@ -708,6 +719,51 @@ function restPose(s) {
   return 'idle';
 }
 
+/** 髮髻的慣性晃動：[關鍵影格, 毫秒]；每次操作只播一次。負角度為往後甩（往左走時整隻翻轉，方向仍正確）。 */
+const BUN_SWING = {
+  step: [['rotate(0deg)', 'rotate(-8deg)', 'rotate(5deg)', 'rotate(-2deg)', 'rotate(0deg)'], 420],
+  push: [['rotate(0deg)', 'rotate(-5deg)', 'rotate(3deg)', 'rotate(0deg)'], 380],
+  air: [['scale(1, 1)', 'scale(0.94, 1.14)', 'scale(1, 1)'], 360],
+  land: [['scale(1.08, 0.78)', 'scale(0.94, 1.14)', 'scale(1.03, 0.95)', 'scale(1, 1)'], 380],
+  win: [['rotate(0deg)', 'rotate(-9deg)', 'rotate(8deg)', 'rotate(-5deg)', 'rotate(0deg)'], 620],
+};
+
+/**
+ * 讓髮髻晃一下；新的晃動會取代還沒播完的。
+ * @param {keyof typeof BUN_SWING} kind 種類。
+ */
+function swingBun(kind) {
+  const v = app.view;
+  if (!v || reducedMotion()) return;
+  if (v.swing) v.swing.cancel();
+  const [frames, duration] = BUN_SWING[kind];
+  v.swing = v.bun.animate(frames.map((transform) => ({ transform })), { duration, easing: 'ease-out' });
+}
+
+/**
+ * 停下來時身體的壓扁與回彈，表現毛線球的重量；下一次操作會取代它。
+ * @param {string[]} shapes 依序的 transform（不含面向）。
+ * @param {number} duration 毫秒。
+ */
+function settleBall(shapes, duration) {
+  const v = app.view;
+  if (!v || reducedMotion()) return;
+  if (v.settle) v.settle.cancel();
+  v.settle = v.ball.animate(shapes.map((t) => ({ transform: faceTransform(t) })), { duration, easing: 'ease-out' });
+}
+
+/**
+ * 判斷一個位置腳下是否踩著東西，決定要不要畫接觸陰影。
+ * @param {object} s 狀態。
+ * @param {{x: number, y: number}} p 位置。
+ * @returns {boolean} 踩著牆、易碎磚、彈簧或物件時為 true；在水裡或騰空為 false。
+ */
+function onGround(s, p) {
+  if (terrainAt(s, p.x, p.y) === T.WATER) return false;
+  const t = terrainAt(s, p.x, p.y + 1);
+  return t === T.WALL || t === T.CRUMBLE || t === T.SPRING || s.objects.some((o) => o.x === p.x && o.y === p.y + 1);
+}
+
 /**
  * 依狀態更新角色與物件的位置、已碎裂的易碎磚。
  * @param {object} s 狀態。
@@ -718,8 +774,11 @@ function renderEntities(s) {
   const c = app.cell;
   s.objects.forEach((o, i) => {
     const el = v.objectEls[i];
-    if (el) el.style.transform = `translate(${o.x * c}px, ${o.y * c}px)`;
+    if (!el) return;
+    el.style.transform = `translate(${o.x * c}px, ${o.y * c}px)`;
+    el.classList.toggle('shaded', o.type !== 'O' && onGround(s, o));
   });
+  v.player.classList.toggle('shaded', !s.hover && !s.dead && onGround(s, s.player));
   v.player.style.transform = `translate(${s.player.x * c}px, ${s.player.y * c}px)`;
   v.ball.style.transform = faceTransform();
   clearTimeout(v.landTimer);
@@ -889,15 +948,24 @@ function animateMove(prev, frames, final) {
   };
   prev.objects.forEach((o, i) => play(v.objectEls[i], seq.map((st) => `translate(${st.objects[i].x * c}px, ${st.objects[i].y * c}px)`)));
   play(v.player, seq.map((st) => `translate(${st.player.x * c}px, ${st.player.y * c}px)`));
+  // 會離開地面的角色與物件先收起接觸陰影，停下來時再依最終位置決定。
+  prev.objects.forEach((o, i) => {
+    if (v.objectEls[i] && seq.some((st) => st.objects[i].y !== o.y)) v.objectEls[i].classList.remove('shaded');
+  });
+  if (seq.some((st) => st.player.y !== prev.player.y)) v.player.classList.remove('shaded');
+  if (v.settle) v.settle.cancel();
   v.ball.style.transform = faceTransform();
+  const pushed = prev.objects.some((o, i) => frames[0].objects[i].x !== o.x);
   if (frames[0].player.x !== prev.player.x || frames[0].player.y !== prev.player.y) {
-    // 走路或爬梯時輕輕跳一下，並往前傾；整顆轉動會讓臉上下顛倒，所以用左右擺動表現滾動感。
-    const lean = app.climbing ? (app.stride % 2 ? 5 : -5) : 9;
+    // 走路或爬梯時輕輕跳一下並往前傾，推東西時改成貼著往前擠；整顆轉動會讓臉上下顛倒，所以用擺動表現滾動感。
+    const lean = app.climbing ? (app.stride % 2 ? 5 : -5) : 8;
+    const middle = pushed ? 'translateX(3%) scale(0.92, 1.05)' : `translateY(-11%) rotate(${lean}deg) scale(0.96, 1.05)`;
+    swingBun(pushed ? 'push' : 'step');
     animations.push(
       v.ball.animate(
         [
           { transform: faceTransform('translateY(0)') },
-          { transform: faceTransform(`translateY(-11%) rotate(${lean}deg) scale(0.97, 1.04)`), offset: 0.45 },
+          { transform: faceTransform(middle), offset: 0.45 },
           { transform: faceTransform('translateY(0)') },
         ],
         { duration: durations[0], easing: 'ease-out' },
@@ -906,12 +974,16 @@ function animateMove(prev, frames, final) {
   }
   const timers = [];
   clearTimeout(v.landTimer);
-  const pushed = prev.objects.some((o, i) => frames[0].objects[i].x !== o.x);
   if (app.climbing && !prev.hover) setPose('climb');
   else if (frames[0].player.x !== prev.player.x) setPose(pushed ? 'push' : app.stride % 2 ? 'step-a' : 'step-b');
   // 離開地面（掉落、被彈起或被氣球帶起）時換成騰空的姿勢。
   const air = seq.findIndex((st, i) => i > 1 && st.player.y !== seq[i - 1].player.y);
-  if (air > 0) timers.push(setTimeout(setPose, times[air - 1], 'fall'));
+  if (air > 0) {
+    timers.push(setTimeout(() => {
+      setPose('fall');
+      swingBun('air');
+    }, times[air - 1]));
+  }
   const effects = effectsFor(prev, frames, final);
   effects.forEach((e) => timers.push(setTimeout(showEffect, times[e.frame + 1], e)));
   frames.forEach((f, i) => {
@@ -919,7 +991,8 @@ function animateMove(prev, frames, final) {
     if (f.terrain.some((t, k) => t !== before.terrain[k])) timers.push(setTimeout(() => renderTerrain(f), times[i + 1]));
   });
   const fell = final.player.y > prev.player.y && !final.hover;
-  const anim = { animations, timers, final, fell, effects };
+  const walked = final.player.x !== prev.player.x;
+  const anim = { animations, timers, final, fell, walked, effects };
   app.anim = anim;
   if (!animations.length) {
     finishAnim(anim);
@@ -929,7 +1002,7 @@ function animateMove(prev, frames, final) {
 }
 
 /**
- * 結束一段動畫：套用最終位置並移除動畫；落地時讓滾滾輕微壓扁再彈回。
+ * 結束一段動畫：套用最終位置並移除動畫；落地時讓滾滾壓扁再彈回，走完停下時也有一點點，過關時開心地跳一下。
  * @param {object} anim 動畫紀錄。
  */
 function finishAnim(anim) {
@@ -942,15 +1015,18 @@ function finishAnim(anim) {
   if (!v || reducedMotion()) return;
   // 最後一個影格的效果（落地、入水、過關）與動畫同時結束，還沒播的在這裡補上。
   anim.effects.forEach(showEffect);
-  if (!anim.fell || anim.final.dead) return;
-  if (!anim.final.won) {
+  if (anim.final.dead) return;
+  if (anim.final.won) {
+    settleBall(['scale(1.08, 0.88)', 'translateY(-26%) scale(0.95, 1.07)', 'scale(1.06, 0.92)', 'scale(1, 1)'], 440);
+    swingBun('win');
+  } else if (anim.fell) {
     setPose('land');
     v.landTimer = setTimeout(() => setPose(restPose(anim.final)), LAND_POSE_MS);
+    settleBall(['scale(1.08, 0.9)', 'scale(0.96, 1.06)', 'scale(1, 1)'], 300);
+    swingBun('land');
+  } else if (anim.walked && !app.queue.length) {
+    settleBall(['scale(1.05, 0.94)', 'scale(0.98, 1.02)', 'scale(1, 1)'], 200);
   }
-  v.ball.animate(
-    [{ transform: faceTransform('scale(1, 1)') }, { transform: faceTransform('scale(1.08, 0.92)') }, { transform: faceTransform('scale(1, 1)') }],
-    { duration: 170, easing: 'ease-out' },
-  );
 }
 
 /**
@@ -1152,10 +1228,10 @@ function resumeGame() {
 
 // ---------- 過關 ----------
 
-/** 過關畫面中向外灑開一次的星光與葉子：[圖片, 水平 px, 垂直 px, 大小 px, 角度, 延遲毫秒]。 */
+/** 過關畫面中向外灑開一次的星光與毛線：[圖片, 水平 px, 垂直 px, 大小 px, 角度, 延遲毫秒]。 */
 const WIN_BITS = [
-  ['fx-leaf', -122, -22, 32, -40, 60], ['fx-sparkle', -92, -66, 28, 0, 0], ['fx-leaf', -106, 40, 26, 200, 140], ['fx-sparkle', 94, -62, 34, 20, 40],
-  ['fx-leaf', 124, -14, 30, 60, 110], ['fx-sparkle', 108, 44, 24, 0, 170],
+  ['fx-yarn', -122, -22, 32, -40, 60], ['fx-sparkle', -92, -66, 28, 0, 0], ['fx-yarn', -106, 40, 26, 200, 140], ['fx-sparkle', 94, -62, 34, 20, 40],
+  ['fx-yarn', 124, -14, 30, 60, 110], ['fx-sparkle', 108, 44, 24, 0, 170],
 ].map(([name, x, y, size, turn, delay]) => img(name, 'win-bit').replace('<img', `<img style="--x:${x}px;--y:${y}px;--turn:${turn}deg;width:${size}px;animation-delay:${delay}ms"`)).join('');
 
 /** 過關：計算星數、更新進度與統計、清除存檔並顯示結果。 */
