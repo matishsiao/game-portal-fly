@@ -10,8 +10,8 @@ import {
 import { CODEX_TYPES } from '../src/js/pd/codex.js';
 import { gearedCharacter } from './bot.mjs';
 
-/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）、沒學技能（第 11 項）。 */
-const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements', 'skills'];
+/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）、沒學技能（第 11 項，區域分成兩半，盾牌在第一半）。 */
+const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements', 'skills-1', 'skills-2'];
 /** 這次只執行哪一部分；省略時為全部。 */
 const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (PART !== null && !PARTS.includes(PART)) {
@@ -447,7 +447,7 @@ if (wants('elements')) {
 // 11. 沒學技能：六種職業在每一區同等級、同裝備（精良 +2，能拿盾牌的都拿），比較從沒打開過技能頁（none）與學好技能（good）的角色，從第一層打完整趟。
 //     學好技能的每個職業在每一區都要過得去；前四區沒學技能也要過得去；學好技能不能比沒學差（「技能還沒用」的提醒說的是真的）。
 //     天空之城以後沒學技能的勝率只列出、不設底線：現況多數近戰職業接近 0%，照實顯示。另外在冰晶要塞單獨看盾牌的影響。
-if (wants('skills')) {
+if (wants('skills-1') || wants('skills-2')) {
   /** 每個職業、每個區域的趟數；低於底線時用更多趟數重打一次再判定，避免抽樣誤差誤判。 */
   const [RUNS, RETRY] = [20, 120];
   /** 閃開六成的預警；看盾牌時只閃開兩成（挨打較多，盾牌才有差別）。 */
@@ -474,12 +474,15 @@ if (wants('skills')) {
    * @returns {number} 勝率。
    */
   const rate = (rows) => rows.reduce((a, r) => a + r.won, 0) / rows.reduce((a, r) => a + r.runs, 0);
+  // 分成兩半時各跑一半的區域（交錯分配，兩邊耗時接近）；盾牌只在第一半跑一次。
+  const half = PART === 'skills-1' ? 0 : PART === 'skills-2' ? 1 : -1;
+  const mine = AREA_KEYS.filter((_, k) => half < 0 || k % 2 === half);
   const holders = ALL.filter((cls) => gearedCharacter(cls, 17, 1, 2).equipped.offhand);
-  const shieldJobs = ['none', 'good'].flatMap((learn) => [false, true].flatMap((shield) => holders.flatMap((cls) => jobs(learn, 'hard', cls, 40, { skill: FEW, shield, part: 'shield' }))));
-  const all = await simulateAll([...AREA_KEYS.flatMap((area) => ['none', 'good'].flatMap((learn) => ALL.flatMap((cls) => jobs(learn, area, cls, RUNS)))), ...shieldJobs]);
+  const shieldJobs = half === 1 ? [] : ['none', 'good'].flatMap((learn) => [false, true].flatMap((shield) => holders.flatMap((cls) => jobs(learn, 'hard', cls, 40, { skill: FEW, shield, part: 'shield' }))));
+  const all = await simulateAll([...mine.flatMap((area) => ['none', 'good'].flatMap((learn) => ALL.flatMap((cls) => jobs(learn, area, cls, RUNS)))), ...shieldJobs]);
   const list = all.filter((r) => r.part !== 'shield');
   const stuck = [];
-  for (const area of AREA_KEYS) {
+  for (const area of mine) {
     const pick = (learn, cls) => list.filter((r) => r.area === area && r.learn === learn && (!cls || r.cls === cls));
     for (const [learn, limit] of Object.entries(LIMIT)) {
       if (learn === 'none' && !EARLY.includes(area)) continue;
@@ -502,10 +505,13 @@ if (wants('skills')) {
     console.log(`沒學 → 學好技能 ${AREAS[area].name}：平均 ${percent(none)} → ${percent(good)}；${ALL.map((cls) => `${CLASSES[cls].name} ${percent(rate(pick('none', cls)))} → ${percent(rate(pick('good', cls)))}`).join('、')}`);
   }
   if (stuck.length) console.log(`沒學技能幾乎過不了（勝率 ${percent(STUCK)} 以下，只列出、不算不通過）：${stuck.join('、')}`);
-  const shield = (learn, on) => rate(all.filter((r) => r.part === 'shield' && r.learn === learn && r.shield === on));
-  console.log(`盾牌 冰晶要塞（${holders.map((cls) => CLASSES[cls].name).join('、')}，只閃開兩成）：沒學技能 無盾 ${percent(shield('none', false))}、有盾 ${percent(shield('none', true))}；學好技能 無盾 ${percent(shield('good', false))}、有盾 ${percent(shield('good', true))}`);
-  if (shield('good', false) < 0.6) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 60%`);
-  for (const learn of ['none', 'good']) if (shield(learn, true) < shield(learn, false) - 0.1) problems.push('冰晶要塞拿盾牌的勝率反而比沒拿低');
+  if (shieldJobs.length) {
+    /** 盾牌比較的勝率：技能的學習程度、有沒有拿盾牌。 */
+    const shield = (learn, on) => rate(all.filter((r) => r.part === 'shield' && r.learn === learn && r.shield === on));
+    console.log(`盾牌 冰晶要塞（${holders.map((cls) => CLASSES[cls].name).join('、')}，只閃開兩成）：沒學技能 無盾 ${percent(shield('none', false))}、有盾 ${percent(shield('none', true))}；學好技能 無盾 ${percent(shield('good', false))}、有盾 ${percent(shield('good', true))}`);
+    if (shield('good', false) < 0.6) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 60%`);
+    for (const learn of ['none', 'good']) if (shield(learn, true) < shield(learn, false) - 0.1) problems.push('冰晶要塞拿盾牌的勝率反而比沒拿低');
+  }
 }
 
 if (problems.length) {
