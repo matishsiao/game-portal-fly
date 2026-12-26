@@ -3,7 +3,9 @@
 import { initialState, applyMove, T } from './engine.js';
 import { walkPath, solve } from './solver.js';
 import { CHAPTERS, LEVELS } from './levels-data.js';
-import { SPRITES } from './sprites.js';
+import { img, loadImage, preloadBoardImages, OBJECT_IMAGE, POSES } from './sprites.js';
+import { paintBack, paintWater, loadBoardArt } from './boardArt.js';
+import { effectsFor, playEffect } from './effects.js';
 import { TIPS, tipsForLevel } from './tips.js';
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
@@ -21,6 +23,10 @@ const SWIPE_MIN = 28;
 const MESSAGE_MS = 2500;
 /** 提示求解逾時。 */
 const HINT_TIMEOUT = 10000;
+/** 落地後維持壓扁姿勢的時間（毫秒）。 */
+const LAND_POSE_MS = 190;
+/** 走到旗子後，先看滾滾開心一下再顯示過關畫面的時間（毫秒）；減少動態效果時縮短。 */
+const WIN_PAUSE_MS = 480;
 /** 操作箭頭符號。 */
 const ARROW = { L: '←', R: '→', U: '↑', D: '↓' };
 
@@ -98,6 +104,8 @@ const app = {
   view: null,
   lastMoveAt: 0,
   facing: 'R',
+  stride: 0,
+  climbing: false,
   message: '',
   messageKind: '',
   messageTimer: 0,
@@ -229,14 +237,16 @@ function cycleTheme() {
  * 開啟對話框並等待使用者選擇。
  * @param {object} options 選項。
  * @param {string} options.title 標題。
+ * @param {string} [options.className] 對話框的樣式類別。
  * @param {string} [options.html] 內容 HTML（僅限程式內建字串）。
  * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 時的回傳值。
  * @returns {Promise<any>} 選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, className = '', html = '', menu = [], actions = [], dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalTitle.parentElement.className = `dialog${className ? ` ${className}` : ''}`;
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
@@ -311,8 +321,8 @@ async function confirmDialog(title, text, okLabel) {
 function showTip(tip, okLabel = '知道了') {
   return openModal({
     title: `物理小知識：${tip.title}`,
-    html: `<div class="tip-card"><div class="tip-art">${SPRITES[tip.sprite]}</div><div><p>${tip.text}</p></div></div>
-      <p class="tip-example">生活例子：${tip.example}</p>`,
+    html: `<div class="tip-art">${img(`tip-${tip.key}`)}</div><p>${tip.text}</p>
+      <p class="tip-example"><b>生活例子</b>${tip.example}</p>`,
     actions: [{ label: okLabel, value: true, className: 'primary' }],
     dismissValue: true,
   });
@@ -371,8 +381,9 @@ function setScreen(name) {
   els.home.hidden = name !== 'home';
   els.chapter.hidden = name !== 'chapter';
   els.game.hidden = name !== 'game';
-  // 關卡列表與遊戲畫面使用明亮的天空、白雲與山丘背景。
+  // 關卡列表與遊戲畫面使用該章的場景背景。
   document.body.dataset.screen = name;
+  document.body.dataset.chapter = String(name === 'game' && app.level ? app.level.chapter : app.chapter);
   window.scrollTo(0, 0);
 }
 
@@ -429,18 +440,20 @@ function renderHome() {
   for (const ch of CHAPTERS) {
     const sum = chapterSummary(ch.chapter, progress);
     const unlocked = chapterUnlocked(ch.chapter, progress);
-    const icon = { 1: 'box', 2: 'water', 3: 'ice', 4: 'spring' }[ch.chapter];
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `chapter-card${unlocked ? '' : ' locked'}`;
-    b.innerHTML = `<span class="chapter-icon">${SPRITES[icon]}</span>
+    b.dataset.chapter = String(ch.chapter);
+    b.innerHTML = `${img(`card-${ch.chapter}`, 'chapter-art')}
       <span class="chapter-text">
         <span class="chapter-label">第 ${ch.chapter} 章</span>
         <span class="chapter-name">${ch.title}</span>
-        <span class="chapter-sub">${unlocked ? `已過關 ${sum.cleared} / ${sum.total}` : `🔒 通過第 ${ch.chapter - 1} 章第 15 關後解鎖`}</span>
-        <span class="progress-bar"><span style="width:${(sum.cleared / sum.total) * 100}%"></span></span>
+        ${unlocked
+    ? `<span class="chapter-sub">過關 ${sum.cleared}/${sum.total}<span class="chapter-stars">${img('star')}${sum.stars}/${sum.max}</span></span>
+        <span class="progress-bar"><span style="width:${(sum.cleared / sum.total) * 100}%"></span></span>`
+    : `<span class="chapter-sub">通過第 ${ch.chapter - 1} 章第 15 關後解鎖</span>`}
       </span>
-      <span class="chapter-stars">★ ${sum.stars}/${sum.max}</span>`;
+      ${unlocked ? '' : img('ui-lock', 'chapter-lock')}`;
     b.addEventListener('click', () => {
       if (!unlocked) {
         openModal({ title: '尚未解鎖', html: `<p>通過第 ${ch.chapter - 1} 章第 15 關後，就能進入第 ${ch.chapter} 章。</p>`, actions: [{ label: '好', value: null, className: 'primary' }] });
@@ -467,10 +480,11 @@ function renderChapter() {
   const info = chapterInfo(app.chapter);
   const sum = chapterSummary(app.chapter, progress);
   els.chapterTitle.textContent = `第 ${info.chapter} 章`;
-  els.chapterStars.textContent = `★ ${sum.stars}/${sum.max}`;
+  els.chapterStars.innerHTML = `${img('star')}${sum.stars}/${sum.max}`;
   els.chapterTheme.textContent = `${info.title}・已過關 ${sum.cleared} / ${sum.total}`;
   els.levelGrid.innerHTML = '';
   const saved = store.loadSave((id) => levelIndex.has(id));
+  let nextShown = false;
   for (const level of chapterLevels(app.chapter)) {
     const unlocked = levelUnlocked(level, progress);
     const p = progress[level.id];
@@ -480,7 +494,13 @@ function renderChapter() {
     const state = !unlocked ? ' locked' : p ? (p.stars === 3 ? ' cleared perfect' : ' cleared') : ' open';
     b.className = `level-btn${state}${current ? ' current' : ''}`;
     const num = Number(level.id.split('-')[1]);
-    b.innerHTML = unlocked ? `${num}<small>${p ? '★'.repeat(p.stars) + '☆'.repeat(3 - p.stars) : '☆☆☆'}</small>` : `🔒<small>${num}</small>`;
+    // 滾滾站在下一個要挑戰的關卡上。
+    const here = unlocked && !p && !nextShown;
+    if (here) nextShown = true;
+    const stars = [1, 2, 3].map((n) => img(p && n <= p.stars ? 'star' : 'star-empty')).join('');
+    b.innerHTML = unlocked
+      ? `${here ? img('hero-idle', 'level-hero') : ''}<span class="level-num">${num}</span><span class="level-stars">${stars}</span>`
+      : `${img('ui-lock', 'level-lock')}<span class="level-num">${num}</span>`;
     b.setAttribute('aria-label', `${level.id} ${level.title}${unlocked ? (p ? `，${p.stars} 星` : '') : '，未解鎖'}`);
     b.addEventListener('click', () => {
       if (!unlocked) {
@@ -597,65 +617,95 @@ function enterGame() {
 
 // ---------- 盤面繪製 ----------
 
-/** 依畫面大小建立盤面：地形格與角色、物件。 */
+/** 依畫面大小建立盤面：靜態圖層（牆與水）、地形物件、角色與可移動的物件、效果圖層。 */
 function buildBoard() {
   const s = app.state;
   const wrap = els.boardWrap.getBoundingClientRect();
-  const cell = Math.max(20, Math.min(64, Math.floor(Math.min(wrap.width / s.w, wrap.height / s.h))));
+  const cell = Math.max(20, Math.min(64, Math.floor(Math.min((wrap.width - 6) / s.w, (wrap.height - 6) / s.h))));
   app.cell = cell;
+  const { chapter } = app.level;
   const board = els.board;
   board.innerHTML = '';
   board.style.width = `${cell * s.w}px`;
   board.style.height = `${cell * s.h}px`;
   board.style.setProperty('--cell', `${cell}px`);
-  const terrainEls = [];
-  for (let y = 0; y < s.h; y++) {
-    for (let x = 0; x < s.w; x++) {
-      const t = s.terrain[y * s.w + x];
-      const d = document.createElement('div');
-      d.className = 'cell';
-      d.style.cssText = `left:${x * cell}px;top:${y * cell}px;width:${cell}px;height:${cell}px`;
-      board.appendChild(d);
-      terrainEls.push(d);
-      paintTerrain(d, s, x, y, t);
-    }
-  }
+  const back = document.createElement('canvas');
+  back.className = 'board-back';
+  board.appendChild(back);
+  const terrainEls = s.terrain.map((t, i) => {
+    if (t !== T.LADDER && t !== T.GOAL && t !== T.CRUMBLE && t !== T.SPRING) return null;
+    const d = document.createElement('div');
+    d.className = 'cell';
+    d.style.cssText = `left:${(i % s.w) * cell}px;top:${Math.floor(i / s.w) * cell}px;width:${cell}px;height:${cell}px`;
+    paintTerrain(d, t);
+    board.appendChild(d);
+    return d;
+  });
   const objectEls = s.objects.map((o) => {
     const d = document.createElement('div');
     d.className = `entity obj-${o.type}`;
     d.style.width = d.style.height = `${cell}px`;
-    d.innerHTML = SPRITES[{ B: 'box', S: 'stone', I: 'ice', O: 'balloon' }[o.type]];
+    d.innerHTML = img(OBJECT_IMAGE[o.type]);
     board.appendChild(d);
     return d;
   });
   const player = document.createElement('div');
   player.className = 'entity player';
   player.style.width = player.style.height = `${cell}px`;
-  player.innerHTML = `<div class="ball">${SPRITES.player}</div>`;
+  player.innerHTML = `<div class="ball">${POSES.map((p) => img(`hero-${p}`)).join('')}</div>`;
   board.appendChild(player);
-  app.view = { terrainEls, objectEls, player, ball: player.firstElementChild, look: 'normal', terrain: s.terrain.slice() };
+  const water = document.createElement('canvas');
+  water.className = 'board-water';
+  if (paintWater(water, s, cell)) board.appendChild(water);
+  const fx = document.createElement('div');
+  fx.className = 'board-fx';
+  board.appendChild(fx);
+  const ball = player.firstElementChild;
+  const view = { terrainEls, objectEls, player, ball, fx, pose: '', poseEls: Object.fromEntries(POSES.map((p, i) => [p, ball.children[i]])), landTimer: 0, terrain: s.terrain.slice() };
+  app.view = view;
+  // 圖片通常已經載入；第一次進入這一章時先用底色，載入後立刻補上材質。
+  paintBack(back, s, cell, chapter, app.boardArt && app.boardArt.chapter === chapter ? app.boardArt : {});
+  if (!app.boardArt || app.boardArt.chapter !== chapter) {
+    loadBoardArt(loadImage, chapter).then((art) => {
+      app.boardArt = { ...art, chapter };
+      if (app.view === view) paintBack(back, s, cell, chapter, art);
+    });
+  }
 }
 
 /**
- * 繪製一格地形。
+ * 繪製一格地形物件（梯子、終點、易碎磚、彈簧）；牆與水畫在靜態圖層。
  * @param {HTMLElement} d 格子元素。
- * @param {object} s 狀態。
- * @param {number} x 橫座標。
- * @param {number} y 縱座標。
  * @param {number} t 地形代碼。
  */
-function paintTerrain(d, s, x, y, t) {
-  d.className = 'cell';
-  d.innerHTML = '';
-  if (t === T.WALL) {
-    d.classList.add('wall');
-    const above = y > 0 ? s.terrain[(y - 1) * s.w + x] : T.WALL;
-    if (above !== T.WALL) d.classList.add('top');
-  } else if (t === T.LADDER) d.innerHTML = SPRITES.ladder;
-  else if (t === T.WATER) d.innerHTML = SPRITES.water;
-  else if (t === T.GOAL) d.innerHTML = SPRITES.goal;
-  else if (t === T.CRUMBLE) d.innerHTML = SPRITES.crumble;
-  else if (t === T.SPRING) d.innerHTML = SPRITES.spring;
+function paintTerrain(d, t) {
+  const name = { [T.LADDER]: 'ladder', [T.GOAL]: 'goal', [T.CRUMBLE]: 'crumble', [T.SPRING]: 'spring' }[t];
+  d.innerHTML = name ? img(name) : '';
+}
+
+/**
+ * 切換滾滾的姿勢；所有姿勢的圖片都已在盤面上，只切換顯示。
+ * @param {string} pose 姿勢。
+ */
+function setPose(pose) {
+  const v = app.view;
+  if (!v || v.pose === pose) return;
+  if (v.pose) v.poseEls[v.pose].classList.remove('on');
+  v.poseEls[pose].classList.add('on');
+  v.pose = pose;
+}
+
+/**
+ * 取得滾滾停下來時的姿勢。
+ * @param {object} s 狀態。
+ * @returns {string} 姿勢。
+ */
+function restPose(s) {
+  if (s.dead) return 'dizzy';
+  if (s.won) return 'win';
+  if (s.hover) return 'fall';
+  if (app.climbing && s.terrain[s.player.y * s.w + s.player.x] === T.LADDER) return 'climb';
+  return 'idle';
 }
 
 /**
@@ -672,13 +722,8 @@ function renderEntities(s) {
   });
   v.player.style.transform = `translate(${s.player.x * c}px, ${s.player.y * c}px)`;
   v.ball.style.transform = faceTransform();
-  const look = s.dead ? 'dizzy' : s.won ? 'happy' : 'normal';
-  if (v.look !== look) {
-    v.look = look;
-    v.ball.innerHTML = SPRITES[{ normal: 'player', happy: 'playerHappy', dizzy: 'playerDizzy' }[look]];
-  }
-  v.player.classList.toggle('hover', !!s.hover);
-  v.player.classList.toggle('dead', !!s.dead);
+  clearTimeout(v.landTimer);
+  setPose(restPose(s));
   renderTerrain(s);
 }
 
@@ -700,7 +745,7 @@ function renderTerrain(s) {
   if (!v) return;
   for (let i = 0; i < s.terrain.length; i++) {
     if (s.terrain[i] !== v.terrain[i]) {
-      paintTerrain(v.terrainEls[i], s, i % s.w, Math.floor(i / s.w), s.terrain[i]);
+      if (v.terrainEls[i]) paintTerrain(v.terrainEls[i], s.terrain[i]);
       v.terrain[i] = s.terrain[i];
     }
   }
@@ -773,6 +818,8 @@ function doMove(move, fromQueue = false) {
     return false;
   }
   if (move === 'L' || move === 'R') app.facing = move;
+  app.climbing = move === 'U' || move === 'D';
+  app.stride++;
   app.history.push(prev);
   app.state = r.state;
   app.steps++;
@@ -785,7 +832,7 @@ function doMove(move, fromQueue = false) {
   if (r.state.won) {
     app.queue = [];
     app.winPending = true;
-    done.then(() => sleep(150)).then(() => {
+    done.then(() => sleep(reducedMotion() ? 150 : WIN_PAUSE_MS)).then(() => {
       app.winPending = false;
       finishLevel();
     });
@@ -844,12 +891,13 @@ function animateMove(prev, frames, final) {
   play(v.player, seq.map((st) => `translate(${st.player.x * c}px, ${st.player.y * c}px)`));
   v.ball.style.transform = faceTransform();
   if (frames[0].player.x !== prev.player.x || frames[0].player.y !== prev.player.y) {
-    // 走路或爬梯時輕輕跳一下。
+    // 走路或爬梯時輕輕跳一下，並往前傾；整顆轉動會讓臉上下顛倒，所以用左右擺動表現滾動感。
+    const lean = app.climbing ? (app.stride % 2 ? 5 : -5) : 9;
     animations.push(
       v.ball.animate(
         [
           { transform: faceTransform('translateY(0)') },
-          { transform: faceTransform('translateY(-16%) scale(0.96, 1.05)'), offset: 0.45 },
+          { transform: faceTransform(`translateY(-11%) rotate(${lean}deg) scale(0.97, 1.04)`), offset: 0.45 },
           { transform: faceTransform('translateY(0)') },
         ],
         { duration: durations[0], easing: 'ease-out' },
@@ -857,12 +905,21 @@ function animateMove(prev, frames, final) {
     );
   }
   const timers = [];
+  clearTimeout(v.landTimer);
+  const pushed = prev.objects.some((o, i) => frames[0].objects[i].x !== o.x);
+  if (app.climbing && !prev.hover) setPose('climb');
+  else if (frames[0].player.x !== prev.player.x) setPose(pushed ? 'push' : app.stride % 2 ? 'step-a' : 'step-b');
+  // 離開地面（掉落、被彈起或被氣球帶起）時換成騰空的姿勢。
+  const air = seq.findIndex((st, i) => i > 1 && st.player.y !== seq[i - 1].player.y);
+  if (air > 0) timers.push(setTimeout(setPose, times[air - 1], 'fall'));
+  const effects = effectsFor(prev, frames, final);
+  effects.forEach((e) => timers.push(setTimeout(showEffect, times[e.frame + 1], e)));
   frames.forEach((f, i) => {
     const before = i === 0 ? prev : frames[i - 1];
     if (f.terrain.some((t, k) => t !== before.terrain[k])) timers.push(setTimeout(() => renderTerrain(f), times[i + 1]));
   });
   const fell = final.player.y > prev.player.y && !final.hover;
-  const anim = { animations, timers, final, fell };
+  const anim = { animations, timers, final, fell, effects };
   app.anim = anim;
   if (!animations.length) {
     finishAnim(anim);
@@ -881,11 +938,35 @@ function finishAnim(anim) {
   anim.timers.forEach(clearTimeout);
   renderEntities(anim.final);
   anim.animations.forEach((a) => a.cancel());
-  if (anim.fell && app.view && !reducedMotion()) {
-    app.view.ball.animate(
-      [{ transform: faceTransform('scale(1, 1)') }, { transform: faceTransform('translateY(7%) scale(1.14, 0.86)') }, { transform: faceTransform('scale(1, 1)') }],
-      { duration: 170, easing: 'ease-out' },
-    );
+  const v = app.view;
+  if (!v || reducedMotion()) return;
+  // 最後一個影格的效果（落地、入水、過關）與動畫同時結束，還沒播的在這裡補上。
+  anim.effects.forEach(showEffect);
+  if (!anim.fell || anim.final.dead) return;
+  if (!anim.final.won) {
+    setPose('land');
+    v.landTimer = setTimeout(() => setPose(restPose(anim.final)), LAND_POSE_MS);
+  }
+  v.ball.animate(
+    [{ transform: faceTransform('scale(1, 1)') }, { transform: faceTransform('scale(1.08, 0.92)') }, { transform: faceTransform('scale(1, 1)') }],
+    { duration: 170, easing: 'ease-out' },
+  );
+}
+
+/**
+ * 播放一個效果（每個只播一次）；彈簧會壓縮後彈開，易碎磚碎裂時盤面輕輕震一下。
+ * @param {{kind: string, x: number, y: number, shown?: boolean}} e 效果。
+ */
+function showEffect(e) {
+  const v = app.view;
+  if (!v || e.shown) return;
+  e.shown = true;
+  playEffect(v.fx, e.kind, e.x, e.y, app.cell);
+  if (e.kind === 'spring') {
+    const el = v.terrainEls[e.y * app.state.w + e.x];
+    if (el) el.animate([{ transform: 'scaleY(0.62)' }, { transform: 'scaleY(1.16)', offset: 0.35 }, { transform: 'scaleY(0.94)', offset: 0.7 }, { transform: 'scaleY(1)' }], { duration: 320, easing: 'ease-out' });
+  } else if (e.kind === 'crumble') {
+    els.board.animate([{ transform: 'translate(0, 0)' }, { transform: 'translate(-2px, 2px)' }, { transform: 'translate(2px, -1px)' }, { transform: 'translate(0, 0)' }], { duration: 160 });
   }
 }
 
@@ -1071,6 +1152,12 @@ function resumeGame() {
 
 // ---------- 過關 ----------
 
+/** 過關畫面中向外灑開一次的星光與葉子：[圖片, 水平 px, 垂直 px, 大小 px, 角度, 延遲毫秒]。 */
+const WIN_BITS = [
+  ['fx-leaf', -122, -22, 32, -40, 60], ['fx-sparkle', -92, -66, 28, 0, 0], ['fx-leaf', -106, 40, 26, 200, 140], ['fx-sparkle', 94, -62, 34, 20, 40],
+  ['fx-leaf', 124, -14, 30, 60, 110], ['fx-sparkle', 108, 44, 24, 0, 170],
+].map(([name, x, y, size, turn, delay]) => img(name, 'win-bit').replace('<img', `<img style="--x:${x}px;--y:${y}px;--turn:${turn}deg;width:${size}px;animation-delay:${delay}ms"`)).join('');
+
 /** 過關：計算星數、更新進度與統計、清除存檔並顯示結果。 */
 async function finishLevel() {
   stopTimer(false);
@@ -1087,19 +1174,20 @@ async function finishLevel() {
   const next = LEVELS[idx + 1];
   const nextOk = next && levelUnlocked(next, progress) && next.chapter === level.chapter;
   const chapterOpened = !hadNextChapter && CHAPTERS.some((c) => c.chapter === level.chapter + 1) && chapterUnlocked(level.chapter + 1, progress);
-  const starHtml = [1, 2, 3].map((n) => `<span class="${n <= stars ? 'on' : 'off'}">★</span>`).join('');
+  const starHtml = [1, 2, 3].map((n) => img(n <= stars ? 'star' : 'star-empty', n <= stars ? 'on' : 'off')).join('');
   const actions = [{ label: '關卡列表', value: 'list' }, { label: '重玩', value: 'retry' }];
   if (nextOk) actions.push({ label: '下一關', value: 'next', className: 'primary' });
   const choice = await openModal({
     title: '過關！',
-    html: `<div class="win-hero">${SPRITES.playerHappy}</div><div class="win-stars">${starHtml}</div>
+    className: 'win',
+    html: `<div class="win-hero">${WIN_BITS}${img('hero-win', 'win-player')}</div><div class="win-stars" role="img" aria-label="${stars} 顆星">${starHtml}</div>
       <dl class="result-list">
         <dt>步數</dt><dd>${app.steps} 步（最少 ${level.par} 步）</dd>
         <dt>耗時</dt><dd>${formatTime(ms)}</dd>
         <dt>提示</dt><dd>${app.hintsUsed ? `用了 ${app.hintsUsed} 次` : '沒有使用'}</dd>
       </dl>
-      ${stars < 3 ? `<p style="margin-top:12px;font-size:14px">${app.hintsUsed ? '不用提示' : `用 ${level.par} 步`}過關就能拿到 3 顆星！</p>` : ''}
-      ${chapterOpened ? `<p style="margin-top:8px;font-weight:700">🎉 第 ${level.chapter + 1} 章已解鎖！</p>` : ''}`,
+      ${stars < 3 ? `<p class="win-tip">${app.hintsUsed ? '不用提示' : `用 ${level.par} 步`}過關就能拿到 3 顆星！</p>` : ''}
+      ${chapterOpened ? `<p class="win-open">第 ${level.chapter + 1} 章已解鎖！</p>` : ''}`,
     actions,
     dismissValue: 'list',
   });
@@ -1139,12 +1227,12 @@ async function openBook() {
   const book = store.loadBook();
   const items = TIPS.map(
     (t) => `<button type="button" class="book-item${book.has(t.key) ? '' : ' locked'}" data-key="${t.key}">
-      <span class="tip-art">${book.has(t.key) ? SPRITES[t.sprite] : ''}</span>
-      <span><b>${book.has(t.key) ? t.title : '？？？'}</b><br><small>${book.has(t.key) ? '點一下看說明' : '在關卡中遇到後解鎖'}</small></span></button>`,
+      <span class="book-art">${img(`tip-${t.key}`)}${book.has(t.key) ? '' : img('ui-lock', 'book-lock')}</span>
+      <b>${book.has(t.key) ? t.title : '？？？'}</b></button>`,
   ).join('');
   const wait = openModal({
     title: `物理圖鑑（${TIPS.filter((t) => book.has(t.key)).length} / ${TIPS.length}）`,
-    html: `<div class="book-list">${items}</div>`,
+    html: `<p class="book-note">點一下看說明；鎖住的在關卡中遇到後解鎖。</p><div class="book-list">${items}</div>`,
     actions: [{ label: '關閉', value: null, className: 'primary' }],
   });
   els.modalBody.querySelectorAll('.book-item').forEach((b) => {
@@ -1185,19 +1273,19 @@ async function openStats() {
 
 /** 顯示玩法說明。 */
 function openRules() {
-  const item = (sprite, name, text) => `<div class="book-item"><span class="tip-art">${SPRITES[sprite]}</span><span><b>${name}</b><br><small>${text}</small></span></div>`;
+  const item = (sprite, name, text) => `<div class="rule-item"><span class="rule-art">${img(sprite)}</span><span><b>${name}</b><br><small>${text}</small></span></div>`;
   openModal({
     title: '玩法',
     html: `<p>用下方的方向鍵移動滾滾，抵達旗子就過關。也可以直接點盤面上的位置，滾滾會自己走過去。</p>
       <p>滾滾不會跳，只能靠梯子、彈簧或氣球到高處；走錯了可以「復原」，卡住了可以「重來」。</p>
-      <div class="book-list">
+      <div class="rule-list">
         ${item('box', '木箱', '可推動；掉進水裡會浮起來')}
         ${item('stone', '石塊', '可推動；會沉進水裡；從高處掉落能壓碎易碎磚')}
         ${item('ice', '冰塊', '推一下滑到底；會浮在水上')}
         ${item('balloon', '氣球', '往上飄，能帶滾滾上去，抬不動石塊')}
         ${item('spring', '彈簧', '把滾滾彈起三格，在最高點往左右跳')}
         ${item('crumble', '易碎磚', '被高處掉下的石塊壓碎')}
-        ${item('water', '水', '滾滾不會游泳，掉進去要復原')}
+        ${item('fx-drop', '水', '滾滾不會游泳，掉進去要復原')}
       </div>
       <p style="margin-top:10px">星星：過關 1 顆；步數不超過最少步數的 1.5 倍 2 顆；用最少步數而且沒用提示 3 顆。</p>
       <p>鍵盤：方向鍵移動、U 或 Ctrl＋Z 復原、R 重來、H 提示、P 暫停。</p>`,
@@ -1468,9 +1556,7 @@ function init() {
   const play = trackPlay('roll');
   guardFreeze({ onLock: play.flush, onUnlock: play.resume });
   applyTheme();
-  document.querySelectorAll('.deco-sprite').forEach((d) => {
-    d.innerHTML = SPRITES[d.dataset.sprite];
-  });
+  preloadBoardImages();
   bindEvents();
   if (history.state && history.state.screen) history.replaceState(null, '');
   const notices = [];
