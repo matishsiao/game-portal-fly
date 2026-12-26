@@ -16,7 +16,7 @@
 | `npm run preview:https` | 同上但使用 HTTPS（mkcert 憑證），供手機透過區網測試（選用） |
 | `npm test` | 單元測試：經驗與屬性公式、傷害、裝備與強化、地城生成、碰撞、攻擊範圍、閃避與無敵、怪物（44 種）與 Boss（11 種）行為（回復、進化）、技能（解鎖、技能點、30 個技能的效果、技能欄依獲得的技能數開放）、異常狀態（中毒、睡眠、暈眩）、寶石（鑲嵌、合成、加成、護盾）、快照還原、村莊規則、家園（材料與配方、擺放、擴建、種植與時鐘保護、牧場、藥草台與料理加成、寶箱與展示架、染色、學科連動、市集） |
 | `npm run check:dungeons` | 地城生成驗證：每個區域、深度 1～5 各 200 層，檢查連通性、樓梯可到達、配置規則與生成時間（≤ 50 ms） |
-| `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家、各區 Boss 的勝率，「看破與破綻」加入前後的比較，以及「求知祭壇」六種祝福與所有兩張組合的勝率 |
+| `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家、各區 Boss 的勝率，「看破與破綻」加入前後的比較，「求知祭壇」六種祝福與所有兩張組合的勝率，以及「怪物研究冊」對清怪速度、勝率與所得的影響 |
 | `npm run icons` | 重新產生 `src/icons/` 圖示 |
 | `node scripts/gen-quiz-words.mjs` | 從英文單字連線的詞庫重新產生破綻題目的單字表（`src/js/pd/quizWords.js`；詞庫變動時執行，測試會檢查是否一致） |
 | `node scripts/gen-home-links.mjs` | 從自然探險與社會科學題庫重新產生家園學科連動的知識卡清單（`src/js/pd/homeLinks.js`；題庫變動時執行，測試會檢查是否一致） |
@@ -56,10 +56,13 @@ src/
   js/pd/quiz.js         短題：三級心算與英文單字三選一（quizWords.js 為單字表，由 scripts/gen-quiz-words.mjs 產生）
   js/pd/altar.js        求知祭壇：進度、抽祝福、祝福效果、中途存檔
   js/pd/study.js        祭壇的自然與社會題：讀作答紀錄、依序挑題
+  js/pd/codex.js        怪物研究冊：打倒數、印章、回村提問、傷害加成
+  js/pd/codexData.js    研究冊的 15 頁內容與 30 題（來源見 data/reviews/codex.md）
   data/study.json       祭壇的短題題庫（由 scripts/gen-study-bank.mjs 產生）
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
   dev/home-gallery.html 家園審圖頁（不放進正式版）
 scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、make-icons、gen-home-links、gen-quiz-words、gen-study-bank、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
+data/reviews/           研究冊內容的來源與審查紀錄（不放進正式版）
 design/heroes/          職業角色的攻擊動作設計圖（4 方向，每方向 6～8 格；原創，轉換來源）
 design/bosses/          Boss 的動作設計圖（4 格；原創，轉換來源）
 design/monsters/        一般怪物的動作設計圖（4 格；原創，轉換來源）

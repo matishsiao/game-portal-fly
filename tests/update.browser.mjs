@@ -268,4 +268,43 @@ describe('舊版換新版', { skip, concurrency: 3 }, () => {
     await page.evaluate(`document.querySelector('#quiz-options button').click()`);
     assert.equal(await page.evaluate(`__pd().world.altar.blessings.length`), 1, '只得到一個祝福');
   });
+
+  test('口袋地城的怪物研究冊：回村提問時不顯示橫幅；按「稍後」換版後，紀錄與同一題還在', async (t) => {
+    const site = await serve(t);
+    const page = await openOld(site, 'pocketdungeon', FAST_CLOCK);
+    await page.until(`!!window.__pd && !!document.querySelector('[data-create="warrior"]')`, '首頁', 30000);
+    await page.evaluate(`(() => {
+      Object.assign(__pd().codex, { kills: { slime: 20, boar: 3 }, read: ['slime'], asked: { slime: 1 }, trip: 1, quiz: { type: 'slime', q: 0, order: [2, 0, 1], later: false } });
+      document.querySelector('[data-create="warrior"]').click();
+    })()`);
+    await page.until(`!!document.querySelector('#modal button.primary')`, '建立角色');
+    await page.evaluate(`document.querySelector('#modal button.primary').click()`);
+    // 新角色可能先有新手提示，題目會留在研究冊；這裡從那一頁打開題目。
+    await page.until(`!document.getElementById('village').hidden`, '村莊');
+    await sleep(800);
+    await page.evaluate(`(async () => {
+      /** 等畫面更新。 */
+      const wait = () => new Promise((r) => setTimeout(r, 100));
+      const pick = (sel) => document.querySelector(sel);
+      if (__pd().codexAsking) return;
+      while (!document.getElementById('modal').hidden) { [...document.querySelectorAll('#modal-actions button')].pop().click(); await wait(); }
+      pick('#codex-btn').click(); await wait();
+      pick('.codex-cell:not(.unseen)').click(); await wait();
+      pick('#modal-actions button.primary').click(); await wait();
+    })()`);
+    await page.until(`__pd().codexAsking && document.querySelectorAll('.codex-options button').length === 3`, '出題');
+    const read = `JSON.stringify([__pd().codex.kills, __pd().codex.read, __pd().codex.done, __pd().codex.quiz.type, __pd().codex.quiz.q, __pd().codex.quiz.order])`;
+    const saved = await page.evaluate(read);
+    await sleep(BROWSER_CHECK_MS);
+    site.deploy();
+    await page.until('navigator.serviceWorker.getRegistration().then((r) => !!r.waiting)', '下載新版');
+    await sleep(1500);
+    assert.equal(await page.evaluate(BANNER), false, '作答中不顯示橫幅');
+    await page.evaluate(`document.querySelector('#modal-actions button').click()`);
+    await page.until(BANNER, '按「稍後」後顯示橫幅', 3000);
+    await page.evaluate(`document.getElementById('update-btn').click()`);
+    await page.until(`${IS_NEW} && !!window.__pd && __pd().codex.quiz`, '換成新版', 15000);
+    assert.equal(await page.evaluate(read), saved, '打倒數、讀過的頁與題目不變');
+    assert.equal(await page.evaluate('__pd().codex.quiz.later'), true, '按過「稍後」，不再主動跳出');
+  });
 });

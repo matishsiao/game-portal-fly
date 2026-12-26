@@ -12,6 +12,7 @@ import {
 } from './rules.js';
 import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js';
 import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp } from './break.js';
+import { countKill, studyDamage } from './codex.js';
 import { newAltar, restoreAltar, packAltar, enterFloor, absorbDamage, dodgeCooldown, hasBlessing, nectarBonus } from './altar.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
@@ -74,7 +75,7 @@ export class World {
   /**
    * 建立探險。
    * @param {object} character 角色資料（會被修改：經驗、等級、金幣、背包）。
-   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean, blessings?: string[]}} run 探險設定（blessings 為一開始就有的祝福，只給平衡檢查與測試；brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
+   * @param {{area: string, depth: number, seed: number, floor?: number, potions?: number, scroll?: number, cures?: number, meal?: {key: string, buff: string, pct: number} | null, evo?: boolean, brk?: boolean, blessings?: string[], codex?: object | null}} run 探險設定（codex 為怪物研究冊，打倒怪物時直接累計，省略時不計；blessings 為一開始就有的祝福，只給平衡檢查與測試；brk 為 false 時關閉「看破與破綻」並用原本的 Boss 血量，只給平衡檢查做前後比較；meal 為出發前吃的料理加成；evo 為進化 Boss 挑戰：直接進 Boss 層打進化 Boss）。
    * @param {() => number} [rng=Math.random] 戰鬥用亂數。
    */
   constructor(character, run, rng = Math.random) {
@@ -89,6 +90,10 @@ export class World {
     this.brk = run.brk === false ? null : newBreak();
     /** 求知祭壇的進度與這趟的祝福（見 altar.js）。 */
     this.altar = newAltar();
+    /** 怪物研究冊（所有角色共用，會被修改）；null 表示不計。 */
+    this.codex = run.codex || null;
+    /** 這一趟在研究冊的新發現：第一次遇見的、開放頁面的怪物。 */
+    this.found = { met: [], open: [] };
     if (run.blessings) this.altar.blessings.push(...run.blessings);
     this.floorIndex = run.floor ?? (this.evo ? FLOORS : 0);
     this.elapsed = 0;
@@ -1261,6 +1266,7 @@ export class World {
       dmg = Math.round(dmg * (1 + BLESSINGS.counter.value));
       this.effect('text', m.x, m.y - m.r - 1, { text: '反擊！', color: '#ffb02e' });
     }
+    dmg = studyDamage(this, m, dmg);
     m.hp -= dmg;
     m.hurt = 0.15;
     m.aggro = true;
@@ -1324,6 +1330,7 @@ export class World {
   killMonster(m) {
     this.monsters = this.monsters.filter((o) => o !== m);
     this.loot.kills++;
+    countKill(this, m);
     const reward = killReward(this.level, m.xpMult, this.rng);
     const rewardBonus = 1 + REBIRTH.reward * this.rebirth();
     reward.xp *= rewardBonus;
@@ -2221,7 +2228,7 @@ export class World {
       area: this.area, depth: this.depth, seed: this.seed, floor: this.floorIndex, elapsed: this.elapsed, time: this.time,
       loot: { ...this.loot, items: this.loot.items.map((i) => i.id) },
       player: { x: p.x, y: p.y, hp: p.hp, potions: p.potions, scroll: p.scroll, cures: p.cures, facing: p.facing },
-      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this),
+      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this), found: this.found,
       monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged })),
       pickups: this.pickups.map((it) => ({ ...it })),
       chests: this.chests.map((c) => ({ ...c })),
@@ -2234,10 +2241,11 @@ export class World {
    * @param {object} character 角色資料。
    * @param {object} snap 快照。
    * @param {() => number} [rng=Math.random] 戰鬥用亂數。
+   * @param {object | null} [codex=null] 怪物研究冊（和快照在同一個交易存檔）。
    * @returns {World} 探險。
    */
-  static restore(character, snap, rng = Math.random) {
-    const w = new World(character, { area: snap.area, depth: snap.depth, seed: snap.seed, floor: snap.floor, potions: snap.player.potions, scroll: snap.player.scroll, cures: snap.player.cures || 0, meal: snap.meal || null, evo: !!snap.evo }, rng);
+  static restore(character, snap, rng = Math.random, codex = null) {
+    const w = new World(character, { area: snap.area, depth: snap.depth, seed: snap.seed, floor: snap.floor, potions: snap.player.potions, scroll: snap.player.scroll, cures: snap.player.cures || 0, meal: snap.meal || null, evo: !!snap.evo, codex }, rng);
     w.elapsed = snap.elapsed;
     w.time = snap.time || 0;
     w.loot = { ...snap.loot, items: character.bag.filter((i) => snap.loot.items.includes(i.id)), gems: snap.loot.gems || [] };
@@ -2251,6 +2259,8 @@ export class World {
     restoreBreak(w, snap.brk);
     // 求知祭壇：舊存檔沒有這個欄位，視為還沒用過，沒有祝福。
     restoreAltar(w, snap.altar);
+    // 研究冊的新發現：舊存檔沒有這個欄位。
+    if (snap.found && Array.isArray(snap.found.met) && Array.isArray(snap.found.open)) w.found = { met: snap.found.met.filter((t) => MONSTERS[t]), open: snap.found.open.filter((t) => MONSTERS[t]) };
     // 舊存檔中掉進牆裡的掉落物也移回可走的位置。
     w.pickups = [];
     for (const it of snap.pickups) w.addPickup(it);

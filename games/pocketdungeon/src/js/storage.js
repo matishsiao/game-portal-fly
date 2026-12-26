@@ -5,6 +5,7 @@ import { newHome, normalizeHome } from './pd/home.js';
 import { AREAS, AREA_KEYS, CLASS_KEYS, CLASSES, SHARED_SLOTS, STATUS, MATERIALS, CRAFT, LIMITS, GIFT, MAX_DEPTH, TICKET, STONES } from './pd/data.js';
 import { newSkills, SKILLS, SKILL_SLOTS, bookSkillIds } from './pd/skills.js';
 import { parseDaily, dailyTickets, passCount } from './learnReward.js';
+import { normalizeCodex } from './pd/codex.js';
 import { STUDY_GAMES } from './pd/study.js';
 import { levelCap, parseGem, socketCount, makeItem } from './pd/rules.js';
 
@@ -214,7 +215,7 @@ export function newCharacter(cls, name) {
 
 /**
  * 讀取全部資料並驗證。
- * @returns {Promise<{characters: Map<string, object>, run: object | null, meta: object, shared: {items: object[], gold: number, stacks: Record<string, Record<string, number>>}, claimed: string[], claimedAt: Object<string, number>, claimCleared: number, problems: string[]}>} 角色、進行中的探險、設定、共用倉庫、已領取的獲得紀錄（含領取時間與清除顯示的時間）與資料損毀說明。
+ * @returns {Promise<{characters: Map<string, object>, run: object | null, meta: object, shared: {items: object[], gold: number, stacks: Record<string, Record<string, number>>}, claimed: string[], claimedAt: Object<string, number>, claimCleared: number, codex: object, problems: string[]}>} 角色、進行中的探險、設定、共用倉庫、怪物研究冊、已領取的獲得紀錄（含領取時間與清除顯示的時間）與資料損毀說明。
  */
 export async function loadAll() {
   const problems = [];
@@ -300,17 +301,19 @@ export async function loadAll() {
     for (const id of claimed) if (Number.isFinite(giftMeta.claimedAt[id])) claimedAt[id] = giftMeta.claimedAt[id];
   }
   const claimCleared = giftMeta && Number.isFinite(giftMeta.cleared) ? giftMeta.cleared : 0;
-  return { characters, run, meta, shared, claimed, claimedAt, claimCleared, problems };
+  return { characters, run, meta, shared, claimed, claimedAt, claimCleared, codex: normalizeCodex(metaMap.get('codex')), problems };
 }
 
 /**
  * 儲存角色（可同時儲存或刪除進行中的探險，並更新大廳摘要）。
  * @param {object} ch 角色。
  * @param {object | null | undefined} [run] 探險：物件時寫入、null 時刪除、undefined 時不變。
+ * @param {object} [codex] 怪物研究冊：和探險在同一個交易寫入，怪物的打倒數與場上剩下的怪物永遠一致，重新整理或續玩不會重複計數。
  * @returns {Promise<boolean>} 是否成功。
  */
-export function saveProgress(ch, run) {
+export function saveProgress(ch, run, codex) {
   const ops = [{ store: 'characters', key: ch.id, value: ch }];
+  if (codex) ops.push({ store: 'meta', key: 'codex', value: codex });
   if (run) {
     ops.push({ store: 'run', key: 'run', value: run });
     writeJson(KEYS.save, {
@@ -322,6 +325,15 @@ export function saveProgress(ch, run) {
     removeKey(KEYS.save);
   }
   return writeMany(ops);
+}
+
+/**
+ * 只儲存怪物研究冊（閱讀、作答與稍後）。
+ * @param {object} codex 研究冊。
+ * @returns {Promise<boolean>} 是否成功。
+ */
+export function saveCodex(codex) {
+  return writeMany([{ store: 'meta', key: 'codex', value: codex }]);
 }
 
 /**
