@@ -57,6 +57,8 @@ jobs:
             run: npm --prefix games/pocketdungeon run check:balance -- --part codex
           - name: 元素機關房
             run: npm --prefix games/pocketdungeon run check:balance -- --part elements
+          - name: 沒學技能
+            run: npm --prefix games/pocketdungeon run check:balance -- --part skills
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

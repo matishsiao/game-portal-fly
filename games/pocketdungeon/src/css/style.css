@@ -5288,3 +5288,65 @@ button:focus-visible {
   font-size: 14px;
   line-height: 1.6;
 }
+
+/* 技能點或技能還沒用的提醒（出發前的視窗與倒下的結算）。 */
+.skill-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.skill-hint img { flex: none; width: 40px; height: 40px; image-rendering: pixelated; }
+
+.skill-hint b { font-size: 16px; }
+
+.skill-hint p { margin: 2px 0 8px; line-height: 1.5; }
+
+.skill-hint p:last-child { margin-bottom: 0; }
+
+/* 結算內容較長時，按鈕固定在視窗下方，小螢幕不用捲動也看得到「去看技能」。 */
+.dialog:has(.skill-hint) .modal-actions {
+  position: sticky;
+  bottom: -20px;
+  margin-bottom: -20px;
+  padding: 10px 0 20px;
+  background: var(--surface);
+}
+
+.check-row.tall { min-height: 44px; font-size: 15px; color: var(--text); }
+
+.check-row.tall input { flex: none; width: 24px; height: 24px; }
+
+/* 從提醒來到技能分頁：操作說明與「回去出發」，捲動時留在上方。 */
+.skill-trip {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 8px 8px 12px;
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.skill-trip p { flex: 1; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; }
+
+.skill-trip button {
+  flex: none;
+  min-height: 48px;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+  color: #fff;
+  font-weight: 700;
+}
+
+.skill-trip button small { display: block; font-size: 12px; font-weight: 600; }

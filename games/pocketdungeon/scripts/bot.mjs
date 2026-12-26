@@ -270,15 +270,19 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
  */
 export const rebirthOf = (level) => Math.min(3, Math.max(0, Math.ceil((level - 30) / 10)));
 
+/** 保命與增益技能的種類（愈前面愈優先），「學好技能」的角色在兩招攻擊之外會帶。 */
+const SUPPORT = ['heal', 'barrier', 'guard', 'regen', 'leech', 'buff', 'imbue'];
+
 /**
- * 建立穿戴同等級整套裝備的角色：7 個裝備欄都有、技能點已分配、藥水帶滿。
+ * 建立穿戴同等級整套裝備的角色：7 個裝備欄都有、技能點已分配（可改成沒學技能或不拿盾牌）、藥水帶滿。
  * @param {string} cls 職業。
  * @param {number} level 等級（超過 30 時依等級轉職）。
  * @param {number} rarity 裝備稀有度。
  * @param {number} enhance 裝備強化值。
+ * @param {{learn?: 'full' | 'good' | 'equip' | 'none', shield?: boolean}} [opt] learn 為技能的學習程度：full 只裝攻擊技能，技能點給前兩招與被動（預設）、good 裝兩招攻擊加上保命與增益技能，技能點全部用掉、equip 只把已解鎖的技能裝進技能欄、none 從沒打開過技能頁（只有一開始就裝好的第 1 招）；shield 為 false 時不拿副手（盾牌），其他裝備相同。
  * @returns {object} 角色。
  */
-export function gearedCharacter(cls, level, rarity, enhance) {
+export function gearedCharacter(cls, level, rarity, enhance, { learn = 'full', shield = true } = {}) {
   const ch = newCharacter(cls, '');
   ch.level = level;
   ch.rebirth = rebirthOf(level);
@@ -287,14 +291,24 @@ export function gearedCharacter(cls, level, rarity, enhance) {
   ch.stats.runs = 1;
   for (const slot of Object.keys(ch.equipped)) {
     // 雙手武器不能拿副手。
+    if (slot === 'offhand' && !shield) continue;
     if (slot === 'offhand' && WEAPON_HANDS[CLASSES[cls].weapon[0]] === 2) continue;
     const kind = slot.startsWith('acc') ? 'accessory' : slot;
     ch.equipped[slot] = { ...makeItem({ slot: kind, cls, level, rarity, type: kind === 'weapon' ? CLASSES[cls].weapon[0] : undefined, variant: null }, () => 0.5), id: `bot-${slot}`, enhance };
   }
+  if (learn === 'none') return ch;
   // 傷害效率最高的技能裝進技能欄，技能點先給前兩招，其餘給被動技能。
-  const ids = classSkills(cls).filter((id) => skillLevel(ch, id) > 0 && SKILLS[id].mult).sort((a, b) => SKILLS[b].mult / SKILLS[b].cd - SKILLS[a].mult / SKILLS[a].cd);
+  const owned = classSkills(cls).filter((id) => skillLevel(ch, id) > 0);
+  const ids = owned.filter((id) => SKILLS[id].mult).sort((a, b) => SKILLS[b].mult / SKILLS[b].cd - SKILLS[a].mult / SKILLS[a].cd);
+  if (learn === 'good') {
+    // 兩招攻擊之後先放保命與增益技能，還有空格再放其他攻擊技能。
+    const help = owned.filter((id) => SUPPORT.includes(SKILLS[id].kind)).sort((a, b) => SUPPORT.indexOf(SKILLS[a].kind) - SUPPORT.indexOf(SKILLS[b].kind));
+    ids.splice(2, 0, ...help);
+  }
   for (let k = 0; k < skillSlotCount(ch); k++) if (ids[k]) equipSkill(ch, ids[k], k);
+  if (learn === 'equip') return ch;
   for (let k = 0; k < 5; k++) for (const id of ids.slice(0, 2)) upgradeSkill(ch, id);
   for (let k = 0; k < 5; k++) for (const id of classPassives(cls)) upgradePassive(ch, id);
+  if (learn === 'good') for (let k = 0; k < 5; k++) for (const id of ch.skills.slots) if (id) upgradeSkill(ch, id);
   return ch;
 }

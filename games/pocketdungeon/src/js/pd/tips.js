@@ -4,7 +4,8 @@
 import { LIMITS, GIFT, CRAFT, BAG_EXPAND, GEMS } from './data.js';
 import { parseGem } from './rules.js';
 import { isFirstRun } from './tutorial.js';
-import { SKILLS, classSkills, learnedBooks, skillLevel, skillPoints } from './skills.js';
+import { SKILLS } from './skills.js';
+import { idleSkills, skillHint } from './skillHint.js';
 
 /**
  * 角色持有的數量是否大於 0。
@@ -13,16 +14,6 @@ import { SKILLS, classSkills, learnedBooks, skillLevel, skillPoints } from './sk
  */
 function any(map) {
   return Object.values(map || {}).some((n) => n > 0);
-}
-
-/**
- * 已獲得但還沒裝進技能欄的主動技能。
- * @param {object} ch 角色。
- * @returns {string[]} 技能代碼。
- */
-function idleSkills(ch) {
-  if (!ch.skills) return [];
-  return [...classSkills(ch.cls), ...learnedBooks(ch)].filter((id) => skillLevel(ch, id) > 0 && !ch.skills.slots.includes(id));
 }
 
 /**
@@ -70,7 +61,7 @@ export const TIPS = [
   {
     id: 'skillpt', icon: 'skillbook', title: '獲得技能點', any: true,
     text: '升級會得到技能點（每升 1 級 1 點）。到「技能」分頁點技能，用技能點<b>升級</b>主動技能或學習被動技能；用不完的點數會保留。',
-    has: (ch) => !!ch.skills && skillPoints(ch) > 0,
+    has: (ch) => (skillHint(ch)?.points || 0) > 0,
     go: { label: '去技能', tab: 'skill' },
   },
   {

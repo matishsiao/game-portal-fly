@@ -1,4 +1,4 @@
-// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，怪物研究冊的傷害加成，以及元素機關房。
+// 數值平衡檢查：以公式估算練到 Lv30 需要的探險次數、Boss 擊殺時間、Boss 與怪物的單次傷害；以自動玩家實際玩過，檢查新手第一趟與每個區域 Boss 的勝率，每趟的強化石產出，「看破與破綻」加入前後的勝率，求知祭壇的六種祝福與所有兩張組合，怪物研究冊的傷害加成，元素機關房，以及沒學技能與學好技能、有沒有盾牌的差別。
 // 用法：node scripts/check-balance.mjs [--part <名稱>]（不符合規格時以非 0 結束）。省略 --part 時全部檢查；CI 用 --part 把 PARTS 的每一部分分到不同機器同時執行，內容與場數相同。
 
 import { availableParallelism } from 'node:os';
@@ -8,9 +8,10 @@ import {
   characterStats, speedProfile, damage, dungeonLevel, monsterStats, killReward, makeItem, xpToNext, defenceBase,
 } from '../src/js/pd/rules.js';
 import { CODEX_TYPES } from '../src/js/pd/codex.js';
+import { gearedCharacter } from './bot.mjs';
 
-/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）。 */
-const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements'];
+/** 可以分開執行的部分：基本（第 1～7 項）、求知祭壇（第 8 項，祝福組合分成兩半）、怪物研究冊（第 9 項）、元素機關房（第 10 項）、沒學技能（第 11 項）。 */
+const PARTS = ['base', 'altar-1', 'altar-2', 'codex', 'elements', 'skills'];
 /** 這次只執行哪一部分；省略時為全部。 */
 const PART = process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : null;
 if (PART !== null && !PARTS.includes(PART)) {
@@ -441,6 +442,70 @@ if (wants('elements')) {
   const ratio = room('use', 'taken') / room('skip', 'taken');
   if (ratio > 0.85 || ratio < 0.4) problems.push(`會用機關時，機關房裡受到的傷害是不用時的 ${percent(ratio)}（應為 40%～85%）`);
   if (room('misuse', 'taken') < room('skip', 'taken')) problems.push('亂用機關反而比不用機關少受傷');
+}
+
+// 11. 沒學技能：六種職業在每一區同等級、同裝備（精良 +2，能拿盾牌的都拿），比較從沒打開過技能頁（none）與學好技能（good）的角色，從第一層打完整趟。
+//     學好技能的每個職業在每一區都要過得去；前四區沒學技能也要過得去；學好技能不能比沒學差（「技能還沒用」的提醒說的是真的）。
+//     天空之城以後沒學技能的勝率只列出、不設底線：現況多數近戰職業接近 0%，照實顯示。另外在冰晶要塞單獨看盾牌的影響。
+if (wants('skills')) {
+  /** 每個職業、每個區域的趟數；低於底線時用更多趟數重打一次再判定，避免抽樣誤差誤判。 */
+  const [RUNS, RETRY] = [20, 120];
+  /** 閃開六成的預警；看盾牌時只閃開兩成（挨打較多，盾牌才有差別）。 */
+  const [SOME, FEW] = [0.6, 0.2];
+  /** 底線：每個職業、每一區六種職業的平均。 */
+  const LIMIT = { good: { name: '學好技能', one: 0.6, all: 0.75 }, none: { name: '沒學技能', one: 0.45, all: 0.75 } };
+  /** 沒學技能也要過得去的前幾區。 */
+  const EARLY = AREA_KEYS.slice(0, 4);
+  /** 沒學技能時勝率低於這個值，列為「幾乎過不了」。 */
+  const STUCK = 0.1;
+  /**
+   * 建立一個職業在一個區域的工作。
+   * @param {string} learn 技能的學習程度。
+   * @param {string} area 區域。
+   * @param {string} cls 職業。
+   * @param {number} runs 趟數。
+   * @param {object} [more] 其他設定。
+   * @returns {object[]} 工作（每 20 趟一批）。
+   */
+  const jobs = (learn, area, cls, runs, more = {}) => Array.from({ length: runs / 20 }, (_, k) => ({ kind: 'loot', learn, area, cls, depth: 1, skill: SOME, runs: 20, from: 5000 + k * 20, ...more }));
+  /**
+   * 工作結果的勝率。
+   * @param {object[]} rows 結果。
+   * @returns {number} 勝率。
+   */
+  const rate = (rows) => rows.reduce((a, r) => a + r.won, 0) / rows.reduce((a, r) => a + r.runs, 0);
+  const holders = ALL.filter((cls) => gearedCharacter(cls, 17, 1, 2).equipped.offhand);
+  const shieldJobs = ['none', 'good'].flatMap((learn) => [false, true].flatMap((shield) => holders.flatMap((cls) => jobs(learn, 'hard', cls, 40, { skill: FEW, shield, part: 'shield' }))));
+  const all = await simulateAll([...AREA_KEYS.flatMap((area) => ['none', 'good'].flatMap((learn) => ALL.flatMap((cls) => jobs(learn, area, cls, RUNS)))), ...shieldJobs]);
+  const list = all.filter((r) => r.part !== 'shield');
+  const stuck = [];
+  for (const area of AREA_KEYS) {
+    const pick = (learn, cls) => list.filter((r) => r.area === area && r.learn === learn && (!cls || r.cls === cls));
+    for (const [learn, limit] of Object.entries(LIMIT)) {
+      if (learn === 'none' && !EARLY.includes(area)) continue;
+      const label = `${AREAS[area].name} ${limit.name}`;
+      const low = ALL.filter((cls) => rate(pick(learn, cls)) < limit.one);
+      if (low.length) {
+        const again = await simulateAll(low.flatMap((cls) => jobs(learn, area, cls, RETRY)));
+        for (const cls of low) {
+          const v = rate(again.filter((r) => r.cls === cls));
+          console.log(`${label}的${CLASSES[cls].name} ${percent(rate(pick(learn, cls)))}，重打 ${RETRY} 趟為 ${percent(v)}`);
+          if (v < limit.one) problems.push(`${label}的${CLASSES[cls].name}勝率 ${percent(v)} < ${percent(limit.one)}`);
+        }
+      }
+      if (rate(pick(learn)) < limit.all) problems.push(`${label}的平均勝率 ${percent(rate(pick(learn)))} < ${percent(limit.all)}`);
+    }
+    const [none, good] = [rate(pick('none')), rate(pick('good'))];
+    if (good < none - 0.1) problems.push(`${AREAS[area].name} 學好技能的平均勝率 ${percent(good)} 反而比沒學的 ${percent(none)} 低`);
+    const bad = ALL.filter((cls) => rate(pick('none', cls)) <= STUCK);
+    if (bad.length) stuck.push(`${AREAS[area].name}（${bad.map((cls) => CLASSES[cls].name).join('、')}）`);
+    console.log(`沒學 → 學好技能 ${AREAS[area].name}：平均 ${percent(none)} → ${percent(good)}；${ALL.map((cls) => `${CLASSES[cls].name} ${percent(rate(pick('none', cls)))} → ${percent(rate(pick('good', cls)))}`).join('、')}`);
+  }
+  if (stuck.length) console.log(`沒學技能幾乎過不了（勝率 ${percent(STUCK)} 以下，只列出、不算不通過）：${stuck.join('、')}`);
+  const shield = (learn, on) => rate(all.filter((r) => r.part === 'shield' && r.learn === learn && r.shield === on));
+  console.log(`盾牌 冰晶要塞（${holders.map((cls) => CLASSES[cls].name).join('、')}，只閃開兩成）：沒學技能 無盾 ${percent(shield('none', false))}、有盾 ${percent(shield('none', true))}；學好技能 無盾 ${percent(shield('good', false))}、有盾 ${percent(shield('good', true))}`);
+  if (shield('good', false) < 0.6) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 60%`);
+  for (const learn of ['none', 'good']) if (shield(learn, true) < shield(learn, false) - 0.1) problems.push('冰晶要塞拿盾牌的勝率反而比沒拿低');
 }
 
 if (problems.length) {

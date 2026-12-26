@@ -25,6 +25,7 @@ import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, al
 import { CODEX_TYPES, codexAreas, canRead, stampCount, markRead, returnHome, codexQuestion, answerCodex, codexNews, newCodex } from './pd/codex.js';
 import { CODEX_PAGES } from './pd/codexData.js';
 import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
+import { skillHint, departHint, markHinted } from './pd/skillHint.js';
 import { pendingTips, tipText, BREAK_TIPS, ELEMENT_TIP, ELEMENT_TEXTS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
 import { ICONS, PASSIVE_ICONS, fillIcons, skillIcon } from './icons.js';
@@ -118,6 +119,8 @@ const app = {
   bagTab: 'mine',
   /** 技能分頁目前的子頁面（active 主動、passive 被動）。 */
   skillTab: 'active',
+  /** 由「技能還沒用」的提醒來到技能分頁時，要回去出發的關卡（「區域:深度」，見 goSkills）；null 表示不是。 */
+  skillTrip: null,
   /** 家園分頁目前的子頁面（mats 材料、book 圖鑑）與圖鑑分類（furniture 家具、decor 裝飾）。 */
   homeTab: 'mats',
   homeBook: 'furniture',
@@ -468,6 +471,7 @@ async function selectCharacter(id) {
   }
   app.current = id;
   store.saveMeta(id);
+  app.skillTrip = null;
   app.tab = 'gate';
   showScreen('village');
   renderVillage();
@@ -509,6 +513,8 @@ function renderVillage() {
   for (const b of els.villageTabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === app.tab));
   // 倉庫裡有比目前穿的更好的裝備時，「倉庫」分頁加上提醒點。
   els.villageTabs.querySelector('[data-tab="bag"]').classList.toggle('has-up', ch.bag.some((it) => village.isUpgrade(ch, it)));
+  // 有技能點或沒裝備的技能時，「技能」分頁也加上提醒點。
+  els.villageTabs.querySelector('[data-tab="skill"]').classList.toggle('has-up', !!skillHint(ch));
   // 家園學科連動：學習遊戲收集到新的知識卡時解鎖並提示。
   const linkNote = syncHomeLinks(ch);
   if (linkNote) villageMessage(linkNote);
@@ -520,6 +526,8 @@ function renderVillage() {
     if (node) requestAnimationFrame(() => node.scrollIntoView({ block: 'center' }));
   }
   app.lastTab = app.tab;
+  // 從技能提醒來的：先讓玩家看技能，其他提示與研究冊的題目等離開技能分頁再說。
+  if (app.skillTrip && app.tab === 'skill') return;
   // 新手提示：等畫面更新後，若沒有其他對話框才顯示。
   setTimeout(async () => {
     await showTips(ch);
@@ -802,14 +810,18 @@ async function openMapNode(ch, key) {
     return;
   }
   if (!go || app.run) return;
-  if (!have || go === 'buy') {
+  // 技能提醒放在買入場卷之前：先去看技能時，什麼都還沒花掉。
+  const buying = !have || go === 'buy';
+  const ready = await remindSkills(ch, key, buying ? price : 0);
+  if (!ready) return;
+  if (buying) {
     const r = village.buyTicket(ch, tier);
     if (!r.ok) {
       villageMessage(r.message, true);
       return;
     }
   }
-  startRun(area, depth, evoStage);
+  startRun(area, depth, evoStage, ready);
 }
 
 /** 達標需要的第一次作答答對率（顯示用）。 */
@@ -2297,6 +2309,7 @@ async function openDollSlot(ch, key) {
 function skillPanel(ch) {
   const points = skills.skillPoints(ch);
   const count = skills.skillSlotCount(ch);
+  const trip = app.skillTrip ? skillTripHtml(ch) : '';
   // 技能欄：已裝備技能的圖示；尚未開放的格子上鎖。
   const slots = ch.skills.slots.map((id, n) => {
     if (n >= count) return `<span class="skill-slot locked"><span class="skill-ico">🔒</span><small>技能 ${n + 1}</small><small class="muted">第 ${n + 1} 個技能</small></span>`;
@@ -2329,7 +2342,7 @@ function skillPanel(ch) {
       const slot = ch.skills.slots.slice(0, count).indexOf(id);
       return skillCell(skillIcon(id, s.kind), s.name, lv ? `${lv}／${skills.SKILL_MAX}` : '', lv ? '' : skills.unlockText(id), `data-skill-cell="${id}"`, { rebirth: s.rebirth, slot: slot >= 0 ? slot + 1 : 0, can: lv && lv < skills.SKILL_MAX && points > 0 });
     });
-  return `<div class="sub-tabs" role="tablist">${tabs}</div>
+  return `${trip}<div class="sub-tabs" role="tablist">${tabs}</div>
     <p class="skill-points">技能點 <b>${points}</b></p>
     ${app.skillTab === 'active' ? `<div class="skill-slots">${slots}</div>` : ''}
     <div class="skill-grid">${cells.join('')}</div>
@@ -2612,6 +2625,12 @@ async function onVillageClick(e) {
   let r = null;
   if (d.start) {
     startRun(d.start, Number(d.depth));
+    return;
+  }
+  if (d.skillBack) {
+    const key = app.skillTrip;
+    leaveSkills(key);
+    await openMapNode(ch, key);
     return;
   }
   if (d.gateArea) {
@@ -3079,13 +3098,100 @@ async function offerRefill(ch) {
     store.saveSettings(app.settings);
   }
   if (!act) return false;
-  if (act === 'refill') {
-    const r = village.refillPotions(ch);
-    await store.saveProgress(ch);
-    // 進入地城後在畫面上顯示補了多少（金幣不足時說明只補了部分）。
-    toast(r.message);
-  }
+  if (act === 'refill') await refill(ch);
   return true;
+}
+
+/**
+ * 補齊藥水並存檔，進入地城後在畫面上顯示補了多少（金幣不足時說明只補了部分）。
+ * @param {object} ch 角色（會被修改）。
+ * @returns {Promise<void>}
+ */
+async function refill(ch) {
+  const r = village.refillPotions(ch);
+  await store.saveProgress(ch);
+  toast(r.message);
+}
+
+/**
+ * 「技能還沒用」的說明卡：出發前的提醒與倒下的結算共用。
+ * @param {NonNullable<ReturnType<typeof skillHint>>} hint 還沒用的技能點與技能。
+ * @returns {string} HTML。
+ */
+function skillHintHtml(hint) {
+  const rows = [
+    hint.points ? `<b>還有 ${hint.points} 點技能點沒用</b><p>用來升級技能，打怪會更快，也更不容易倒下。</p>` : '',
+    hint.idle.length ? `<b>「${hint.idle.map((id) => skills.SKILLS[id].name).join('」「')}」還沒裝上</b><p>裝到技能欄，在地城裡才按得到。</p>` : '',
+  ].join('');
+  return `<div class="skill-hint"><img src="${itemDataUrl('skillbook')}" alt=""><div>${rows}</div></div>`;
+}
+
+/**
+ * 出發前提醒還沒用的技能點與沒裝備的技能；同一批只提醒一次（先存檔再顯示，重新整理也不會重複）。
+ * 藥水也沒帶滿時，在同一個視窗用勾選框一起處理，不再另外跳出補藥水的視窗。
+ * @param {object} ch 角色（會記下已提醒）。
+ * @param {string} key 要出發的關卡（「區域:深度」）。
+ * @param {number} spend 出發時買入場卷要先花掉的金幣。
+ * @returns {Promise<'ask' | 'refill' | 'skip' | null>} 繼續出發時為藥水的處理方式：ask 沒有提醒，照常詢問；refill 直接補齊；skip 不補。不出發（去看技能或關閉）時為 null。
+ */
+async function remindSkills(ch, key, spend) {
+  const hint = departHint(ch);
+  if (!hint) return 'ask';
+  markHinted(ch);
+  await store.saveProgress(ch);
+  const need = village.refillNeed(ch);
+  const gold = ch.gold - spend;
+  const canBuy = (need.potions && gold >= LIMITS.potionPrice) || (need.cures && gold >= LIMITS.curePrice);
+  const potions = app.settings.refillPrompt && canBuy
+    ? `<label class="check-row tall"><input type="checkbox" id="hint-refill"> 藥水還缺 ${need.potions + need.cures} 瓶，出發時順便補（${gold < need.cost ? '盡量補' : `${need.cost}G`}）</label>` : '';
+  const act = await openModal({
+    title: '出發前，先看看技能！',
+    html: `${skillHintHtml(hint)}${potions}`,
+    actions: [{ label: '直接出發', value: 'go' }, { label: '去看技能', value: 'skill', className: 'primary' }],
+  });
+  if (act === 'skill') goSkills(key, hint.tab);
+  if (act !== 'go') return null;
+  return potions && $('hint-refill').checked ? 'refill' : 'skip';
+}
+
+/**
+ * 由提醒前往技能分頁，並記住看完要回去的關卡。
+ * @param {string} key 關卡（「區域:深度」）。
+ * @param {'active' | 'passive'} tab 先看哪個子頁。
+ */
+function goSkills(key, tab) {
+  app.skillTrip = key;
+  app.skillTab = tab;
+  app.tab = 'skill';
+  renderVillage();
+  window.scrollTo(0, 0);
+  els.villagePanel.scrollTop = 0;
+}
+
+/**
+ * 離開技能分頁，回到地城分頁的那個區域（接著由呼叫者打開關卡視窗）。
+ * @param {string} key 關卡（「區域:深度」）。
+ */
+function leaveSkills(key) {
+  app.skillTrip = null;
+  app.tab = 'gate';
+  app.gateArea = key.split(':')[0];
+  renderVillage();
+}
+
+/**
+ * 由提醒來到技能分頁時，最上方的操作說明與「回去出發」按鈕。
+ * @param {object} ch 角色。
+ * @returns {string} HTML。
+ */
+function skillTripHtml(ch) {
+  const hint = skillHint(ch);
+  const [area, depth] = app.skillTrip.split(':');
+  const empty = ch.skills.slots.findIndex((id) => !id) + 1;
+  const guide = !hint ? '技能都準備好了，出發吧！'
+    : hint.idle.length ? `點「${skills.SKILLS[hint.idle[0]].name}」，再按「裝到技能 ${empty}」。`
+      : `點有 ▲ 的技能，再按「${hint.tab === 'passive' ? '學習」或「升級' : '升級'}」。想選哪個都可以！`;
+  return `<div class="skill-trip"><p>${guide}</p><button type="button" data-skill-back="1">回去出發<small>${AREAS[area].name}${depth === 'evo' ? '進化 Boss' : ` 深度 ${depth}`}</small></button></div>`;
 }
 
 /**
@@ -3093,11 +3199,13 @@ async function offerRefill(ch) {
  * @param {string} area 區域代碼。
  * @param {number} depth 深度。
  * @param {boolean} [evo=false] 是否為進化 Boss 挑戰（區域地圖的第 6 關，直接進 Boss 層）。
+ * @param {'ask' | 'refill' | 'skip'} [potions='ask'] 藥水沒帶滿時：詢問、直接補齊，或不補（見 remindSkills）。
  */
-async function startRun(area, depth, evo = false) {
+async function startRun(area, depth, evo = false, potions = 'ask') {
   const ch = currentChar();
   if (!ch || app.run) return;
-  if (!(await offerRefill(ch))) return;
+  if (potions === 'refill') await refill(ch);
+  else if (potions === 'ask' && !(await offerRefill(ch))) return;
   const ticket = village.useTicket(ch, area);
   if (!ticket.ok) {
     villageMessage(ticket.message, true);
@@ -3401,7 +3509,13 @@ async function finishRun(w, ch, result, { silent }) {
   if (silent) return;
   const title = { victory: '探險成功！', dead: '倒下了…', recall: '使用回城卷軸', abandon: '放棄探險' }[result];
   const items = r.items.length ? `<ul class="loot-list">${r.items.map((it) => `<li>${itemTitle(it)}</li>`).join('')}</ul>` : '<p class="muted">這趟沒有取得裝備。</p>';
-  const html = `${newRecord ? '<span class="record-badge">最快擊敗紀錄！</span>' : ''}
+  // 倒下時若還有技能沒用，在結算畫面最上方提醒（不另外跳視窗）；同樣內容的新手提示就不再出現。
+  const hint = result === 'dead' ? skillHint(ch) : null;
+  if (hint) {
+    for (const [id, on] of [['skillpt', hint.points], ['newskill', hint.idle.length]]) if (on && !app.tipsSeen.includes(id)) app.tipsSeen.push(id);
+    store.saveTips(app.tipsSeen);
+  }
+  const html = `${hint ? skillHintHtml(hint) : ''}${newRecord ? '<span class="record-badge">最快擊敗紀錄！</span>' : ''}
     <dl class="result-list">
       <dt>地城</dt><dd>${AREAS[r.area].name} ${r.evo ? '進化 Boss 挑戰' : `深度 ${r.depth}`}${r.result === 'victory' ? `（第 ${r.clears} 次${r.evo ? '打倒' : `破關${r.evolved ? '・進化 Boss' : ''}`}）` : ''}</dd>
       <dt>耗時</dt><dd>${formatTime(r.ms)}</dd>
@@ -3413,11 +3527,18 @@ async function finishRun(w, ch, result, { silent }) {
     </dl>
     ${r.unlocks.length ? `<p class="unlock">解鎖：${r.unlocks.join('、')}</p>` : ''}
     <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${foundHtml(w)}${reviewHtml(w)}`;
-  await openModal({ title, html, actions: [{ label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
+  const act = await openModal({ title, html, actions: [...(hint ? [{ label: '去看技能', value: 'skill' }] : []), { label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
   app.ending = false;
   app.current = ch.id;
+  app.skillTrip = null;
   app.tab = r.items.length ? 'bag' : 'gate';
   showScreen('village');
+  if (act === 'skill') {
+    // 這次先看技能：研究冊的題目留在研究冊裡回答。
+    laterCodex();
+    goSkills(`${r.area}:${r.evo ? 'evo' : r.depth}`, hint.tab);
+    return;
+  }
   renderVillage();
 }
 
@@ -4869,6 +4990,7 @@ function bindEvents() {
     const b = e.target.closest('button');
     if (!b) return;
     app.tab = b.dataset.tab;
+    app.skillTrip = null;
     els.villageMessage.textContent = '';
     // 換分頁時回到頂端（地城分頁之後會自動捲到目前進度的關卡）。
     window.scrollTo(0, 0);
