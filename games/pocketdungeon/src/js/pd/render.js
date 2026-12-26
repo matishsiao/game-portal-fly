@@ -1,12 +1,13 @@
 // 畫面繪製：把 World 的狀態畫到 canvas。內部單位為像素（1 格 = 16 像素），以整數倍放大、不平滑。
 // 只讀取 World 的狀態，不修改遊戲邏輯。
 
-import { AREAS, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
+import { AREAS, ELEMENTS as ROOM_RULES, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
 import { canRead, breakNeed } from './break.js';
 import { WALL, STAIRS, SPIKES, walkable } from './dungeon.js';
 import { heroArt, monsterArt, itemArt, itemIconName } from './sprites.js';
 import { PROP_SPRITES } from './propSprites.js';
 import { readyAltar, hasBlessing } from './altar.js';
+import { elementRoom, feet } from './elements.js';
 import { DUNGEON_TILES } from './dungeonTiles.js';
 import { drawTerrain } from './terrain.js';
 
@@ -1190,7 +1191,7 @@ function drawSpikeBlades(g, x, y) {
  * 各裝飾物的顯示倍率（配合約 1.4 格高的角色，擺設放大才看得出是什麼）；
  * 要對齊格子的樓梯、石階、拱門、地刺與嵌在牆裡的鐵柵門維持 1 倍，地毯稍微放大。
  */
-const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3, altar: 1 };
+const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3, altar: 1, iceBlock: 1.2, boltCrystal: 1.1, fireBowl: 1.1 };
 /** 沒有列在 PROP_SCALE 的裝飾物的顯示倍率。 */
 const PROP_SCALE_DEFAULT = 1.4;
 /** 地上掉落物的顯示倍率。 */
@@ -1705,6 +1706,48 @@ function grainPass(g, w, h) {
   g.putImageData(img, 0, 0);
 }
 
+/**
+ * 預先畫好水窪（只畫一次，之後每幀只貼圖）：微微起伏的邊緣、深淺兩層水色與亮色雙邊線，判定範圍是半徑 r 的圓。
+ * @param {number} r 半徑（格）。
+ * @returns {HTMLCanvasElement} 圖，邊長為 (r × 16 + 2) × 2，密度 2。
+ */
+function puddleArt(r) {
+  const c = document.createElement('canvas');
+  const size = r * T + 2;
+  c.width = Math.ceil(size * 4);
+  c.height = c.width;
+  const g = c.getContext('2d');
+  g.scale(2, 2);
+  g.translate(size, size);
+  /** 建立起伏的封閉邊緣。 */
+  const edge = (k) => {
+    g.beginPath();
+    for (let n = 0; n <= 72; n++) {
+      const a = (n / 72) * Math.PI * 2;
+      const d = r * T * k * (1 + 0.018 * Math.sin(a * 5) + 0.012 * Math.sin(a * 8 + 1));
+      g.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    g.closePath();
+  };
+  edge(1);
+  g.fillStyle = 'rgba(38,120,190,0.72)';
+  g.fill();
+  g.strokeStyle = '#0c2c50';
+  g.lineWidth = 2.5;
+  g.stroke();
+  edge(0.97);
+  g.strokeStyle = '#c8f4ff';
+  g.lineWidth = 1.2;
+  g.stroke();
+  edge(0.7);
+  g.fillStyle = 'rgba(28,92,168,0.5)';
+  g.fill();
+  // 反光。
+  g.fillStyle = 'rgba(235,252,255,0.75)';
+  for (const [x, y, w] of [[-18, -14, 9], [-10, -17, 5], [8, 12, 8], [16, 8, 4], [-22, 6, 5], [12, -18, 6]]) g.fillRect(x, y, w, 1);
+  return c;
+}
+
 /** 地城畫面的繪製器。 */
 export class Renderer {
   /**
@@ -1732,6 +1775,8 @@ export class Renderer {
     this.shakeOn = true;
     this.frame = 0;
     this.floorCache = null;
+    /** 減少動態效果：水波與預警改為靜止的線條。 */
+    this.calm = false;
   }
 
   /**
@@ -2117,6 +2162,10 @@ export class Renderer {
      * @returns {boolean} 可以放時為 true。
      */
     const free = (i, j) => !solid(i, j) && f.tiles[j * f.w + i] === 1 && !busy.has(`${i},${j}`);
+    // 機關房裡不放地毯與會被誤認成機關的火盆、蠟燭，機關附近也不放擺設。
+    const er = elementRoom(world);
+    const isElem = (room) => !!er && er.room.x === room.x && er.room.y === room.y;
+    if (er) for (let j = Math.floor(er.ice.y - er.r); j <= er.ice.y + er.r; j++) for (let i = er.room.x; i < er.room.x + er.room.w; i++) busy.add(`${i},${j}`);
     for (const [n, room] of f.rooms.entries()) {
       // 地毯：房間夠大時，約三分之一的房間在中央鋪一張。
       const rug = propArt('rug');
@@ -2138,7 +2187,7 @@ export class Renderer {
           continue;
         }
         if (v > 0.7) continue;
-        const kinds = ['brazier', 'urns', 'sacks', 'candles', 'pillarStump'].filter((k) => PROP_SPRITES[k] && !(k === 'brazier' && theme === 'sea'));
+        const kinds = ['brazier', 'urns', 'sacks', 'candles', 'pillarStump'].filter((k) => PROP_SPRITES[k] && !(isElem(room) && (k === 'brazier' || k === 'candles')) && !(k === 'brazier' && theme === 'sea'));
         if (!kinds.length) continue;
         const kind = kinds[Math.floor(hash(i + 5, j * 9 + n) * kinds.length)];
         const art = propArt(kind, ramps.stone);
@@ -2199,8 +2248,9 @@ export class Renderer {
     const focus = this.viewH > this.viewW * 1.2 ? 0.4 : 0.5;
     let cx = p.x * T - this.viewW / 2;
     let cy = p.y * T - this.viewH * focus;
-    // 題目卡開著時，鏡頭平滑移到 Boss（直向放在卡片上方、橫向放在卡片左邊），收起後移回玩家。
-    const boss = this.quizView && world.boss();
+    // 題目卡開著時，鏡頭平滑移到 Boss 或機關房的水窪（直向放在卡片上方、橫向放在卡片左邊），收起後移回玩家。
+    const er = this.quizView && elementRoom(world);
+    const boss = this.quizView && (world.boss() || (er && er.ice));
     if (boss) this.quizAt = { x: boss.x * T - this.viewW * (focus < 0.5 ? 0.5 : 0.27), y: boss.y * T - this.viewH * (focus < 0.5 ? 0.31 : 0.55) };
     this.quizK = Math.max(0, Math.min(1, (this.quizK || 0) + (boss ? dt : -dt) * 4));
     if (this.quizK > 0) {
@@ -2223,6 +2273,7 @@ export class Renderer {
     g.drawImage(this.floorCache.canvas, 0, 0, f.w * T, f.h * T);
     this.drawDynamicTiles(world);
     this.drawHazards(world);
+    this.drawPuddle(world);
     this.drawDecals(dt);
     this.drawTelegraphs(world);
     this.drawStrikes(world);
@@ -2230,6 +2281,7 @@ export class Renderer {
     this.drawChestsAndPickups(world);
     this.drawPortal(world);
     this.drawEntities(world);
+    this.drawGuess(world);
     this.drawArchFronts();
     this.drawProjectiles(world);
     this.drawEffects(world);
@@ -2596,6 +2648,127 @@ export class Renderer {
   }
 
   /**
+   * 元素機關房的水窪：冰融化時由小變大，有雙層邊線與水波（不只靠顏色）；導電預警時由雷水晶往外填滿黃色斜紋，逐漸變亮而不閃爍。
+   * @param {object} world 探險。
+   */
+  drawPuddle(world) {
+    const e = elementRoom(world);
+    const s = world.elem;
+    if (!e || !(s.melt > 0 || s.water)) return;
+    const g = this.ctx;
+    const x = e.ice.x * T;
+    const y = e.ice.y * T;
+    const r = e.r * T;
+    if (x + r < this.cam.x || y + r < this.cam.y || x - r > this.cam.x + this.viewW || y - r > this.cam.y + this.viewH) return;
+    if (!this.puddle) this.puddle = puddleArt(e.r);
+    const grow = s.water ? 1 : 1 - s.melt / ROOM_RULES.melt;
+    const d = (r + 2) * grow;
+    g.drawImage(this.puddle, x - d, y - d, d * 2, d * 2);
+    if (!s.water) return;
+    // 水波：兩圈慢慢向外擴散；減少動態效果時固定不動。
+    g.lineWidth = 1;
+    for (const k of [0, 0.5]) {
+      const t = this.calm ? 0.35 + k * 0.7 : (world.time * 0.35 + k) % 1;
+      g.strokeStyle = `rgba(225,248,255,${0.6 * (1 - t)})`;
+      g.beginPath();
+      g.ellipse(x, y, r * 0.92 * t, r * 0.92 * t, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+    if (s.warn <= 0) return;
+    const k = 1 - s.warn / s.total;
+    g.save();
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = `rgba(255,225,77,${0.12 + 0.28 * k})`;
+    g.beginPath();
+    g.arc(e.bolt.x * T, e.bolt.y * T, r * 2.1 * (this.calm ? 1 : k), 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = `rgba(255,240,150,${0.35 + 0.4 * k})`;
+    g.beginPath();
+    for (let n = -r * 2; n < r * 2; n += 8) {
+      g.moveTo(x + n, y - r);
+      g.lineTo(x + n + r * 2, y + r);
+    }
+    g.stroke();
+    g.restore();
+    g.strokeStyle = '#ffe14d';
+    g.lineWidth = 2;
+    g.setLineDash([5, 3]);
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+  }
+
+  /**
+   * 畫一個機關：冰塊（完整、融化中）、火盆（燃燒、翻倒）、雷水晶（有電、沒電）。
+   * @param {object} world 探險。
+   * @param {'ice' | 'fire' | 'bolt'} kind 機關。
+   */
+  drawDevice(world, kind) {
+    const e = elementRoom(world);
+    const s = world.elem;
+    if (kind === 'ice' && s.water) return;
+    const art = propArt({ ice: 'iceBlock', fire: 'fireBowl', bolt: 'boltCrystal' }[kind]);
+    if (!art) return;
+    const g = this.ctx;
+    const x = Math.round(e[kind].x * T);
+    const by = Math.round(e[kind].y * T + 7);
+    const used = kind === 'ice' ? s.melt > 0 : kind === 'fire' ? s.fire : s.charges <= 0 && s.warn <= 0 && !s.ask;
+    groundShadow(g, x, by, (art.w / 2) * art.scale - 3);
+    // 火盆往冰塊那一側翻倒（設計圖朝右）。
+    const flip = kind === 'fire' && used && e.ice.x < e.fire.x;
+    g.save();
+    if (flip) {
+      g.translate(x * 2, 0);
+      g.scale(-1, 1);
+    }
+    if (kind === 'ice' && used) g.globalAlpha = Math.min(1, (s.melt / ROOM_RULES.melt) * 2);
+    blitProp(g, art, x, by - art.h / 2, used ? 1 : 0);
+    g.restore();
+    if (kind !== 'bolt' || used) return;
+    // 剩餘次數：水晶上方的小黃點。
+    g.fillStyle = '#1a1020';
+    g.fillRect(x - 6, by - 32, 12, 5);
+    for (let n = 0; n < ROOM_RULES.charges; n++) {
+      g.fillStyle = n < s.charges ? '#ffe14d' : '#5a4a66';
+      g.fillRect(x - 5 + n * 6, by - 31, 4, 3);
+    }
+  }
+
+  /**
+   * 預測時在怪物頭上標出和題目卡相同的號碼。
+   * @param {object} world 探險。
+   */
+  drawGuess(world) {
+    const list = world.elem && world.elem.ask;
+    if (!list) return;
+    const g = this.ctx;
+    g.font = 'bold 9px system-ui, sans-serif';
+    g.textAlign = 'center';
+    list.forEach((id, k) => {
+      const m = world.monsters.find((o) => o.id === id);
+      if (!m) return;
+      const x = Math.round(m.x * T);
+      const y = Math.round(m.y * T - 21);
+      // 怪物腳下的圈，讓孩子看清楚站在哪裡。
+      g.strokeStyle = '#ffe14d';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.ellipse(x, feet(m).y * T, 8, 4, 0, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = '#1a1020';
+      g.beginPath();
+      g.arc(x, y, 7, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#ffe14d';
+      g.fillText(String(k + 1), x, y + 3);
+    });
+  }
+
+  /**
    * 畫寶箱與地上的拾取物。
    * @param {object} world 探險。
    */
@@ -2705,9 +2878,15 @@ export class Renderer {
     }
     const list = world.monsters.map((m) => ({ m, y: m.y }));
     list.push({ p, y: p.y });
+    const er = elementRoom(world);
+    if (er) for (const kind of ['ice', 'fire', 'bolt']) list.push({ kind, y: er[kind].y });
     list.sort((a, b) => a.y - b.y);
     const walkFrame = Math.floor(world.time * 6) % 2;
     for (const e of list) {
+      if (e.kind) {
+        this.drawDevice(world, e.kind);
+        continue;
+      }
       if (e.p) {
         const art = heroArt(world.ch.cls);
         const blink = p.invuln > 0 && p.hurt > -0.3 && Math.floor(world.time * 16) % 2 === 0;
@@ -3901,6 +4080,34 @@ export class Renderer {
       const x = e.x * T;
       const y = e.y * T;
       if (e.kind === 'slash' && framed && e.basic) continue;
+      if (e.kind === 'shock') {
+        // 導電：由雷水晶往水窪各處的電弧，畫一次後平滑淡出，不閃爍。
+        const r = e.r * T;
+        g.fillStyle = `rgba(255,240,140,${0.35 * (1 - k)})`;
+        g.beginPath();
+        g.arc(x, y, r, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        for (let n = 0; n < 8; n++) {
+          const a = (n / 8) * Math.PI * 2 + 0.2;
+          let [px, py] = [e.from.x * T, e.from.y * T];
+          const [tx, ty] = [x + Math.cos(a) * r * 0.9, y + Math.sin(a) * r * 0.9];
+          g.moveTo(px, py);
+          for (let q = 1; q <= 5; q++) {
+            const j = q < 5 ? (hash(n * 7 + q, 3) - 0.5) * 9 : 0;
+            px = e.from.x * T + ((tx - e.from.x * T) * q) / 5 + j;
+            py = e.from.y * T + ((ty - e.from.y * T) * q) / 5 - j;
+            g.lineTo(px, py);
+          }
+        }
+        g.strokeStyle = `rgba(122,92,255,${0.8 * (1 - k)})`;
+        g.lineWidth = 3;
+        g.stroke();
+        g.strokeStyle = `rgba(255,252,210,${1 - k})`;
+        g.lineWidth = 1;
+        g.stroke();
+        continue;
+      }
       if (e.kind === 'slash') {
         // 新月形刀光：快速掃過 120°，之後逐漸淡出。
         // 玩家的刀光與武器同向掃過（見 swingDir）；怪物的揮砍一律順時針。
@@ -4122,6 +4329,21 @@ export class Renderer {
     if (altar) {
       add(altar.x * T, altar.y * T - 4, 2.6 * T, 0.9);
       glows.push({ x: altar.x * T, y: altar.y * T - 10, r: 1.8 * T, c: '90,220,240', a: 0.26 + 0.06 * Math.sin(t * 2) });
+    }
+    const er = elementRoom(world);
+    if (er) {
+      const s = world.elem;
+      if (!s.fire) {
+        add(er.fire.x * T, er.fire.y * T - 8, 3.4 * T, 1);
+        glows.push({ x: er.fire.x * T, y: er.fire.y * T - 8, r: 2.2 * T, c: '255,140,50', a: 0.34 });
+      }
+      // 水窪與雷水晶一直看得清楚；預警時逐漸變亮。
+      add(er.ice.x * T, er.ice.y * T, (er.r + 1) * T, 0.75);
+      if (s.charges > 0 || s.warn > 0) {
+        const k = s.warn > 0 ? 1 - s.warn / s.total : 0;
+        add(er.bolt.x * T, er.bolt.y * T - 8, 2 * T, 0.8);
+        glows.push({ x: er.bolt.x * T, y: er.bolt.y * T - 12, r: (1.4 + k) * T, c: '200,120,255', a: 0.28 + 0.3 * k });
+      }
     }
     const pt = world.floor.portal;
     if (world.portalOpen && pt) {

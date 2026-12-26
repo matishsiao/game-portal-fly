@@ -237,6 +237,20 @@ export const BLESSINGS = {
 };
 
 /**
+ * 元素機關房：areas 會出現的區域、rate 找得到合適房間時的出現機率（校正後約六成的樓層會有）、minW 與 minH 房間最小尺寸、group 房裡至少幾隻站在地上的怪物、
+ * r 水窪半徑、fireAt 與 boltAt 火盆與雷水晶離冰塊的距離、hitR 機關被打到的半徑（格）；melt 冰融化的時間、warn 導電預警、askWarn 預測後的預警（秒）；charges 雷水晶可用次數；
+ * dmg、elite、self 為一般怪物、菁英、玩家受到的傷害（最大 HP 的比例）；stun、stunRight 為停住的時間與預測正確時的時間（秒）；
+ * foot 腳在身體中心下方多遠（體型半徑的倍數）、look 列入預測的範圍（格）、edge 腳離水窪邊線多近時不列入預測（格）、maxAsk 最多列幾隻、grace 題目卡關閉後不會受傷的時間（秒）。
+ */
+export const ELEMENTS = {
+  areas: ['hard'], rate: 0.81, minW: 7, minH: 5, group: 4, r: 2.2, fireAt: 2.6, boltAt: 1.95, hitR: 0.45, melt: 1.2, warn: 0.8, askWarn: 1.2, charges: 2,
+  dmg: 0.25, elite: 0.12, self: 0.08, stun: 1.5, stunRight: 3, look: 5, foot: 0.54, edge: 0.3, maxAsk: 6, grace: 1,
+};
+
+/** 飄在空中、沒有腳踩著地面的怪物：在水窪上方也沒有碰到水，不會被電到。 */
+export const FLOATING = ['wraith'];
+
+/**
  * 怪物研究冊：areas 收錄前幾區的怪物、study 打倒幾隻開放頁面、bonus 理解後對該種怪物的傷害加成、maxKills 打倒數上限。
  */
 export const CODEX = { areas: 3, study: 15, bonus: 0.05, maxKills: 99999 };

@@ -1814,6 +1814,67 @@ button:focus-visible {
 
 .quiz-next[hidden] { display: none; }
 
+/* 元素機關房：可以複選的怪物（選到的有粗框、底色與打勾，不只靠顏色）與說明卡。 */
+.quiz-options.elem { gap: 8px; }
+
+.quiz-options.elem:empty { display: none; }
+
+.quiz-options.elem button {
+  position: relative;
+  min-height: 76px;
+  padding: 4px;
+}
+
+.quiz-options.elem img {
+  display: block;
+  width: 44px;
+  height: 40px;
+  margin: 0 auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.quiz-options.elem small {
+  margin: 0;
+  font-size: 13px;
+}
+
+.elem-no {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  min-width: 22px;
+  border-radius: 11px;
+  background: #1a1020;
+  color: #ffe14d;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.quiz-options.elem button.picked {
+  border: 4px solid #ffe14d;
+  padding: 2px;
+  background: linear-gradient(180deg, #8a6a1a, #5a3a10);
+}
+
+.quiz-options.elem .elem-ok {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  border-color: #ffd77a;
+  background: linear-gradient(180deg, #ffd77a, #d99a2a);
+  color: #2a1408;
+  font-size: 18px;
+}
+
+.elem-safe {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 2px solid #ffb02e;
+  border-radius: 10px;
+  color: #ffe9b0;
+}
+
 /* 橫向：畫面矮，卡片靠右並縮小間距，左邊仍看得到 Boss。 */
 @media (orientation: landscape) and (max-height: 600px) {
   .quiz {
@@ -1833,6 +1894,31 @@ button:focus-visible {
   .quiz-options.study button { font-size: 16px; }
 
   .altar-btn { top: 8%; }
+}
+
+/* 預測題在矮螢幕（含橫向）改用緊湊版面：怪物排成一列、縮小間距，卡片上方看得到整片水窪，不用捲動就能按「跳過」。 */
+@media (max-height: 760px) {
+  .quiz.elem-ask .quiz-card { padding: 10px 12px 4px; }
+
+  .quiz.elem-ask .quiz-title { font-size: 17px; }
+
+  .quiz.elem-ask .quiz-note { font-size: 12px; }
+
+  .quiz.elem-ask .quiz-explain { margin-top: 6px !important; font-size: 13px; line-height: 1.35; }
+
+  .quiz.elem-ask .quiz-next { min-height: 44px; margin-top: 2px; }
+
+  .quiz.elem-ask .quiz-options { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  .quiz.elem-ask .quiz-options button:not(.elem-ok) { flex: 1 1 0; min-width: 44px; min-height: 60px; }
+
+  .quiz.elem-ask .quiz-options .elem-ok { flex: 1 0 100%; }
+
+  .quiz.elem-ask .quiz-options img { width: 36px; height: 28px; }
+
+  .quiz.elem-ask .quiz-options small { font-size: 11px; line-height: 1.1; }
+
+  .quiz.elem-ask .elem-no { min-width: 18px; font-size: 13px; line-height: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
