@@ -3852,6 +3852,7 @@ function renderElement() {
   $('quiz-prompt').textContent = '';
   $('quiz-prompt').classList.remove('study');
   $('quiz-result').textContent = '';
+  $('quiz').classList.toggle('elem-ask', !tip);
   const box = $('quiz-options');
   box.innerHTML = '';
   box.className = 'quiz-options elem';
@@ -4076,6 +4077,7 @@ function foundHtml(w) {
 function hideQuiz() {
   app.quiz = null;
   $('quiz').hidden = true;
+  $('quiz').classList.remove('elem-ask');
   if (app.renderer) app.renderer.quizView = false;
 }
 
