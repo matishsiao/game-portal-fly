@@ -453,7 +453,9 @@ if (wants('skills-1') || wants('skills-2')) {
   /** 閃開六成的預警；看盾牌時只閃開兩成（挨打較多，盾牌才有差別）。 */
   const [SOME, FEW] = [0.6, 0.2];
   /** 底線：每個職業、每一區六種職業的平均。 */
-  const LIMIT = { good: { name: '學好技能', one: 0.6, all: 0.75 }, none: { name: '沒學技能', one: 0.45, all: 0.75 } };
+  const LIMIT = { good: { name: '學好技能', one: 0.65, all: 0.85 }, none: { name: '沒學技能', one: 0.75, all: 0.9 } };
+  /** 自動玩家走位卡住、時間用完的趟數比例上限；這些不是打不過，不算進勝率，但太多就代表結果不可信。 */
+  const MAX_STUCK = 0.05;
   /** 沒學技能也要過得去的前幾區。 */
   const EARLY = AREA_KEYS.slice(0, 4);
   /** 沒學技能時勝率低於這個值，列為「幾乎過不了」。 */
@@ -467,13 +469,13 @@ if (wants('skills-1') || wants('skills-2')) {
    * @param {object} [more] 其他設定。
    * @returns {object[]} 工作（每 20 趟一批）。
    */
-  const jobs = (learn, area, cls, runs, more = {}) => Array.from({ length: runs / 20 }, (_, k) => ({ kind: 'loot', learn, area, cls, depth: 1, skill: SOME, runs: 20, from: 5000 + k * 20, ...more }));
+  const jobs = (learn, area, cls, runs, more = {}) => Array.from({ length: runs / 20 }, (_, k) => ({ kind: 'loot', learn, area, cls, depth: 1, skill: SOME, unstick: true, runs: 20, from: 5000 + k * 20, ...more }));
   /**
-   * 工作結果的勝率。
+   * 工作結果的勝率：破關的趟數 ÷（破關＋倒下），不含卡住的趟。
    * @param {object[]} rows 結果。
    * @returns {number} 勝率。
    */
-  const rate = (rows) => rows.reduce((a, r) => a + r.won, 0) / rows.reduce((a, r) => a + r.runs, 0);
+  const rate = (rows) => rows.reduce((a, r) => a + r.won, 0) / rows.reduce((a, r) => a + r.runs - r.stuck, 0);
   // 分成兩半時各跑一半的區域（交錯分配，兩邊耗時接近）；盾牌只在第一半跑一次。
   const half = PART === 'skills-1' ? 0 : PART === 'skills-2' ? 1 : -1;
   const mine = AREA_KEYS.filter((_, k) => half < 0 || k % 2 === half);
@@ -481,6 +483,9 @@ if (wants('skills-1') || wants('skills-2')) {
   const shieldJobs = half === 1 ? [] : ['none', 'good'].flatMap((learn) => [false, true].flatMap((shield) => holders.flatMap((cls) => jobs(learn, 'hard', cls, 40, { skill: FEW, shield, part: 'shield' }))));
   const all = await simulateAll([...mine.flatMap((area) => ['none', 'good'].flatMap((learn) => ALL.flatMap((cls) => jobs(learn, area, cls, RUNS)))), ...shieldJobs]);
   const list = all.filter((r) => r.part !== 'shield');
+  const lost = all.reduce((a, r) => a + r.stuck, 0) / all.reduce((a, r) => a + r.runs, 0);
+  console.log(`沒學技能的比較：自動玩家卡住的趟數 ${(lost * 100).toFixed(1)}%（不計入勝率）`);
+  if (lost > MAX_STUCK) problems.push(`沒學技能的比較有 ${percent(lost)} 的趟數卡住（應在 ${percent(MAX_STUCK)} 以內）`);
   const stuck = [];
   for (const area of mine) {
     const pick = (learn, cls) => list.filter((r) => r.area === area && r.learn === learn && (!cls || r.cls === cls));
@@ -509,7 +514,7 @@ if (wants('skills-1') || wants('skills-2')) {
     /** 盾牌比較的勝率：技能的學習程度、有沒有拿盾牌。 */
     const shield = (learn, on) => rate(all.filter((r) => r.part === 'shield' && r.learn === learn && r.shield === on));
     console.log(`盾牌 冰晶要塞（${holders.map((cls) => CLASSES[cls].name).join('、')}，只閃開兩成）：沒學技能 無盾 ${percent(shield('none', false))}、有盾 ${percent(shield('none', true))}；學好技能 無盾 ${percent(shield('good', false))}、有盾 ${percent(shield('good', true))}`);
-    if (shield('good', false) < 0.6) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 60%`);
+    if (shield('good', false) < 0.7) problems.push(`冰晶要塞學好技能但沒有盾牌的勝率 ${percent(shield('good', false))} < 70%`);
     for (const learn of ['none', 'good']) if (shield(learn, true) < shield(learn, false) - 0.1) problems.push('冰晶要塞拿盾牌的勝率反而比沒拿低');
   }
 }
