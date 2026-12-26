@@ -17,7 +17,7 @@ game-portal/
 ├── README.md            專案說明、遊玩網址、指令、部署
 ├── src/                 大廳原始碼（portal.js 的 GAMES 為大廳遊戲清單）
 ├── scripts/             大廳建置、組合（assemble.mjs 的 GAMES 為組合清單）、預覽、圖示
-├── tests/               共用模組 src/playlog.js、src/learnReward.js 的測試（含各遊戲複本一致性、亂猜與重開模擬）
+├── tests/               共用模組 src/playlog.js、src/learnReward.js、src/updater.js 的測試（含各遊戲複本一致性、亂猜與重開模擬、瀏覽器更新測試）
 ├── games/
 │   ├── spec.md          共用規格
 │   └── <目錄>/          每個遊戲是獨立專案：src/、scripts/、tests/、package.json、README.md、規格
@@ -58,6 +58,7 @@ game-portal/
 - 出題在 Web Worker（`src/js/worker.js`）執行，並有主程式退路。
 - 本機儲存集中在 `src/js/storage.js`，所有鍵以 `<目錄>.` 開頭，`.save`／`.stats` 格式須符合「大廳整合介面」。
 - 從大廳複製共用模組 `src/playlog.js` 到 `src/js/playlog.js`（不得修改複本），並在 `app.js` 的 `init()` 開頭啟用遊玩歷程與帳號凍結，詳見 `games/spec.md`「遊玩歷程與帳號凍結」。
+- 從大廳複製共用模組 `src/updater.js` 到 `src/js/updater.js`（不得修改複本），註冊 Service Worker 後呼叫 `watchUpdates()`，由它檢查新版並顯示更新橫幅，詳見 `games/spec.md`「Service Worker」。
 - **學習遊戲**才寫入共用的 `games.rewards`（第一次作答答對率達標才給第一次過關、第一次全對與每日入場卷）：從大廳複製共用模組 `src/learnReward.js` 到 `src/js/learnReward.js`（不得修改複本），在 `game.js` 加上 `firstTryScore()` 與 `triesOf()`，照抄現有學習遊戲（例如 `games/idiom/`）`storage.js` 的 `recordComplete()`，加上測試並在 `tests/guess.mjs` 加上亂猜機器人、在 `tests/rounds.mjs` 加上作答函式；益智遊戲不寫入。詳見 `games/spec.md`「跨遊戲獎勵紀錄」。
 - `sw.js` 須支援 `CHECK_CACHE`（回覆 `{ ok, missing, version, label }`）與 `SKIP_WAITING`；`build.mjs` 負責填入版本號、版本標籤與預先快取清單。
 - 外觀採用「豐富色調」：選定兩色漸層的遊戲主色，做法參考現有遊戲 `src/css/style.css` 末尾的段落。
@@ -82,7 +83,7 @@ game-portal/
 
 ### 6. 驗證
 
-- 根目錄執行 `npm test` 與 `npm run check:puzzles`，全部通過。
+- 根目錄執行 `npm test`、`npm run test:update` 與 `npm run check:puzzles`，全部通過。
 - 執行 `npm run preview`，在 `http://localhost:5180/` 依 `games/spec.md`「上架驗證與發布」逐項確認（卡片、離線可玩、繼續遊戲、戰績、「‹ 所有遊戲」、口袋地城獎勵禮包（學習遊戲）、離線開新局）。
 - 預覽結束後停止本機伺服器。
 - 回報時清楚區分「本機自動化測試已通過」與「需要實機（手機、飛航模式）確認」的項目，不得把未實測的項目寫成已驗證。

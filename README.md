@@ -31,7 +31,7 @@
 game-portal/
 ├── src/                 大廳原始碼
 ├── scripts/             大廳建置、組合（assemble）、預覽、部署
-├── tests/               共用模組 playlog.js、learnReward.js 的單元測試（含各遊戲複本一致性檢查、亂猜與重開拿不到獎勵的模擬）
+├── tests/               共用模組 playlog.js、learnReward.js、updater.js 的單元測試（含各遊戲複本一致性檢查、亂猜與重開拿不到獎勵的模擬），以及瀏覽器更新測試
 ├── games/
 │   ├── sudoku/          數獨（自成一個專案：src/、scripts/、tests/、spec.md）
 │   ├── crossmath/       數學填字（自成一個專案：src/、scripts/、tests/、cm_spec.md）
@@ -82,8 +82,8 @@ game-portal/
 - 圖示為頁面內嵌的 SVG 圖示集（`index.html` 開頭的 `<symbol>`），不依賴外部資源，離線也能顯示。
 - 各遊戲卡片顯示離線狀態（離線可玩／尚未下載／下載中）。
 - 自動下載：開啟大廳且有網路時，自動在背景安裝每個遊戲的 Service Worker（全部約 400 KB），不必逐一開啟遊戲；省數據模式下不自動下載，改用「下載全部遊戲的離線資源」按鈕（也用於失敗重試）。
-- 新版本檢查：有網路時（開啟、回到前景最多每 10 分鐘、恢復連線），大廳替每個已下載的遊戲檢查新版本並在背景下載完成，遊戲卡片顯示「有新版本」。不直接切換版本，由玩家進入遊戲後按「重新整理以更新」，避免影響進行中的局。
-- 大廳自己的更新：開啟、回到前景與恢復連線時（最多每分鐘一次）檢查大廳新版本。新版啟用後，玩家還沒操作或大廳在背景時直接重新載入；正在操作時在畫面下方顯示「大廳有新版本，點此更新」。iOS 主畫面 App 常從背景恢復而不重新載入，所以不能只在開啟時檢查。
+- 新版本檢查：有網路時（開啟、回到前景最多每 10 分鐘、恢復連線、一直開著時每 10 分鐘），大廳替每個已下載的遊戲檢查新版本並在背景下載完成，遊戲卡片顯示「有新版本」。不直接切換版本，由玩家進入遊戲後按「重新整理以更新」，避免影響進行中的局。
+- 大廳自己的更新：開啟、回到前景、恢復連線時（最多每分鐘一次）與一直開著時（每 10 分鐘）檢查大廳新版本。新版啟用後，玩家還沒操作或大廳在背景時直接重新載入；正在操作時在畫面下方顯示「大廳有新版本，點此更新」。iOS 主畫面 App 常從背景恢復而不重新載入，所以不能只在開啟時檢查。
 - 主打遊戲：遊戲清單中 `featured` 的遊戲顯示在最上方「主打遊戲」，不列在下方遊戲列表；`record: 'rpg'` 的卡片讀取 `<dir>.save` 與 `<dir>.areaStats`，顯示角色等級與樓層（冒險中）或擊敗 Boss、擊倒數與最深樓層。
 - 版本號：大廳底部顯示大廳版本，遊戲卡片與遊戲首頁顯示該遊戲版本，格式為「最後修改 `src/` 的 commit 日期・內容雜湊前 7 碼」（例如 `2026.10.25・c27e2a1`），由各專案的 `scripts/build.mjs` 產生；只改文件不會產生新版本。
 - 選單本身也可離線開啟，並可加入主畫面（只用一個圖示就能玩所有遊戲）。
@@ -97,6 +97,7 @@ game-portal/
 | 指令 | 用途 |
 | --- | --- |
 | `npm test` | 執行共用模組與所有遊戲的單元測試 |
+| `npm run test:update` | 以本機 Chrome 驗證舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
 | `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
 | `npm run preview` | 建置大廳與所有遊戲、組合成 `site/`，以 `http://localhost:5180/` 預覽 |
@@ -117,7 +118,7 @@ game-portal/
 - 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
 - HTTPS 憑證由 GitHub 自動提供與續期。
 - 首次使用需在 repo 的 **Settings → Pages** 把 Source 設為 **GitHub Actions**。公開 repo 使用 GitHub Actions 與 Pages 不需付費。
-- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run check:puzzles` 並組合網站（不部署）；全部通過才合併。
+- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run check:puzzles` 並組合網站（不部署）；全部通過才合併。
 - 也可在 Actions 分頁對「Deploy to GitHub Pages」按 **Run workflow** 手動重新部署。
 
 ## iPhone 注意

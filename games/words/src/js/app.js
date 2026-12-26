@@ -9,6 +9,7 @@ import { initSpeech, speechAvailable, speak, voiceOptions, currentVoiceName, con
 import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
+import { watchUpdates } from './updater.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2200;
@@ -66,7 +67,6 @@ const els = {
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
   updateBanner: $('update-banner'),
-  updateBtn: $('update-btn'),
 };
 
 const wordById = new Map(WORDS.map((w) => [w.id, w]));
@@ -86,7 +86,6 @@ const app = {
   messageTimer: 0,
   settings: store.loadSettings(),
   registration: null,
-  updateRequested: false,
   modalResolve: null,
 };
 
@@ -982,23 +981,11 @@ async function refreshOfflineStatus() {
 }
 
 /**
- * 有新版本等待啟用時顯示更新橫幅。
- * @param {ServiceWorkerRegistration} reg 註冊資訊。
+ * 是否正在作答（沒有暫停，也還沒完成）；這時先不顯示更新橫幅。
+ * @returns {boolean} 作答中為 true。
  */
-function checkWaiting(reg) {
-  els.updateBanner.hidden = !(reg.waiting && reg.active);
-}
-
-/** 玩家同意更新。 */
-function applyUpdate() {
-  persist();
-  const reg = app.registration;
-  if (reg && reg.waiting) {
-    app.updateRequested = true;
-    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-  } else {
-    location.reload();
-  }
+function isPlaying() {
+  return app.screen === 'game' && !app.paused && !!app.state && !app.state.completed;
 }
 
 /** 註冊 Service Worker 並監看更新與離線狀態。 */
@@ -1015,19 +1002,13 @@ async function setupServiceWorker() {
     return;
   }
   app.registration = reg;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (app.updateRequested) location.reload();
-    else refreshOfflineStatus();
+  watchUpdates(reg, {
+    banner: els.updateBanner,
+    button: $('update-btn'),
+    busy: isPlaying,
+    beforeReload: persist,
+    onChange: refreshOfflineStatus,
   });
-  reg.addEventListener('updatefound', () => {
-    const w = reg.installing;
-    if (!w) return;
-    w.addEventListener('statechange', () => {
-      if (w.state === 'installed') checkWaiting(reg);
-      if (w.state === 'activated') refreshOfflineStatus();
-    });
-  });
-  checkWaiting(reg);
   refreshOfflineStatus();
 }
 
@@ -1078,7 +1059,6 @@ function bindEvents() {
   els.hintBtn.addEventListener('click', onHint);
   els.pauseBtn.addEventListener('click', pauseGame);
   els.resumeBtn.addEventListener('click', resumeGame);
-  els.updateBtn.addEventListener('click', applyUpdate);
   els.modal.addEventListener('click', (e) => {
     if (e.target === els.modal) closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
   });

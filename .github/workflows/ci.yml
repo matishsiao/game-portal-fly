@@ -1,4 +1,4 @@
-# PR 檢查：合併到 main（會自動部署）之前，先跑完所有單元測試、題庫與平衡檢查，並確認網站可以組合。
+# PR 檢查：合併到 main（會自動部署）之前，先跑完所有單元測試、瀏覽器更新測試、題庫與平衡檢查，並確認網站可以組合。
 name: PR Checks
 
 on:
@@ -26,6 +26,16 @@ jobs:
           node-version: 20
       - run: npm test
       - run: node scripts/assemble.mjs
+
+  update:
+    name: 瀏覽器更新測試
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run test:update
 
   check:
     name: 題庫與平衡檢查

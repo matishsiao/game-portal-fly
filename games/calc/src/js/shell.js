@@ -1,5 +1,7 @@
 // 工具共用外殼：主題、返回大廳、Service Worker 離線狀態與更新橫幅。計算機與錄音程式各有一份逐字相同的複本。
 
+import { watchUpdates } from './updater.js';
+
 /** 主題的顯示名稱。 */
 const THEME_LABEL = { system: '跟隨系統', light: '淺色', dark: '深色' };
 
@@ -78,7 +80,6 @@ function checkCache(sw) {
  */
 async function setupWorker(canReload) {
   const status = document.getElementById('offline-status');
-  const banner = document.getElementById('update-banner');
   if (!('serviceWorker' in navigator)) {
     status.textContent = '此瀏覽器不支援離線使用';
     return;
@@ -90,9 +91,8 @@ async function setupWorker(canReload) {
     status.textContent = '開發模式：未啟用離線快取';
     return;
   }
-  /** 更新離線狀態與更新橫幅；一律詢問自己註冊的 Service Worker。 */
+  /** 更新離線狀態；一律詢問自己註冊的 Service Worker。 */
   const refresh = async () => {
-    banner.hidden = !(reg.waiting && reg.active);
     if (!reg.active) {
       status.textContent = '離線資源下載中…';
       return;
@@ -100,28 +100,11 @@ async function setupWorker(canReload) {
     const r = await checkCache(reg.active);
     status.textContent = r.ok ? `✓ 已可離線使用・版本 ${r.label}` : '離線資源不完整，請連網後重新開啟';
   };
-  let updating = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (updating) location.reload();
-    else refresh();
-  });
-  /** 監看安裝中的版本。 */
-  const watch = () => {
-    if (reg.installing) reg.installing.addEventListener('statechange', refresh);
-  };
-  reg.addEventListener('updatefound', watch);
-  watch();
-  document.getElementById('update-btn').addEventListener('click', () => {
-    if (!canReload()) return;
-    updating = true;
-    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-    else location.reload();
-  });
-  let lastCheck = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - lastCheck < 3600000) return;
-    lastCheck = Date.now();
-    reg.update().catch(() => {});
+  watchUpdates(reg, {
+    banner: document.getElementById('update-banner'),
+    button: document.getElementById('update-btn'),
+    beforeReload: canReload,
+    onChange: refresh,
   });
   refresh();
 }
