@@ -523,7 +523,11 @@ export class World {
     this.elapsed += dt;
     this.updateFlow();
     this.updatePlayer(dt, input);
-    for (const m of this.monsters.slice()) this.updateMonster(m, dt);
+    for (const m of this.monsters.slice()) {
+      this.updateMonster(m, dt);
+      // Boss 在自己的回合倒下（被毒死）時，召喚的怪物已一起倒下，不再行動。
+      if (this.bossDefeated) break;
+    }
     if (!holdsMonsters(this)) this.separate();
     this.updateProjectiles(dt);
     this.updateTelegraphs(dt);
@@ -775,6 +779,15 @@ export class World {
     this.player.poisonLeft = 0;
     st.sleep = 0;
     st.stun = 0;
+  }
+
+  /** Boss 倒下時解除玩家身上的中毒，並在頭上顯示「解毒」；沒有中毒或玩家已倒下時不做任何事。 */
+  curePoison() {
+    const p = this.player;
+    if (!(p.poisonLeft > 0) || p.hp <= 0) return;
+    p.status.poison = 0;
+    p.poisonLeft = 0;
+    this.effect('text', p.x, p.y - 0.9, { text: '解毒', color: '#c8f0ff' });
   }
 
   /**
@@ -1346,7 +1359,7 @@ export class World {
   }
 
   /**
-   * 怪物死亡：給予經驗值與金幣、掉落裝備或藥水；Boss 死亡時可能復活成進化 Boss，否則開啟回城傳送點與寶箱。
+   * 怪物死亡：給予經驗值與金幣、掉落裝備或藥水；Boss 死亡時可能復活成進化 Boss，否則開啟回城傳送點與寶箱，並清除這場戰鬥殘留的攻擊與玩家的中毒。
    * @param {object} m 怪物。
    */
   killMonster(m) {
@@ -1410,10 +1423,12 @@ export class World {
       this.bossDefeated = true;
       this.evolvedDefeated = !!m.evolved;
       this.portalOpen = true;
+      for (const o of this.monsters.slice()) this.killMonster(o);
+      // 召喚的怪物倒下時可能留下爆炸或熔岩，所以最後才清除場上的攻擊。
       this.telegraphs = [];
       this.hazards = [];
       this.projectiles = this.projectiles.filter((pr) => pr.team === 'p');
-      for (const o of this.monsters.slice()) this.killMonster(o);
+      this.curePoison();
       this.chests.push({ x: this.floor.portal.x + 2, y: this.floor.portal.y, opened: false, boss: true, evolved: m.evolved });
       this.events.push({ type: 'boss-defeated', name: m.name });
     }
@@ -1547,7 +1562,7 @@ export class World {
   }
 
   /**
-   * 對玩家造成傷害（無敵中忽略）：鐵壁減傷、護盾先吸收、睡眠中被打 3 次醒來、附加異常狀態；HP 歸零時發出倒下事件。
+   * 對玩家造成傷害（無敵中與 Boss 倒下後忽略，贏了就不會再倒下）：鐵壁減傷、護盾先吸收、睡眠中被打 3 次醒來、附加異常狀態；HP 歸零時發出倒下事件。
    * @param {number} dmg 傷害（已計入防禦）。
    * @param {number} [fromX] 傷害來源 x（擊退用）。
    * @param {number} [fromY] 傷害來源 y。
@@ -1555,7 +1570,7 @@ export class World {
    */
   hurtPlayer(dmg, fromX, fromY, status) {
     const p = this.player;
-    if (p.invuln > 0 || p.hp <= 0) return;
+    if (p.invuln > 0 || p.hp <= 0 || this.bossDefeated) return;
     p.hitAt = this.elapsed;
     if (p.guardT > 0) dmg = Math.max(1, Math.round(dmg * (1 - p.guardPct)));
     if (p.pb.dmgReduce) dmg = Math.max(1, Math.round(dmg * (1 - p.pb.dmgReduce / 100)));
