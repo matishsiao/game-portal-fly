@@ -552,6 +552,8 @@ if (wants('sky')) {
     ...jobs('good', ALL, RUNS),
     ...jobs('none', MELEE, RUNS, { learn: 'none' }),
     ...jobs('stand', ALL, SIDE, { learn: 'full', skill: 0 }),
+    ...jobs('tank', ALL, SIDE, { skill: 0 }),
+    ...jobs('tankBless', ALL, SIDE, { skill: 0, blessings: ['blade', 'nectar'] }),
     ...jobs('evo', ALL, SIDE, { evo: true }),
     ...jobs('evoStand', ALL, SIDE, { evo: true, learn: 'full', skill: 0 }),
     ...jobs('deep', ALL, SIDE, { depth: MAX_DEPTH }),
@@ -584,6 +586,9 @@ if (wants('sky')) {
   show('學好技能、能拿盾牌的都拿', 'good', ALL);
   show('沒學技能的近戰', 'none', MELEE);
   show('完全不閃避', 'stand', ALL);
+  // 帶滿補血與護盾技能又拿盾牌時，不閃避也比較容易過關；這兩組只列出、不設上限（上限以只帶攻擊技能的第 8 項與上面的 stand 為準）。
+  show('完全不閃避、帶補血與護盾技能（只列出、不算不通過）', 'tank', ALL);
+  show('完全不閃避、帶補血與護盾技能、祝福利刃＋甘露（只列出、不算不通過）', 'tankBless', ALL);
   show('進化 Boss、學好技能', 'evo', ALL);
   show('進化 Boss、完全不閃避', 'evoStand', ALL);
   show(`深度 ${MAX_DEPTH}、學好技能`, 'deep', ALL);
