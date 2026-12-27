@@ -77,7 +77,7 @@ game-portal/
 
 1. `src/portal.js` 的 `GAMES`：加入 `dir`、`title`、`desc`（手機直向不超過一行半）、`tags`（2 個 `[圖示名稱, 文字]`）。需要新圖示時，在 `src/index.html` 的內嵌圖示集加入 `<symbol id="i-名稱">`。
 2. `scripts/assemble.mjs` 的 `GAMES`：加入 `<目錄>: 'games/<目錄>'`。
-3. 卡片插圖：依 `games/spec.md`「大廳的外觀」畫一張 4：3 的插圖存成 `design/card-<目錄>.webp`，在 `scripts/make-art.mjs` 的 `CARDS` 加一筆，執行 `npm run art` 產生 `src/img/card-<目錄>.webp` 與 `src/img/thumb-<目錄>.webp`；圖上需要文字時加在 `src/portal.js` 的 `ART_TEXT` 與 `THUMB_BOX`。
+3. 卡片插圖：依 `games/spec.md`「大廳的外觀」畫一張 4：3 的插圖存成 `design/card-<目錄>.webp`，在 `scripts/make-art.mjs` 的 `CARDS` 加一筆，執行 `npm run art` 產生 `src/img/card-<目錄>.webp` 與 `src/img/thumb-<目錄>.webp`；圖上需要文字時加在 `src/portal.js` 的 `ART_TEXT` 與 `THUMB_BOX`，把新的字加入 `scripts/art-text.mjs` 的 `LOBBY_TEXTS` 並執行 `npm run art:text`（不用網頁文字）。
 4. `src/portal.css`：加入 `.game-card[data-theme="<目錄>"] { --tint: <主色>; }`（卡片底部的厚邊）。
 5. 根目錄 `package.json`：`test`、`check:puzzles` 串上 `npm --prefix games/<目錄> …`，並新增 `dev:<目錄>`。
 6. 學習遊戲：複製 `src/learnReward.js`；`src/portal.js` 的 `GAMES` 加上 `reward: true`（列在「獎勵遊戲」），口袋地城 `games/pocketdungeon/src/js/pd/data.js` 的 `GIFT.games` 加入 `<目錄>: '<遊戲名稱>'` 並加入 `GIFT.learning`；沒有四級難度的遊戲另在口袋地城 `storage.js` 的 `loadRewards()` 補上補發規則。益智遊戲略過此步。
@@ -86,8 +86,8 @@ game-portal/
 
 ### 6. 驗證
 
-- 根目錄執行 `npm test`、`npm run test:update` 與 `npm run check:puzzles`，全部通過。
-- 執行 `npm run preview`，在 `http://localhost:5180/` 依 `games/spec.md`「上架驗證與發布」逐項確認（卡片、離線可玩、繼續遊戲、戰績、「‹ 所有遊戲」、口袋地城獎勵禮包（學習遊戲）、離線開新局）。
+- 根目錄執行 `npm test`、`npm run test:update`、`npm run test:webkit`（macOS）與 `npm run check:puzzles`，全部通過。
+- 執行 `npm run preview`，在 `http://localhost:5180/` 依 `games/spec.md`「上架驗證與發布」逐項確認（卡片、離線可玩、繼續遊戲、戰績、左上角小房子、口袋地城獎勵禮包（學習遊戲）、離線開新局）。
 - 預覽結束後停止本機伺服器。
 - 回報時清楚區分「本機自動化測試已通過」與「需要實機（手機、飛航模式）確認」的項目，不得把未實測的項目寫成已驗證。
 
