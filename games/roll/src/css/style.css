@@ -261,7 +261,6 @@ a:focus-visible {
   gap: 9px;
   min-height: 100vh;
   min-height: 100dvh;
-  position: relative;
   padding-top: 0;
 }
 
@@ -297,8 +296,8 @@ a:focus-visible {
 .home > .lobby-home {
   position: absolute;
   z-index: 1;
-  left: max(10px, env(safe-area-inset-left));
-  top: max(8px, env(safe-area-inset-top));
+  margin-top: max(8px, env(safe-area-inset-top));
+  margin-left: calc(max(10px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-left)));
 }
 
 .lobby-home:not([hidden]) + .hero .hero-title {
@@ -1067,13 +1066,23 @@ a:focus-visible {
 
 /* 橫向：盤面與操作左右排列。 */
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  /* 遊戲畫面用滿整個寬度，首頁與子頁面的小房子也對齊螢幕左緣。 */
+  /* 遊戲畫面用滿整個寬度，首頁與子頁面的小房子也對齊螢幕左緣；子頁面只有頂部列變寬。不用 vw，因為它包含捲軸的寬度。 */
   .home > .lobby-home {
-    left: calc(50% - 50vw + max(10px, env(safe-area-inset-left)));
+    left: max(10px, env(safe-area-inset-left));
+    margin-left: 0;
   }
 
-  .screen:not(.game) > .game-bar {
-    margin-inline: calc(50% - 50vw + max(10px, env(safe-area-inset-left))) calc(50% - 50vw + max(10px, env(safe-area-inset-right)));
+  .screen:not(.home, .game) {
+    max-width: none;
+  }
+
+  .screen:not(.home, .game) > :not(.game-bar) {
+    max-width: 608px;
+    margin-inline: auto;
+  }
+
+  .level-grid {
+    width: 100%;
   }
 
   .game {
