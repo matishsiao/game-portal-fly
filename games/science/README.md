@@ -23,7 +23,7 @@
 
 ```
 src/
-  index.html, css/style.css, manifest.webmanifest, icons/
+  index.html, css/style.css, css/ui.css、js/ui.js、img/ui/（共用介面套件的複本，不得直接修改）, img/, manifest.webmanifest, icons/
   sw.js                 Service Worker 樣板（版本與資源清單由 build 填入）
   data/questions.json   題庫（選擇、排序、分類三種題型，含想一想與解題重點）
   data/cards.json       科學卡（重點說明、生活中的例子、在家做做看與安全說明）

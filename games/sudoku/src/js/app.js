@@ -9,6 +9,7 @@ import {
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, winHead, themeButton } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -53,6 +54,7 @@ const els = {
   loading: $('loading'),
   loadingText: $('loading-text'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -152,7 +154,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -170,25 +172,28 @@ function cycleTheme() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（僅限程式內建字串）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單項目。
+ * @param {{label: string, value: any, className?: string, icon?: string}[]} [options.menu] 直向選單項目；icon 為共用圖示名稱。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立對話框按鈕。
-   * @param {{label: string, value: any, className?: string}} item 按鈕設定。
+   * @param {{label: string, value: any, className?: string, icon?: string}} item 按鈕設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -202,6 +207,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   actions.forEach((item) => els.modalActions.appendChild(makeButton(item)));
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
+  els.modalBody.scrollTop = 0;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   const first = els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
@@ -533,8 +539,9 @@ async function finishGame() {
   const label = DIFFICULTIES[s.difficulty].label;
   const choice = await openModal({
     title: '完成！',
+    className: 'win',
     html:
-      (newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : '') +
+      winHead(newRecord ? [`${uiIcon('trophy')}新紀錄`] : []) +
       `<dl class="result-list">
         <dt>難度</dt><dd>${label}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
@@ -751,10 +758,10 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '回首頁', value: 'home' },
+      { label: '開始新局…', value: 'new', icon: 'puzzle' },
+      { label: '重開本局', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '回首頁', value: 'home', icon: 'home' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -791,7 +798,7 @@ async function openStats() {
     html: `<table class="stats-table">
       <thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>無提示</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      <p style="margin-top:10px;font-size:13px">統計只存在這台裝置。「無提示」為未使用提示完成的局數。</p>`,
+      <p class="fine">統計只存在這台裝置。「無提示」為未使用提示完成的局數。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
