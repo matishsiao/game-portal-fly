@@ -20,6 +20,21 @@ export const FLOWS = {
     move: "document.querySelector('#hint-btn').click()",
     subpages: [],
   },
+  crossmath: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  numberlink: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  codebreaker: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('.color-btn').click()",
+    subpages: [],
+  },
   words: {
     start: ["document.querySelector('.category-card').click()", "document.querySelector('.difficulty-btn').click()"],
     move: "document.querySelector('#hint-btn').click()",
@@ -56,6 +71,11 @@ export const FLOWS = {
 const HOUSE = `(() => { const list = [...document.querySelectorAll('a.lobby-home')].filter((a) => a.getBoundingClientRect().width); if (list.length !== 1) return null;
   const r = list[0].getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { at: [Math.round(r.left), Math.round(r.top)], size: [r.width, r.height], name: list[0].getAttribute('aria-label'), hit: list[0].contains(top) }; })()`;
+/** 在頁面中執行：首頁右上角主題按鈕與左上角小房子的底色在淺色與深色是否都相同；結束後還原主題。 */
+const SAME_FACE = `(() => { const root = document.documentElement; const old = root.dataset.theme;
+  const face = (s) => { const c = getComputedStyle(document.querySelector(s)); return c.backgroundImage + c.backgroundColor; };
+  const same = ['light', 'dark'].every((theme) => { root.dataset.theme = theme; return face('#home .icon-btn') === face('#home .lobby-home'); });
+  if (old === undefined) delete root.dataset.theme; else root.dataset.theme = old; return same; })()`;
 /** 進度：存檔去掉耗時（回大廳前的零點幾秒仍在計時）。 */
 const SAVE = "((s) => { if (!s) return null; const o = JSON.parse(s); delete o.elapsedMs; delete o.updatedAt; delete o.savedAt; return JSON.stringify(o); })(localStorage.getItem(location.pathname.split('/').at(-2) + '.save'))";
 
@@ -108,6 +128,7 @@ export async function checkLobbyHome(page, go, base, dir, at, { top = 0, left = 
   await page.evaluate(`localStorage.removeItem('${dir}.save')`);
   await open();
   const spot = await house('首頁');
+  assert.ok(await page.evaluate(SAME_FACE), `${at} 首頁：主題按鈕與小房子的底色不同`);
   await leave('首頁');
 
   for (const [enter, screen, back] of flow.subpages) {

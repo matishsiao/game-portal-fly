@@ -93,11 +93,6 @@
   max-width: 40vw;
 }
 
-/* 主題按鈕和小房子同一種底色，深色模式才會一致。 */
-.home .icon-btn {
-  background: linear-gradient(180deg, var(--face-1), var(--face-2));
-}
-
 /* 只在「・」換行。 */
 .hero-sub span {
   display: inline-block;

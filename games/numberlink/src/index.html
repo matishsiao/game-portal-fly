@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>離線數字連線</title>
   <meta name="description" content="可離線遊玩的單機數字連線（Numberlink）">
-  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#b2f4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e3233" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -24,8 +25,10 @@
   </div>
 
   <main id="home" class="screen home">
-    <header class="home-header">
-      <div class="hero-deco" aria-hidden="true"><span style="left:60%;top:10%;font-size:30px">1</span><span style="left:78%;top:8%;font-size:22px">●</span><span style="left:90%;top:42%;font-size:28px">2</span><span style="left:68%;top:58%;font-size:20px">●</span><span style="left:84%;top:74%;font-size:24px">3</span></div>
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <header class="hero">
+      <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
+      <svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g class="hero-glyphs"><path data-at="904 379" d="M897.6 375.7Q896.9 376.2 896.2 375.8Q895.5 375.5 895.5 374.6L895.5 371.3Q895.5 368.7 897.6 367.1L902.3 363.7Q904.3 362.2 907 362.2L909.9 362.2Q910.9 362.2 911.7 363Q912.5 363.8 912.5 364.8L912.5 393.2Q912.5 394.2 911.7 395Q910.9 395.8 909.9 395.8L907 395.8Q905.9 395.8 905.1 395Q904.4 394.2 904.4 393.2L904.4 370.8L904.3 370.8L904.3 370.8Z"/><path data-at="1249 379" d="M1242.6 375.7Q1241.9 376.2 1241.2 375.8Q1240.5 375.5 1240.5 374.6L1240.5 371.3Q1240.5 368.7 1242.6 367.1L1247.3 363.7Q1249.3 362.2 1252 362.2L1254.9 362.2Q1255.9 362.2 1256.7 363Q1257.5 363.8 1257.5 364.8L1257.5 393.2Q1257.5 394.2 1256.7 395Q1255.9 395.8 1254.9 395.8L1252 395.8Q1250.9 395.8 1250.2 395Q1249.4 394.2 1249.4 393.2L1249.4 370.8L1249.3 370.8L1249.3 370.8Z"/><path data-at="904 466" d="M895.1 483Q894.1 483 893.3 482.2Q892.5 481.5 892.5 480.4L892.5 479.3Q892.5 476.8 894.6 475.2Q902.3 469.1 904.8 465.9Q907.3 462.7 907.3 459.7Q907.3 455.5 902.6 455.5Q899.8 455.5 895.6 457Q894.8 457.4 894 456.8Q893.2 456.3 893.2 455.4L893.2 453.5Q893.2 452.3 893.9 451.4Q894.6 450.4 895.7 450.1Q899.9 449 903.8 449Q909.3 449 912.4 451.6Q915.4 454.3 915.4 459Q915.4 463 912.8 466.6Q910.3 470.3 902.9 476.6Q902.8 476.6 902.8 476.7Q902.8 476.7 902.9 476.7L912.9 476.7Q914 476.7 914.8 477.5Q915.5 478.3 915.5 479.3L915.5 480.4Q915.5 481.5 914.8 482.2Q914 483 912.9 483Z"/><path data-at="1077 553" d="M1068.1 570Q1067.1 570 1066.3 569.2Q1065.5 568.5 1065.5 567.4L1065.5 566.3Q1065.5 563.8 1067.6 562.2Q1075.3 556.1 1077.8 552.9Q1080.3 549.7 1080.3 546.7Q1080.3 542.5 1075.6 542.5Q1072.8 542.5 1068.6 544Q1067.8 544.4 1067 543.8Q1066.2 543.3 1066.2 542.4L1066.2 540.5Q1066.2 539.3 1066.9 538.4Q1067.6 537.4 1068.7 537.1Q1072.9 536 1076.8 536Q1082.3 536 1085.4 538.6Q1088.4 541.3 1088.4 546Q1088.4 550 1085.8 553.6Q1083.3 557.3 1075.9 563.6Q1075.8 563.6 1075.8 563.7Q1075.8 563.7 1075.9 563.7L1085.9 563.7Q1087 563.7 1087.8 564.5Q1088.5 565.3 1088.5 566.3L1088.5 567.4Q1088.5 568.5 1087.8 569.2Q1087 570 1085.9 570Z"/><path data-at="1248 550" d="M1239.2 539.3Q1238.1 539.3 1237.4 538.5Q1236.6 537.7 1236.6 536.7L1236.6 535.6Q1236.6 534.5 1237.4 533.8Q1238.1 533 1239.2 533L1256.3 533Q1257.4 533 1258.2 533.8Q1259 534.5 1259 535.6L1259 536.7Q1259 539.3 1256.9 540.9L1250 546.7L1250 546.7Q1250 546.8 1250 546.8L1250.6 546.8Q1254.6 546.8 1257 549.3Q1259.4 551.7 1259.4 556Q1259.4 561.3 1256.2 564.2Q1252.9 567 1246.8 567Q1243.1 567 1239.3 566.1Q1238.2 565.9 1237.5 564.9Q1236.8 564 1236.8 562.8L1236.8 561.2Q1236.8 560.3 1237.5 559.8Q1238.3 559.2 1239.2 559.5Q1243.2 560.8 1246.1 560.8Q1248.8 560.8 1250.3 559.6Q1251.7 558.3 1251.7 556.1Q1251.7 553.9 1250 552.9Q1248.3 552 1243.7 552Q1242.6 552 1241.9 551.2Q1241.1 550.5 1241.1 549.4L1241.1 549.3Q1241.1 546.7 1243.1 545L1249.6 539.4L1249.6 539.3Q1249.6 539.3 1249.5 539.3Z"/><path data-at="1248 728" d="M1239.2 717.3Q1238.1 717.3 1237.4 716.5Q1236.6 715.7 1236.6 714.7L1236.6 713.6Q1236.6 712.5 1237.4 711.8Q1238.1 711 1239.2 711L1256.3 711Q1257.4 711 1258.2 711.8Q1259 712.5 1259 713.6L1259 714.7Q1259 717.3 1256.9 718.9L1250 724.7L1250 724.7Q1250 724.8 1250 724.8L1250.6 724.8Q1254.6 724.8 1257 727.3Q1259.4 729.7 1259.4 734Q1259.4 739.3 1256.2 742.2Q1252.9 745 1246.8 745Q1243.1 745 1239.3 744.1Q1238.2 743.9 1237.5 742.9Q1236.8 742 1236.8 740.8L1236.8 739.2Q1236.8 738.3 1237.5 737.8Q1238.3 737.2 1239.2 737.5Q1243.2 738.8 1246.1 738.8Q1248.8 738.8 1250.3 737.6Q1251.7 736.3 1251.7 734.1Q1251.7 731.9 1250 730.9Q1248.3 730 1243.7 730Q1242.6 730 1241.9 729.2Q1241.1 728.5 1241.1 727.4L1241.1 727.3Q1241.1 724.7 1243.1 723L1249.6 717.4L1249.6 717.3Q1249.6 717.3 1249.5 717.3Z"/><path data-at="903 638" d="M896.3 642.1L896.3 642.2Q896.3 642.2 896.3 642.2L903.9 642.2Q904.3 642.2 904.3 641.9L904.3 630.7Q904.3 630.7 904.3 630.7Q904.2 630.7 904.2 630.7ZM891.9 648.3Q890.9 648.3 890.1 647.6Q889.4 646.8 889.4 645.7L889.4 644.9Q889.4 642.3 890.9 640.1L902.8 623.3Q904.3 621.2 906.9 621.2L909.2 621.2Q910.2 621.2 911 622Q911.8 622.8 911.8 623.8L911.8 641.9Q911.8 642.2 912.2 642.2L914 642.2Q915.1 642.2 915.9 643Q916.6 643.8 916.6 644.9L916.6 645.7Q916.6 646.8 915.9 647.6Q915.1 648.3 914 648.3L912.2 648.3Q911.8 648.3 911.8 648.8L911.8 652.2Q911.8 653.2 911 654Q910.2 654.8 909.2 654.8L906.9 654.8Q905.8 654.8 905.1 654Q904.3 653.2 904.3 652.2L904.3 648.8Q904.3 648.3 903.9 648.3Z"/><path data-at="991 727" d="M984.3 731.1L984.3 731.2Q984.3 731.2 984.3 731.2L991.9 731.2Q992.3 731.2 992.3 730.9L992.3 719.7Q992.3 719.7 992.3 719.7Q992.2 719.7 992.2 719.7ZM979.9 737.3Q978.9 737.3 978.1 736.6Q977.4 735.8 977.4 734.7L977.4 733.9Q977.4 731.3 978.9 729.1L990.8 712.3Q992.3 710.2 994.9 710.2L997.2 710.2Q998.2 710.2 999 711Q999.8 711.8 999.8 712.8L999.8 730.9Q999.8 731.2 1000.2 731.2L1002 731.2Q1003.1 731.2 1003.9 732Q1004.6 732.8 1004.6 733.9L1004.6 734.7Q1004.6 735.8 1003.9 736.6Q1003.1 737.3 1002 737.3L1000.2 737.3Q999.8 737.3 999.8 737.8L999.8 741.2Q999.8 742.2 999 743Q998.2 743.8 997.2 743.8L994.9 743.8Q993.8 743.8 993.1 743Q992.3 742.2 992.3 741.2L992.3 737.8Q992.3 737.3 991.9 737.3Z"/></g></svg>
       <div class="hero-title">
         <h1>數字連線</h1>
         <p class="hero-sub">連起相同數字・填滿棋盤</p>
@@ -37,35 +40,35 @@
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續遊戲</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="ico" src="img/ui/play.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">繼續遊戲</span>
+      <span id="continue-detail" class="continue-detail"></span></span>
     </button>
 
     <h2 class="section-title">開始新局</h2>
     <div id="difficulty-list" class="difficulty-list"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
+      <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
+      <button type="button" id="stats-btn" class="link-btn"><img class="ico" src="img/ui/stats.webp" alt="" width="96" height="96" draggable="false">統計</button>
     </nav>
   </main>
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="game-info">
         <span id="game-difficulty"></span>
-        <span class="dot">·</span>
-        <span id="timer" aria-label="耗時">00:00</span>
+        <span class="info-line"><span id="timer" aria-label="耗時">00:00</span></span>
       </div>
-      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單">選單</button>
+      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false"></button>
     </header>
 
-    <div class="play-area">
+    <div class="play-area split">
       <div class="board-wrap">
         <div id="board" class="board" role="grid" aria-label="數字連線盤面"></div>
         <div id="pause-cover" class="pause-cover" hidden>
+          <img class="pause-art" src="img/rest.webp" alt="" width="336" height="336">
           <p>已暫停</p>
           <button type="button" id="resume-btn" class="primary-btn">繼續</button>
         </div>
@@ -75,10 +78,10 @@
         <p id="progress" class="progress" aria-live="polite"></p>
         <p id="game-message" class="game-message" aria-live="polite"></p>
         <div class="tools">
-          <button type="button" id="undo-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">↶</span>復原</button>
-          <button type="button" id="erase-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⌫</span>清除</button>
-          <button type="button" id="hint-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">💡</span>提示<span id="hint-count" class="tool-badge">0</span></button>
-          <button type="button" id="pause-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⏸</span>暫停</button>
+          <button type="button" id="undo-btn" class="tool-btn"><img class="tool-icon" src="img/ui/undo.webp" alt="" width="96" height="96" draggable="false">復原</button>
+          <button type="button" id="erase-btn" class="tool-btn"><img class="tool-icon" src="img/ui/erase.webp" alt="" width="96" height="96" draggable="false">清除</button>
+          <button type="button" id="hint-btn" class="tool-btn"><img class="tool-icon" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">提示<span id="hint-count" class="tool-badge">0</span></button>
+          <button type="button" id="pause-btn" class="tool-btn"><img class="tool-icon" src="img/ui/pause.webp" alt="" width="96" height="96" draggable="false">暫停</button>
         </div>
       </div>
     </div>
