@@ -98,17 +98,6 @@
 
 /* ---------- 首頁 ---------- */
 
-/* 深色時右上角的主題按鈕與左上角的小房子同底色（套件的主題按鈕固定為白底）。 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .icon-btn {
-    background: linear-gradient(180deg, var(--face-1), var(--face-2));
-  }
-}
-
-:root[data-theme="dark"] .icon-btn {
-  background: linear-gradient(180deg, var(--face-1), var(--face-2));
-}
-
 .today-btn {
   justify-content: flex-start;
   gap: 14px;
