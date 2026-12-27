@@ -10,6 +10,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 3000;
@@ -36,7 +37,8 @@ const els = {
   rulesBtn: $('rules-btn'),
   statsBtn: $('stats-btn'),
   restBtn: $('rest-btn'),
-  homeBtn: $('home-btn'),
+  restLabel: $('rest-label'),
+  portalLinks: document.querySelectorAll('.portal-link'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   progress: $('progress'),
@@ -62,6 +64,7 @@ const els = {
   pauseBtn: $('pause-btn'),
   nextBtn: $('next-btn'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -175,7 +178,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -188,7 +191,7 @@ function cycleTheme() {
 
 /** 更新首頁的休息提醒開關文字。 */
 function renderRestButton() {
-  els.restBtn.textContent = `休息提醒：${app.settings.rest ? '開' : '關'}`;
+  els.restLabel.textContent = `休息提醒：${app.settings.rest ? '開' : '關'}`;
   els.restBtn.setAttribute('aria-pressed', String(app.settings.rest));
 }
 
@@ -206,25 +209,28 @@ function toggleRest() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（文字須先以 esc() 跳脫）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單項目。
+ * @param {{label: string, value: any, className?: string, icon?: string}[]} [options.menu] 直向選單項目；icon 為共用圖示名稱。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立對話框按鈕。
-   * @param {{label: string, value: any, className?: string}} item 按鈕設定。
+   * @param {{label: string, value: any, className?: string, icon?: string}} item 按鈕設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -239,7 +245,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
-  els.modal.querySelector('.dialog').scrollTop = 0;
+  els.modalBody.scrollTop = 0;
   const first = els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
   return new Promise((resolve) => {
@@ -372,6 +378,12 @@ function showHome() {
   renderHome();
 }
 
+/** 按下「回到大廳」：離開前先存好進度，由連結本身換頁。 */
+function onLeave() {
+  pauseGame();
+  persist();
+}
+
 /**
  * 暫停遊戲並遮住題目、解題重點與選項。
  * @param {{restReminder?: boolean}} [options] restReminder 為 true 時顯示休息提醒的文字。
@@ -429,7 +441,7 @@ function resultLabel(item) {
 function questionDetailHtml(q) {
   return `<p class="detail-q">${esc(q.question)}</p>
     <p><b>答案：</b>${esc(q.choices[q.answer])}</p>
-    <p class="detail-label">💡 解題重點</p><ol class="detail-keys">${q.keys.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>
+    <p class="detail-label">${uiIcon('hint')}解題重點</p><ol class="detail-keys">${q.keys.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>
     <p class="detail-label">詳解</p><p>${esc(q.explain)}</p>`;
 }
 
@@ -442,7 +454,7 @@ async function finishGame() {
   const { newRecord, reward } = store.recordComplete(s.difficulty, s.elapsedMs, perfect, store.scoreRound(s));
   store.clearSave();
   render();
-  const badges = [newRecord ? '<span class="record-badge">🏆 最佳時間</span>' : '', perfect ? '<span class="record-badge">⭐ 全對</span>' : ''].join(' ').trim();
+  const badges = [...(newRecord ? [`${uiIcon('trophy')}最佳時間`] : []), ...(perfect ? [`${uiIcon('star')}全對`] : [])];
   const list = s.items
     .map((it, k) => {
       const q = lookup(it.id);
@@ -451,7 +463,8 @@ async function finishGame() {
     .join('');
   const choice = await openModal({
     title: perfect ? '太厲害了，全部一次答對！' : '完成了！',
-    html: `${badges ? `<p>${badges}</p>` : ''}${rewardHtml(reward)}
+    className: 'win',
+    html: `${winHead(badges)}${rewardHtml(reward)}
       <dl class="result-list">
         <dt>難度</dt><dd>${cfg.label}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
@@ -460,7 +473,7 @@ async function finishGame() {
       </dl>
       <h3 class="result-head">每題結果（點開看詳解）</h3>${list}`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -600,11 +613,11 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '開始新局…', value: 'new' },
-      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '玩法', value: 'rules' },
-      { label: '回首頁', value: 'home' },
+      { label: '開始新局…', value: 'new', icon: 'puzzle' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '玩法', value: 'rules', icon: 'rules' },
+      { label: '回遊戲首頁', value: 'home', icon: 'undo' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -636,8 +649,8 @@ async function openStats() {
     html: `<div style="overflow-x:auto"><table class="stats-table">
       <thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>全對</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p style="margin-top:10px">題庫已練習 ${practiced} / ${app.bank.questions.length} 題（另有換數字的模板題）。</p>
-      <p style="font-size:14px">統計只存在這台裝置。「全對」是沒答錯、也沒看解題重點完成的局數。重設統計不會清除錯題本。</p>`,
+      <p class="stats-note">題庫已練習 ${practiced} / ${app.bank.questions.length} 題（另有換數字的模板題）。</p>
+      <p class="fine">統計只存在這台裝置。「全對」是沒答錯、也沒看解題重點完成的局數。重設統計不會清除錯題本。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -662,7 +675,7 @@ async function openReview() {
   }).join('');
   const html = ids.length
     ? `<p>答錯或看過解題重點的題目會放在這裡。之後在遊戲中一次答對，就會自動移出。</p>${groups}`
-    : '<p>目前沒有待複習的題目。答錯或看過解題重點的題目會放在這裡。</p>';
+    : emptyState('目前沒有待複習的題目。答錯或看過解題重點的題目會放在這裡。');
   const choice = await openModal({
     title: `錯題本（${ids.length} 題）`,
     html,
@@ -683,7 +696,7 @@ function openRules() {
     title: '玩法',
     html: `<p>每局 10 題奧數選擇題，點選你覺得對的答案。</p>
       <ul>
-        <li><b>答錯了沒關係</b>：選錯的選項會打 ✕，下面會出現「💡 解題重點」，教你怎麼想。照著想一想，再選一次。</li>
+        <li><b>答錯了沒關係</b>：選錯的選項會打 ✕，下面會出現「解題重點」，教你怎麼想。照著想一想，再選一次。</li>
         <li>每題都要答對才會到下一題。答對後會看到完整的詳解。</li>
         <li>還沒作答也可以按「解題重點」先看提示，但每局次數有限。</li>
         <li><b>全對</b>：10 題都沒答錯、也沒看解題重點。</li>
@@ -707,7 +720,7 @@ function buildDifficultyButtons() {
     b.type = 'button';
     b.className = 'difficulty-btn';
     b.dataset.difficulty = key;
-    b.innerHTML = `${cfg.label}<small>${cfg.grade}</small>`;
+    b.innerHTML = `${pips(DIFFICULTY_KEYS.indexOf(key) + 1)}<span>${cfg.label}</span><small>${cfg.grade}</small>`;
     els.difficultyList.appendChild(b);
   }
 }
@@ -913,7 +926,7 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
   els.restBtn.addEventListener('click', toggleRest);
-  els.homeBtn.addEventListener('click', goHome);
+  els.portalLinks.forEach((link) => link.addEventListener('click', onLeave));
   els.menuBtn.addEventListener('click', openGameMenu);
   els.choices.addEventListener('click', (e) => {
     const b = e.target.closest('.choice');
@@ -950,7 +963,7 @@ function bindEvents() {
 }
 
 /**
- * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示返回大廳的連結。
+ * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示首頁與遊戲中左上角的「回到大廳」。
  */
 function setupPortalLink() {
   let path = null;
@@ -960,9 +973,10 @@ function setupPortalLink() {
     // 忽略：無法讀取時不顯示連結。
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
+  els.portalLinks.forEach((link) => {
+    link.href = path;
+    link.hidden = false;
+  });
 }
 
 /**

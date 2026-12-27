@@ -1,0 +1,1341 @@
+/* 共用介面套件（正本 shared/ui/ui.css；各遊戲的 src/css/ui.css 為逐字相同的複本，不得直接修改）。
+   數值取自滾滾解謎與大廳：亮面按鈕、底部厚邊、標題膠囊、卡片、對話框、結算、統計與提示訊息。
+   在 style.css 之前載入；各遊戲只在 style.css 設定 --t-* 主題色與自己的盤面，用法見 games/ui-guide.md。 */
+
+:root {
+  /* 各遊戲可設定的主題色（--t-*，深色模式加 -dark）；沒設定時為大廳的天空藍。 */
+  --bg: var(--t-bg, #e6f5ff);
+  --surface: #ffffff;
+  --surface-2: var(--t-surface-2, #e8f2ff);
+  --face-1: #ffffff;
+  --face-2: var(--t-face-2, #edf6ff);
+  --lip: var(--t-lip, #a9cdf2);
+  --text: var(--t-text, #1c3a6e);
+  --text-muted: var(--t-text-muted, #4f6a98);
+  --accent: var(--t-accent, #1f5fe0);
+  --ready: #17713a;
+  --ok: #17713a;
+  --ok-bg: #d9f6e0;
+  --warn: #b8263f;
+  --warn-bg: #ffe3e6;
+  --gold-bg: #fff3cf;
+  --gold-lip: #f0c867;
+  --gold-text: #5c3a00;
+  --gloss: rgba(255, 255, 255, 0.65);
+  --shadow: 0 4px 10px rgba(40, 90, 170, 0.18);
+  --shadow-lg: 0 8px 22px rgba(40, 90, 170, 0.28);
+  /* 遊戲主色：標題膠囊、頂部資訊、選取中的分頁；3 是底部厚度。 */
+  --c1: var(--t-c1, #3f82f3);
+  --c2: var(--t-c2, #2161e4);
+  --c3: var(--t-c3, #1747b0);
+  /* 橘色主要按鈕（開始、繼續、下一題）；文字用深棕色，對比 4.5：1 以上。 */
+  --go-1: #ffa94a;
+  --go-2: #ff7a1c;
+  --go-3: #d9560a;
+  --go-text: #4a1a00;
+  /* 粉色「繼續遊戲」。 */
+  --pink-1: #e8467f;
+  --pink-2: #d62a69;
+  --pink-3: #a81d52;
+  /* 紅色：會清除資料的操作。 */
+  --danger-1: #dc4761;
+  --danger-2: #bd2a45;
+  --danger-3: #8f1c33;
+  /* 背景圖上的淡化層：淺色加白、深色以深藍正片疊底。 */
+  --veil: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45));
+  --veil-blend: normal;
+  --art-dim: 1;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: var(--t-bg-dark, #13233f);
+    --surface: var(--t-surface-dark, #24395f);
+    --surface-2: var(--t-surface-2-dark, #30497a);
+    --face-1: var(--t-face-1-dark, #35507f);
+    --face-2: var(--t-face-2-dark, #294169);
+    --lip: var(--t-lip-dark, #0f1d38);
+    --text: #f2f6ff;
+    --text-muted: var(--t-text-muted-dark, #b9c9e6);
+    --accent: var(--t-accent-dark, #8fc2ff);
+    --ready: #8fe39f;
+    --ok: #9be8a8;
+    --ok-bg: #1d4a45;
+    --warn: #ffb0a8;
+    --warn-bg: #5a2b3c;
+    --gold-bg: #4a4260;
+    --gold-lip: #2a2340;
+    --gold-text: #ffe2a0;
+    --gloss: rgba(255, 255, 255, 0.16);
+    --shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 10px 26px rgba(0, 0, 0, 0.45);
+    --veil: linear-gradient(var(--t-night, #182a4e), var(--t-night, #182a4e));
+    --veil-blend: multiply;
+    --art-dim: 0.88;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: var(--t-bg-dark, #13233f);
+  --surface: var(--t-surface-dark, #24395f);
+  --surface-2: var(--t-surface-2-dark, #30497a);
+  --face-1: var(--t-face-1-dark, #35507f);
+  --face-2: var(--t-face-2-dark, #294169);
+  --lip: var(--t-lip-dark, #0f1d38);
+  --text: #f2f6ff;
+  --text-muted: var(--t-text-muted-dark, #b9c9e6);
+  --accent: var(--t-accent-dark, #8fc2ff);
+  --ready: #8fe39f;
+  --ok: #9be8a8;
+  --ok-bg: #1d4a45;
+  --warn: #ffb0a8;
+  --warn-bg: #5a2b3c;
+  --gold-bg: #4a4260;
+  --gold-lip: #2a2340;
+  --gold-text: #ffe2a0;
+  --gloss: rgba(255, 255, 255, 0.16);
+  --shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 26px rgba(0, 0, 0, 0.45);
+  --veil: linear-gradient(var(--t-night, #182a4e), var(--t-night, #182a4e));
+  --veil-blend: multiply;
+  --art-dim: 0.88;
+  color-scheme: dark;
+}
+
+/* ---------- 基本設定 ---------- */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  color: var(--text);
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 淡淡的場景：固定在視窗後方，不隨內容捲動。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--veil), url("../img/bg.webp") center bottom / cover no-repeat;
+  background-blend-mode: var(--veil-blend);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+img {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+button,
+a {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ico {
+  width: 28px;
+  height: 28px;
+}
+
+.screen {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+
+/* ---------- 亮面按鈕：上緣高光、底部厚邊，按下時下沉 ----------
+   .btn 為白色；再加 .go（橘）、.main（主色）、.pink、.danger、.gold 換色。固定結構的元件（工具列、對話框…）已直接套用。 */
+
+.btn,
+.link-btn,
+.bar-btn,
+.tool-btn,
+.banner-btn,
+.primary-btn,
+.continue-btn,
+.difficulty-btn,
+.tab,
+.menu-list button,
+.modal-actions button {
+  --edge: var(--lip);
+  position: relative;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
+  border-radius: 18px;
+  font-weight: 800;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  text-decoration: none;
+}
+
+.btn.go,
+.primary-btn,
+.modal-actions button.primary {
+  --edge: var(--go-3);
+  --gloss: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(180deg, var(--go-1), var(--go-2));
+  color: var(--go-text);
+  font-weight: 900;
+}
+
+.btn.main,
+.tab[aria-selected="true"] {
+  --edge: var(--c3);
+  --gloss: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  color: #fff;
+  text-shadow: 0 1px 2px var(--c3);
+}
+
+.btn.pink,
+.continue-btn {
+  --edge: var(--pink-3);
+  --gloss: rgba(255, 255, 255, 0.5);
+  background: linear-gradient(180deg, var(--pink-1), var(--pink-2));
+  color: #fff;
+  text-shadow: 0 1px 2px var(--pink-3);
+}
+
+.btn.danger,
+.modal-actions button.danger {
+  --edge: var(--danger-3);
+  --gloss: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, var(--danger-1), var(--danger-2));
+  color: #fff;
+}
+
+.btn.gold {
+  --edge: var(--gold-lip);
+  background: var(--gold-bg);
+  color: var(--gold-text);
+}
+
+/* 彩色按鈕上緣的亮面；內容用 position: relative 疊在上面。 */
+.btn:is(.go, .main, .pink, .danger)::before,
+.primary-btn::before,
+.continue-btn::before,
+.difficulty-btn::before,
+.tab[aria-selected="true"]::before,
+.modal-actions button:is(.primary, .danger)::before,
+.section-title::before,
+.bar-title::before,
+.game-info::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 32%;
+  max-height: 20px;
+  border-radius: 14px;
+  background: linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.04));
+  pointer-events: none;
+}
+
+.btn:active,
+.link-btn:active,
+.bar-btn:active,
+.tool-btn:active,
+.banner-btn:active,
+.primary-btn:active,
+.continue-btn:active,
+.difficulty-btn:active,
+.tab:active,
+.menu-list button:active,
+.modal-actions button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* 停用：變灰但文字仍看得清楚，按下不會下沉。 */
+:is(.btn, .link-btn, .tool-btn, .continue-btn, .difficulty-btn, .primary-btn):is(:disabled, [aria-disabled="true"]) {
+  filter: grayscale(0.75);
+  opacity: 0.62;
+  transform: none;
+}
+
+/* ---------- 首頁 ---------- */
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: 0;
+}
+
+/* 主視覺：主角在右下，左上留給標題，右上是主題按鈕，三者不可重疊（tests/hero.browser.mjs 檢查）。
+   剩餘高度由它吸收，下面的按鈕不用捲動。底圖是主圖左上角放大的天空，和主圖同色。 */
+.hero {
+  --shade: rgba(0, 0, 0, calc(1 - var(--art-dim)));
+  /* 上方保留給主題按鈕的高度；標題在左、主角在右，所以不用整個讓開標題。 */
+  --clear: 56px;
+  position: relative;
+  flex: 1 0 calc(clamp(168px, 26dvh, 224px) + env(safe-area-inset-top));
+  max-height: calc(max(62vw, 224px) + env(safe-area-inset-top));
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+  background: linear-gradient(var(--shade), var(--shade)), url("../img/hero.webp") left top / 240% auto;
+  box-shadow: var(--shadow-lg);
+}
+
+/* 設計圖上方至少 22% 是空的，所以主角的高度最多是圖片的 78%；圖片依剩下的高度縮放並靠右下，上緣與左緣淡入底圖。 */
+.hero-art {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: calc((100% - var(--clear) - env(safe-area-inset-top)) / 0.78);
+  width: auto;
+  max-width: none;
+  aspect-ratio: 3 / 2;
+  filter: brightness(var(--art-dim));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%), linear-gradient(transparent, #000 20%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 32%), linear-gradient(transparent, #000 20%);
+  mask-composite: intersect;
+}
+
+/* 疊在主視覺空白方塊上的文字用 <svg class="hero-art" preserveAspectRatio="xMaxYMax slice">，座標與 1536 × 1024 的設計圖相同。 */
+.hero-text {
+  position: absolute;
+  right: 0;
+  font-weight: 900;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.hero-title {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  top: calc(max(12px, env(safe-area-inset-top)) + 4px);
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(38px, 11.6vw, 60px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: #fff;
+  -webkit-text-stroke: 7px var(--c2);
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 var(--c3)) drop-shadow(0 6px 8px rgba(20, 60, 100, 0.3));
+}
+
+.hero-sub {
+  max-width: 44vw;
+  margin: 8px 0 0;
+  text-wrap: balance;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--t-hero-text, #1b4a9c);
+  text-shadow: 0 0 4px #fff, 0 0 8px #fff, 0 0 2px #fff;
+}
+
+/* 右上角的主題按鈕：只有圖示，名稱與目前主題寫在 aria-label（ui.js 的 themeButton()）。 */
+.icon-btn {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  top: max(8px, env(safe-area-inset-top));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.icon-btn img {
+  width: 26px;
+  height: 26px;
+}
+
+.offline-status {
+  margin: 2px 0 -4px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.offline-status.ready {
+  color: var(--ready);
+}
+
+.notice {
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--gold-bg);
+  box-shadow: 0 4px 0 var(--gold-lip), var(--shadow);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.notice p {
+  margin: 0 0 6px;
+}
+
+.notice p:last-child {
+  margin-bottom: 0;
+}
+
+.continue-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 7px 18px;
+  border-radius: 20px;
+  text-align: left;
+}
+
+.continue-btn > img {
+  position: relative;
+  width: 40px;
+  height: 40px;
+}
+
+.continue-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.continue-title {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.continue-detail {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主色膠囊標題，可在文字前放圖示。 */
+.section-title {
+  position: relative;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0 3px;
+  padding: 3px 18px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 var(--c3), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  text-shadow: 0 1px 2px var(--c3);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.section-title img {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  margin-left: -12px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.difficulty-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  margin-bottom: 4px;
+}
+
+/* 難度：四種顏色加上 1～4 顆星，不只靠顏色分辨。 */
+.difficulty-btn {
+  --edge: var(--d3);
+  --gloss: rgba(255, 255, 255, 0.4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(92px, 13.5dvh, 120px);
+  padding: 8px 8px 10px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, var(--d1), var(--d2));
+  color: #fff;
+  text-shadow: 0 1px 2px var(--d3);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.difficulty-btn small span {
+  white-space: nowrap;
+}
+
+.difficulty-btn small {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+[data-difficulty="easy"] { --d1: #2a9a58; --d2: #1c7a43; --d3: #11582e; }
+[data-difficulty="medium"] { --d1: #3d80f0; --d2: #2161e4; --d3: #1747b0; }
+[data-difficulty="hard"] { --d1: #8a63ec; --d2: #6c42da; --d3: #4e2bab; }
+[data-difficulty="expert"] { --d1: #e34a80; --d2: #c9285f; --d3: #981a47; }
+
+.pips {
+  position: relative;
+  display: flex;
+  gap: 1px;
+}
+
+.pips img {
+  width: 18px;
+  height: 18px;
+}
+
+.reward-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--gold-bg);
+  box-shadow: 0 4px 0 var(--gold-lip), var(--shadow);
+  color: var(--gold-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 首頁最下面一排：圖示在上、文字在下。 */
+.home-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 12px 8px;
+  margin-top: auto;
+  padding: 4px 0 5px;
+}
+
+.link-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 62px;
+  padding: 6px 2px;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.link-btn img {
+  width: 30px;
+  height: 30px;
+}
+
+/* 五或六個入口時加 .many：每排三個、圖示在左，兩排的高度與一排直式相近。 */
+.home-links.many {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 11px 8px;
+}
+
+.home-links.many .link-btn {
+  flex: 1 1 30%;
+  flex-direction: row;
+  gap: 4px;
+  min-height: 48px;
+  padding: 2px 4px;
+}
+
+.home-links.many .link-btn img {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- 版本更新橫幅 ---------- */
+
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: max(6px, env(safe-area-inset-top)) 16px 10px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+.banner-btn {
+  --edge: var(--c3);
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c3);
+  text-shadow: none;
+}
+
+/* ---------- 頂部列 ---------- */
+
+.game-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.bar-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 16px;
+}
+
+.bar-btn img {
+  width: 30px;
+  height: 30px;
+}
+
+.bar-title,
+.game-info {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 var(--c3), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  text-shadow: 0 1px 2px var(--c3);
+  font-weight: 900;
+  text-align: center;
+}
+
+.bar-title {
+  margin: 0;
+  padding: 10px;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+/* 頂部列右側的數量（例如「已學會 3 / 900」）。 */
+.bar-count {
+  flex: none;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px 3px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.game-info > * {
+  position: relative;
+  max-width: 100%;
+}
+
+.info-line {
+  display: flex;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- 遊戲畫面 ---------- */
+
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100vh;
+  height: 100dvh;
+  padding-left: max(10px, env(safe-area-inset-left));
+  padding-right: max(10px, env(safe-area-inset-right));
+}
+
+.play-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+/* 提示訊息：白色膠囊，錯誤時另有 ✕ 文字。 */
+.game-message {
+  align-self: center;
+  max-width: 100%;
+  min-height: 29px;
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.game-message:empty {
+  visibility: hidden;
+}
+
+.game-message.error {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-height: 56px;
+  padding: 3px 2px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.tool-btn .tool-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* 開關型工具（例如筆記）：開啟時換成主色，並以文字標示開或關。 */
+.tool-btn[aria-pressed="true"] {
+  --edge: var(--c3);
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  color: #fff;
+}
+
+.tool-badge,
+.tool-state {
+  position: absolute;
+  top: -8px;
+  right: -3px;
+  min-width: 24px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #d62a69;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 19px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-state {
+  background: #56698f;
+}
+
+.tool-btn[aria-pressed="true"] .tool-state {
+  background: #17713a;
+}
+
+.pause-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow-lg);
+  font-size: 22px;
+  font-weight: 900;
+  text-align: center;
+}
+
+.pause-cover p {
+  margin: 0;
+}
+
+.pause-art {
+  width: min(150px, 34%);
+  height: auto;
+}
+
+.primary-btn {
+  min-height: 52px;
+  padding: 0 34px;
+  font-size: 19px;
+}
+
+/* ---------- 分頁、卡片、標籤、進度條 ---------- */
+
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 9px;
+  padding-bottom: 4px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 4px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.tab small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.tab[aria-selected="true"] small {
+  color: #fff;
+}
+
+.card {
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
+}
+
+.progress-bar {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 3px rgba(20, 60, 130, 0.3);
+  overflow: hidden;
+}
+
+.progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd84d, #ffab1f);
+}
+
+/* 空白狀態：角色圖加一句話。 */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 18px;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+.empty img {
+  width: 128px;
+  height: 128px;
+}
+
+.empty p {
+  margin: 0;
+}
+
+.field {
+  min-height: 46px;
+  padding: 0 12px;
+  border: 2px solid var(--lip);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+input.field {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------- 對話框 ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(16, 34, 70, 0.55);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 6px 0 var(--lip), 0 18px 36px rgba(10, 30, 80, 0.4);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.dialog h2 {
+  margin: 0;
+  padding: 18px 18px 10px;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* 內容在中間捲動，底部按鈕固定，不用捲到最下面才按得到。 */
+.modal-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px 18px 8px;
+}
+
+.modal-body p {
+  margin: 0 0 10px;
+}
+
+.modal-body :is(ol, ul) {
+  margin: 0 0 10px;
+  padding-left: 1.4em;
+}
+
+.modal-body li {
+  margin-bottom: 6px;
+}
+
+.modal-body .fine {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.modal-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 10px;
+  padding: 10px 18px 20px;
+}
+
+.modal-actions button {
+  flex: 1 1 auto;
+  min-height: 50px;
+  padding: 0 14px;
+}
+
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 6px;
+}
+
+.menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  text-align: left;
+}
+
+.menu-list .danger-text {
+  color: var(--warn);
+}
+
+.loading-dialog {
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  min-width: 220px;
+  padding: 22px 26px;
+}
+
+.loading-dialog p {
+  margin: 0;
+  font-weight: 800;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 5px solid var(--surface-2);
+  border-top-color: var(--go-2);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 結算與統計 ---------- */
+
+.dialog.win h2 {
+  padding-bottom: 0;
+  font-size: 28px;
+  letter-spacing: 0.06em;
+}
+
+.win-hero {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  margin: 6px auto 8px;
+}
+
+/* 主角背後的陽光光芒。 */
+.win-hero::before {
+  content: "";
+  position: absolute;
+  inset: -10px -26px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 200, 60, 0.55) 0 15deg, rgba(255, 226, 130, 0.12) 15deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 45%, transparent 98%);
+  mask: radial-gradient(closest-side, #000 45%, transparent 98%);
+}
+
+.win-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: win-hop 620ms ease-out 1;
+}
+
+@keyframes win-hop {
+  0% {
+    transform: translateY(14px) scale(1.12, 0.84);
+  }
+  45% {
+    transform: translateY(-14px) scale(0.96, 1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.record-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 14px 3px 8px;
+  border-radius: 999px;
+  background: #ffe08a;
+  box-shadow: 0 3px 0 #dd9a0c;
+  color: #5c3a00;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.record-badge img {
+  width: 22px;
+  height: 22px;
+}
+
+.result-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.result-list dt {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.result-list dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 口袋地城獎勵說明（learnReward.js 的 rewardHtml）。 */
+.modal-body .reward-got {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--gold-bg);
+  box-shadow: 0 3px 0 var(--gold-lip);
+  color: var(--gold-text);
+  font-weight: 800;
+}
+
+.modal-body .reward-got.miss {
+  background: var(--surface-2);
+  box-shadow: none;
+  color: var(--text);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table :is(th, td) {
+  padding: 9px 4px;
+  border-bottom: 2px solid var(--surface-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stats-table th {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.stats-table :is(th, td):first-child {
+  text-align: left;
+}
+
+/* ---------- 尺寸與動態 ---------- */
+
+/* 矮螢幕：主視覺壓低，標題在左、主角在右。 */
+@media (max-height: 700px) {
+  .home {
+    gap: 9px;
+  }
+
+  .hero {
+    flex-basis: calc(150px + env(safe-area-inset-top));
+  }
+
+  .hero h1 {
+    font-size: clamp(32px, 10.4vw, 48px);
+    -webkit-text-stroke-width: 6px;
+  }
+
+  .hero-sub {
+    margin-top: 5px;
+    font-size: 13px;
+  }
+
+  .difficulty-btn {
+    min-height: 80px;
+    padding-block: 5px 7px;
+  }
+
+  .link-btn {
+    min-height: 54px;
+    padding-block: 3px;
+  }
+
+  .link-btn img {
+    width: 26px;
+    height: 26px;
+  }
+
+  .win-hero {
+    width: 108px;
+    height: 108px;
+    margin-block: 2px 4px;
+  }
+}
+
+/* 平板與桌面：主視覺加高。 */
+@media (min-width: 600px) and (min-height: 760px) {
+  .hero {
+    flex-basis: 280px;
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 350px) {
+  .home-links.many .link-btn {
+    gap: 1px;
+    padding-inline: 1px;
+    font-size: 12px;
+  }
+
+  .home-links.many .link-btn img {
+    width: 21px;
+    height: 21px;
+  }
+
+  .tool-btn {
+    font-size: 12px;
+  }
+
+  .modal-actions button {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+
+  .stats-table {
+    font-size: 13px;
+  }
+}
+
+/* 橫向：盤面與操作左右排列。 */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .game {
+    max-width: none;
+  }
+
+  .play-area.split {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .play-area.split > * {
+    min-width: 0;
+  }
+
+  .play-area.split > .controls {
+    flex: none;
+    width: clamp(250px, 42vw, 380px);
+    justify-content: flex-end;
+  }
+
+  .play-area.split .tools {
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+
+  .win-hero img {
+    animation: none;
+  }
+}

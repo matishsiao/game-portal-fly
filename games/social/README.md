@@ -33,8 +33,10 @@ games/social/
 │   └── reviews/       審閱紀錄（含查證來源）
 ├── scripts/           建置、本機伺服器、圖示、題庫規則、合併、驗證與檢查
 ├── src/
+│   ├── css/           style.css、ui.css（共用介面套件的複本，不得直接修改）
+│   ├── img/           首頁主圖、背景與角色；ui/ 為共用圖示的複本（設計圖在 design/）
 │   ├── data/          合併後的題庫與知識卡
-│   └── js/            app.js（畫面）、game.js（作答規則）、storage.js、rest.js（休息提醒）、playlog.js、social/（bank、pick、templates）
+│   └── js/            app.js（畫面）、game.js（作答規則）、storage.js、rest.js（休息提醒）、playlog.js、ui.js（共用複本）、social/（bank、pick、templates）
 └── tests/             node:test 單元測試
 ```
 
