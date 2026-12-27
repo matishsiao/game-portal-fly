@@ -4029,6 +4029,10 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
 .quiz.book .quiz-prompt { line-height: 1.7; }
 .quiz.book .quiz-options:empty { display: none; }
 
+/* 捲軸不佔寬度：出現捲軸時選項不會重新換行而超出按鈕。 */
+.quiz.book .quiz-card { scrollbar-width: none; }
+.quiz.book .quiz-card::-webkit-scrollbar { display: none; }
+
 /* 內容比畫面高時，按鈕固定在卡片底部，不用捲到最後才按得到。 */
 .quiz.book .quiz-foot {
   position: sticky;
