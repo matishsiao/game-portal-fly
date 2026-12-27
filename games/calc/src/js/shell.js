@@ -1,11 +1,10 @@
 // 工具共用外殼：主題、返回大廳、Service Worker 離線狀態與更新橫幅。計算機與錄音程式各有一份逐字相同的複本。
 
+import { setupLobbyHome, themeButton } from './ui.js';
 import { watchUpdates } from './updater.js';
 
-/** 主題的顯示名稱。 */
-const THEME_LABEL = { system: '跟隨系統', light: '淺色', dark: '深色' };
-/** 主題按鈕的圖示。 */
-const THEME_ICON = { system: 'img/theme.webp', light: 'img/sun.webp', dark: 'img/moon.webp' };
+/** 可以選擇的主題，依切換順序：跟隨系統、淺色、深色。 */
+const THEMES = ['system', 'light', 'dark'];
 
 /**
  * 設定主題按鈕：跟隨系統 → 淺色 → 深色，並記住選擇。
@@ -17,21 +16,18 @@ function setupTheme(dir) {
   let theme = 'system';
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && Object.hasOwn(THEME_LABEL, saved.theme)) theme = saved.theme;
+    if (saved && THEMES.includes(saved.theme)) theme = saved.theme;
   } catch {
     // 忽略：使用預設主題。
   }
-  /** 套用主題並更新按鈕圖示；名稱與狀態給螢幕閱讀器與滑鼠提示使用。 */
+  /** 套用主題並更新按鈕。 */
   const apply = () => {
     if (theme === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.dataset.theme = theme;
-    btn.innerHTML = `<img src="${THEME_ICON[theme]}" alt="" width="96" height="96" draggable="false">`;
-    btn.setAttribute('aria-label', `主題：${THEME_LABEL[theme]}，點按切換`);
-    btn.title = `主題：${THEME_LABEL[theme]}`;
+    themeButton(btn, theme);
   };
   btn.addEventListener('click', () => {
-    const order = Object.keys(THEME_LABEL);
-    theme = order[(order.indexOf(theme) + 1) % order.length];
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
     try {
       localStorage.setItem(key, JSON.stringify({ theme }));
     } catch {
@@ -40,20 +36,6 @@ function setupTheme(dir) {
     apply();
   });
   apply();
-}
-
-/** 大廳記錄過自己的路徑時，在左上角顯示回到大廳的小房子。 */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = document.getElementById('portal-link');
-  link.href = path;
-  link.hidden = false;
 }
 
 /**
@@ -162,10 +144,11 @@ export function closeDialogs() {
  * 啟用工具外殼。
  * @param {string} dir 工具目錄名稱。
  * @param {() => boolean} [canReload] 目前是否可以重新載入。
+ * @param {() => (boolean | void)} [beforeLeave] 按小房子離開前呼叫；會遺失內容時回傳 false 就不離開。
  */
-export function setupShell(dir, canReload = () => true) {
+export function setupShell(dir, canReload = () => true, beforeLeave = () => {}) {
   setupTheme(dir);
-  setupPortalLink();
+  setupLobbyHome(beforeLeave);
   setupWorker(canReload);
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 }

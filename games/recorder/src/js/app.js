@@ -560,15 +560,23 @@ async function openEditor() {
 let leaving = false;
 
 /**
- * 按左上角的小房子：錄音中先確認、存好再回大廳；其他會遺失的內容也先確認，其餘直接離開。
- * @param {MouseEvent} e 點按事件。
+ * 是否有離開頁面就會消失的內容：錄音中、處理中、編輯結果尚未另存，或錄音無法存入瀏覽器。
+ * @returns {boolean} 有時為 true。
  */
-async function goHome(e) {
-  /** @returns {boolean} 是否有離開就會消失的內容。 */
-  const risky = () => mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved);
-  if (!risky()) return;
-  e.preventDefault();
-  const { href } = $('portal-link');
+const risky = () => mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved);
+
+/**
+ * 按左上角的小房子時：沒有會遺失的內容就直接離開，否則先留下並詢問。
+ * @returns {boolean} 是否直接離開。
+ */
+function beforeLeave() {
+  if (!risky()) return true;
+  confirmLeave();
+  return false;
+}
+
+/** 錄音中先確認、存好再回大廳；其他會遺失的內容也先確認。 */
+async function confirmLeave() {
   if (mode === 'recording' || mode === 'paused') {
     if ((await ask({ title: '還在錄音', text: '會先停止並儲存這段錄音，再回到大廳。', ok: '儲存並離開' })) === null) return;
     await stopRecording();
@@ -580,12 +588,11 @@ async function goHome(e) {
     if ((await ask({ title: '確定回到大廳？', text, ok: '離開', danger: true })) === null) return;
   }
   leaving = true;
-  window.location.href = href;
+  window.location.href = document.querySelector('a.lobby-home').href;
 }
 
 /** 綁定所有事件。 */
 function bindEvents() {
-  $('portal-link').addEventListener('click', goHome);
   $('rec-btn').addEventListener('click', () => (mode === 'idle' ? startRecording() : stopRecording()));
   $('pause-btn').addEventListener('click', togglePause);
   $('play-btn').addEventListener('click', togglePlay);
@@ -617,7 +624,7 @@ function bindEvents() {
   });
   window.addEventListener('beforeunload', (e) => {
     if (leaving) return;
-    if (mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved)) e.preventDefault();
+    if (risky()) e.preventDefault();
   });
   new ResizeObserver(() => {
     renderLive();
@@ -632,7 +639,7 @@ async function init() {
     const ok = mode === 'idle' && !editor.isDirty();
     if (!ok) notice('請先停止錄音或另存編輯結果，再更新。');
     return ok;
-  });
+  }, beforeLeave);
   if (window.history.state === 'editor') window.history.replaceState(null, '');
   bindEvents();
   renderMode();

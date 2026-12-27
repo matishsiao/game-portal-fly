@@ -24,19 +24,19 @@
     <button type="button" id="update-btn">重新整理以更新</button>
   </div>
   <header class="bar">
-    <a id="portal-link" class="link-btn" href="../" aria-label="回到大廳" title="回到大廳" hidden><img src="img/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <button type="button" id="ed-back" class="bar-btn" aria-label="返回錄音程式首頁" hidden><img class="ico" src="img/ui/back.webp" alt="" width="96" height="96" draggable="false"></button>
     <h1><img src="img/tool.webp" alt="" width="96" height="96" draggable="false"><span>錄音程式</span></h1>
     <p id="rec-flag" class="rec-flag" aria-hidden="true" hidden><span id="rec-flag-text"></span><span id="rec-flag-time"></span></p>
-    <button type="button" id="theme-btn"></button>
+    <button type="button" id="theme-btn" class="bar-btn"></button>
   </header>
   <p id="notice" class="notice" role="alert" hidden></p>
 
   <main id="ed-screen" class="editor" hidden>
     <div class="row">
-      <button type="button" id="ed-back">‹ 返回錄音列表</button>
+      <h2 id="ed-name" class="ed-name"></h2>
       <button type="button" id="ed-save" class="go">另存新錄音</button>
     </div>
-    <h2 id="ed-name" class="ed-name"></h2>
     <label id="ed-part-row" class="field" hidden>較長的錄音分段開啟<select id="ed-part"></select></label>
     <div id="ed-panel" class="ed-panel">
       <section class="card" aria-label="波形">

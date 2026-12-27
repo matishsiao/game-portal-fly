@@ -1008,6 +1008,7 @@ export function createEditor(deps) {
       worker = null;
     }
     $('screen').hidden = true;
+    $('back').hidden = true;
     if (window.history.state === 'editor') window.history.back();
     deps.onClose();
   }
@@ -1175,6 +1176,7 @@ export function createEditor(deps) {
       $('part-row').hidden = parts < 2;
       await load(0);
       $('screen').hidden = false;
+      $('back').hidden = false;
       window.history.pushState('editor', '');
       window.scrollTo(0, 0);
       render();

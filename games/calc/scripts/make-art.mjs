@@ -2,6 +2,7 @@
 // 用法：node scripts/make-art.mjs
 
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { usedIcons } from '../../../scripts/sync-ui.mjs';
 import { openArt } from '../../roll/scripts/art-browser.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -12,8 +13,6 @@ const DESIGN = '../../calc/design/';
 const SHEETS = {
   poses: { back: 'magenta', cols: 3, rows: 1, cells: [['tool', 96], ['empty', 336], null] },
 };
-/** 沿用共用介面套件的圖示（shared/ui/img/）。 */
-const KIT = ['clock', 'home', 'moon', 'sun', 'theme'];
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -35,5 +34,8 @@ for (const [name, { back, cols, rows, cells }] of Object.entries(SHEETS)) {
   }
 }
 await art.close();
-for (const name of KIT) copyFileSync(new URL(`../../shared/ui/img/${name}.webp`, ROOT), new URL(`${name}.webp`, OUT));
+// 共用介面套件只取 ui.js 與用到的圖示；不執行 sync:ui，因為它會一併放入工具用不到的 ui.css。
+copyFileSync(new URL('../../shared/ui/ui.js', ROOT), new URL('src/js/ui.js', ROOT));
+mkdirSync(new URL('ui/', OUT));
+for (const name of usedIcons('calc')) copyFileSync(new URL(`../../shared/ui/img/${name}.webp`, ROOT), new URL(`ui/${name}.webp`, OUT));
 console.log('已更新 src/img/');

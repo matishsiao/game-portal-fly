@@ -52,18 +52,18 @@
   --rec-bg: #4d1b26;
 }
 
-[data-icon="clipboard"] { --icon: url("../img/clipboard.webp"); }
+[data-icon="clipboard"] { --icon: url("../img/ui/clipboard.webp"); }
 [data-icon="copy"] { --icon: url("../img/copy.webp"); }
 [data-icon="cut"] { --icon: url("../img/cut.webp"); }
 [data-icon="download"] { --icon: url("../img/download.webp"); }
 [data-icon="import"] { --icon: url("../img/import.webp"); }
 [data-icon="mute"] { --icon: url("../img/mute.webp"); }
-[data-icon="notes"] { --icon: url("../img/notes.webp"); }
+[data-icon="notes"] { --icon: url("../img/ui/notes.webp"); }
 [data-icon="share"] { --icon: url("../img/share.webp"); }
 [data-icon="trash"] { --icon: url("../img/trash.webp"); }
 [data-icon="trim"] { --icon: url("../img/trim.webp"); }
 [data-icon="wave"] { --icon: url("../img/wave.webp"); }
-:is([data-icon="undo"], [data-icon="redo"]) { --icon: url("../img/undo.webp"); }
+:is([data-icon="undo"], [data-icon="redo"]) { --icon: url("../img/ui/undo.webp"); }
 
 [data-icon="redo"]::before {
   transform: scaleX(-1);
@@ -117,6 +117,11 @@ main {
   font-weight: 900;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+/* 錄音後才出現的中文用 700：第一次以更粗的字重顯示時，瀏覽器會停頓。 */
+#player-name {
+  font-weight: 700;
 }
 
 .notice {
@@ -174,7 +179,7 @@ main {
   justify-content: center;
   gap: 10px;
   min-width: 0;
-  min-height: 46px;
+  min-height: 48px;
   margin: 0;
   padding: 0 8px;
   border-radius: 18px;
@@ -182,7 +187,7 @@ main {
   box-shadow: 0 4px 0 var(--rec-3), inset 0 2px 0 rgba(255, 255, 255, 0.4);
   color: #fff;
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -199,7 +204,7 @@ body:is([data-mode="recording"], [data-mode="paused"]) .bar h1 {
 
 /* 狀態固定在頂部時，提示訊息改接在它下面。 */
 body:is([data-mode="recording"], [data-mode="paused"]) .notice {
-  top: calc(68px + env(safe-area-inset-top));
+  top: calc(60px + max(8px, env(safe-area-inset-top)));
 }
 
 body[data-mode="recording"] {
@@ -284,7 +289,7 @@ canvas {
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .meter {
@@ -467,7 +472,7 @@ button.warn {
 .ed-name {
   margin: 0;
   font-size: 18px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -608,7 +613,7 @@ button.warn {
 
 .facts dd {
   margin: 0;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -634,7 +639,7 @@ button.warn {
 .ranges summary {
   min-height: 44px;
   padding: 10px 0;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -676,7 +681,7 @@ button.warn {
   border-radius: 999px;
   background: var(--text);
   color: var(--bg);
-  font-weight: 800;
+  font-weight: 700;
   transform: translateX(-50%);
 }
 
