@@ -7,7 +7,7 @@ import { settleRun, skillBookPrice, bagUsed, bagLimit } from '../src/js/pd/villa
 import { sweptText } from '../src/js/pd/sweep.js';
 import { bookSkillIds, SKILLS } from '../src/js/pd/skills.js';
 import { newCharacter, saveProgress, loadAll } from '../src/js/storage.js';
-import { LIMITS, FLOORS, STONES, MAT_DROP, CRAFT } from '../src/js/pd/data.js';
+import { BREAK, LIMITS, FLOORS, STONES, MAT_DROP, CRAFT } from '../src/js/pd/data.js';
 import { HOME_MAX, HOME_SHOP, HOME_ITEMS } from '../src/js/pd/homeData.js';
 
 const IDLE = { mx: 0, my: 0, attack: false, dodge: false, potion: false };
@@ -46,6 +46,15 @@ const KINDS = {
 };
 
 /**
+ * 打倒 Boss：先當作三條血的破綻題都答過了，傷害才不會停在這條血的底部（破綻的規則見 break.test.mjs）。
+ * @param {World} w 探險。
+ */
+function slay(w) {
+  w.brk.count = BREAK.bars;
+  w.hitMonster(w.boss(), 1e8);
+}
+
+/**
  * 建立站在 Boss 房的探險；down 為 true 時 Boss 已被打倒，地上留著真正的掉落物與寶箱。
  * @param {number} [seed=1] 亂數種子。
  * @param {boolean} [down=true] Boss 是否已倒下。
@@ -53,7 +62,7 @@ const KINDS = {
  */
 function bossRoom(seed = 1, down = true) {
   const w = new World(structuredClone(BASE.warrior), { area: 'grass', depth: 2, seed: 7, floor: FLOORS, potions: 3, scroll: 1, cures: 1 }, seededRng(seed));
-  if (down) w.hitMonster(w.boss(), 1e7);
+  if (down) slay(w);
   w.events = [];
   return w;
 }
@@ -121,7 +130,7 @@ test('真正的 Boss 掉落與寶箱（含進化 Boss）：自動撿起與親手
   for (let seed = 1; seed <= 60; seed++) {
     const make = () => {
       const w = new World(structuredClone(BASE.mage), { area: 'demon', depth: 3, seed, floor: FLOORS, evo: seed % 3 === 0 }, seededRng(seed));
-      w.hitMonster(w.boss(), 1e8);
+      slay(w);
       return w;
     };
     const [hand, auto] = [make(), make()];
@@ -198,7 +207,7 @@ test('Boss 還沒倒下、復活成進化 Boss、一般樓層：放棄或回城�
   const evolving = bossRoom(1, false);
   evolving.ch.clears = { 'grass-2': 5 };
   evolving.rng = () => 0.1;
-  evolving.hitMonster(evolving.boss(), 1e7);
+  slay(evolving);
   assert.ok(evolving.boss().evolved);
   const floor = new World(newCharacter('thief', ''), { area: 'grass', depth: 1, seed: 7, floor: 0 }, seededRng(1));
   floor.addPickup({ ...KINDS.gold, x: floor.player.x + 3, y: floor.player.y, t: 0 });

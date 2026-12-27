@@ -1,12 +1,13 @@
 // 畫面繪製：把 World 的狀態畫到 canvas。內部單位為像素（1 格 = 16 像素），以整數倍放大、不平滑。
 // 只讀取 World 的狀態，不修改遊戲邏輯。
 
-import { AREAS, ELEMENTS as ROOM_RULES, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
-import { canRead, breakNeed } from './break.js';
+import { AREAS, BREAK, ELEMENTS as ROOM_RULES, RARITIES, STATUS, WEAPON_HANDS } from './data.js';
+import { canRead, breakNeed, barIndex } from './break.js';
 import { WALL, STAIRS, SPIKES, walkable } from './dungeon.js';
 import { heroArt, monsterArt, itemArt, pickupIconName } from './sprites.js';
 import { PROP_SPRITES } from './propSprites.js';
 import { readyAltar, hasBlessing } from './altar.js';
+import { readyBook } from './books.js';
 import { elementRoom, feet } from './elements.js';
 import { DUNGEON_TILES } from './dungeonTiles.js';
 import { drawTerrain } from './terrain.js';
@@ -1191,11 +1192,16 @@ function drawSpikeBlades(g, x, y) {
  * 各裝飾物的顯示倍率（配合約 1.4 格高的角色，擺設放大才看得出是什麼）；
  * 要對齊格子的樓梯、石階、拱門、地刺與嵌在牆裡的鐵柵門維持 1 倍，地毯稍微放大。
  */
-const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3, altar: 1, iceBlock: 1.2, boltCrystal: 1.1, fireBowl: 1.1 };
+const PROP_SCALE = { stairs: 1, steps: 1, archway: 1, spikes: 1, ironGate: 1, rug: 1.15, torch: 1.3, cobweb: 1.3, altar: 1, book: 1.35, iceBlock: 1.2, boltCrystal: 1.1, fireBowl: 1.1 };
 /** 沒有列在 PROP_SCALE 的裝飾物的顯示倍率。 */
 const PROP_SCALE_DEFAULT = 1.4;
 /** 地上掉落物的顯示倍率。 */
 const PICKUP_SCALE = 1.4;
+
+/** Boss 三條血的顏色：第一條綠、第二條橙、第三條紅。 */
+const BOSS_BARS = ['#4fd06a', '#ff9a2e', '#ee4048'];
+/** Boss 換下一條血時白框亮起到淡出的時間（秒）。 */
+const BAR_FLASH = 0.7;
 
 /** 裝飾物圖的快取（依種類與上色色階）。 */
 const propCache = new Map();
@@ -1799,6 +1805,9 @@ export class Renderer {
     this.heroDensity = artPx >= 1 && this.scale >= 2 ? this.scale / artPx : HERO_DENSITY;
     this.viewW = w / this.scale;
     this.viewH = h / this.scale;
+    // 直向時上方 HUD 蓋住的高度（畫布像素）；橫向的 HUD 在左上角，不會擋住中間的 Boss。
+    const hud = h > w && document.getElementById('timer');
+    this.hudTop = hud ? Math.max(0, (hud.getBoundingClientRect().bottom - rect.top) * dpr) : 0;
   }
 
   /**
@@ -2154,7 +2163,7 @@ export class Renderer {
   placeRoomDecor(g, world, ramps, solid, theme) {
     const f = world.floor;
     const braziers = [];
-    const busy = new Set([f.stairs, f.start, f.altar, ...world.chests.map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) }))].filter(Boolean).map((p) => `${Math.floor(p.x)},${Math.floor(p.y)}`));
+    const busy = new Set([f.stairs, f.start, f.altar, f.book, ...world.chests.map((c) => ({ x: Math.floor(c.x), y: Math.floor(c.y) }))].filter(Boolean).map((p) => `${Math.floor(p.x)},${Math.floor(p.y)}`));
     /**
      * 這一格能不能放擺設（地板、不是樓梯地刺、附近沒有寶箱與起點）。
      * @param {number} i 格子 x。
@@ -2278,6 +2287,7 @@ export class Renderer {
     this.drawTelegraphs(world);
     this.drawStrikes(world);
     this.drawAltar(world);
+    this.drawBook(world);
     this.drawChestsAndPickups(world);
     this.drawPortal(world);
     this.drawEntities(world);
@@ -2645,6 +2655,33 @@ export class Renderer {
       g.fillRect(Math.round(x + Math.sin(n * 2.3 + world.time) * 8), Math.round(by - 20 - ph * 14), 1, 2);
     }
     g.globalAlpha = 1;
+  }
+
+  /**
+   * 畫樓層的書：還沒讀完時書翻開、上方有上下飄動的書籤光點；讀完後書闔上。
+   * @param {object} world 探險。
+   */
+  drawBook(world) {
+    const b = world.floor.book;
+    const art = b && propArt('book');
+    if (!art) return;
+    const g = this.ctx;
+    const x = Math.round(b.x * T);
+    const by = Math.round(b.y * T + T / 2);
+    const ready = !!readyBook(world);
+    groundShadow(g, x, by, (art.w / 2) * art.scale - 4);
+    blitProp(g, art, x, by - art.h / 2, ready ? 0 : 1);
+    if (!ready) return;
+    // 向下的小箭頭：提醒這裡可以翻開（減少動態效果時不飄動）。
+    const y = Math.round(by - art.h / 2 - 7 + (this.calm ? 0 : Math.sin(world.time * 3) * 1.5));
+    for (const [w, color] of [[4, '#1a1020'], [2.5, '#ffe9a8']]) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(x - w, y - w * 0.6);
+      g.lineTo(x + w, y - w * 0.6);
+      g.lineTo(x, y + w);
+      g.fill();
+    }
   }
 
   /**
@@ -3151,45 +3188,88 @@ export class Renderer {
   }
 
   /**
-   * 畫 Boss 頭上的血條與名牌（跟著 Boss 移動，比一般怪物的血條長）：受傷時白色殘影延遲消退，
-   * 回復中變為閃爍的綠色、狂暴時為紅色，名牌標示強化、回復中、狂暴或第二階段。
-   * 會在怪物物件上記錄殘影的位置（hpTrail）。
-   * @param {object} world 探險（取時間做閃爍）。
+   * 畫 Boss 頭上的血條與名牌（跟著 Boss 移動，比一般怪物的血條長）：總血量分成三條，一次只畫目前這一條
+   * （綠、橙、紅），右邊以「×3」「×2」「×1」寫出還剩幾條；打完一條時亮一圈白框再露出下一條。
+   * 受傷時白色殘影延遲消退；回復中血條上有往右跑的白色箭頭，名牌標示強化、回復中、狂暴或第二階段。
+   * 會在怪物物件上記錄殘影與換條的時間（hpTrail、barShown、barAt）。
+   * @param {object} world 探險（取時間做動畫）。
    * @param {object} m Boss。
    * @param {number} head 頭頂的 y（像素）。
    */
   bossBar(world, m, head) {
     const g = this.ctx;
-    const w = Math.max(36, Math.round(m.r * T * 3));
+    const w = Math.max(40, Math.round(m.r * T * 3));
+    const h = 4;
     const x = Math.round(m.x * T - w / 2);
-    // 還能打出破綻時，血條往上移，下方留給看破寶石。
-    const gems = canRead(world) || (world.brk && world.brk.asking);
-    const y = head - (gems ? 15 : 6);
-    const ratio = Math.max(0, m.hp / m.maxHp);
+    // 下方固定留給看破寶石，血條不會因為寶石出現或消失而跳動。
+    let y = head - (world.brk ? 16 : 7);
+    // Boss 靠近畫面上緣（直向時上方是玩家的血量與關卡名稱）時，血條往下移到看得到的地方，最低到牠的身體中央。
+    if (m.y * T > this.cam.y) y = Math.max(y, Math.min(Math.round(m.y * T - 8), Math.ceil(this.cam.y + this.hudTop / this.scale) + 10));
+    const bar = barIndex(m);
+    const left = BREAK.bars - bar;
+    const ratio = Math.max(0, Math.min(1, (m.hp / m.maxHp) * BREAK.bars - (left - 1)));
+    if (m.barShown !== bar) {
+      if (m.barShown !== undefined && bar > m.barShown) m.barAt = world.time;
+      m.barShown = bar;
+      m.hpTrail = ratio;
+    }
     // 殘影：每幀往目前血量靠近，回血時直接跟上。
     m.hpTrail = m.hpTrail === undefined || m.hpTrail < ratio ? ratio : m.hpTrail + (ratio - m.hpTrail) * 0.06;
     const healing = m.state === 'healing';
     g.fillStyle = '#1a1020';
-    g.fillRect(x - 1, y - 1, w + 2, 5);
+    g.fillRect(x - 1, y - 1, w + 2, h + 2);
     g.fillStyle = '#3a2a40';
-    g.fillRect(x, y, w, 3);
+    g.fillRect(x, y, w, h);
     g.fillStyle = 'rgba(255,255,255,0.75)';
-    g.fillRect(x, y, Math.round(w * m.hpTrail), 3);
-    const fill = healing ? (Math.floor(world.time * 8) % 2 ? '#5fd068' : '#3ab04a') : m.enraged ? '#e04a4a' : '#a04ae0';
-    g.fillStyle = fill;
-    g.fillRect(x, y, Math.round(w * ratio), 3);
+    g.fillRect(x, y, Math.round(w * m.hpTrail), h);
+    g.fillStyle = BOSS_BARS[bar];
+    g.fillRect(x, y, Math.round(w * ratio), h);
     g.fillStyle = 'rgba(255,255,255,0.35)';
     g.fillRect(x, y, Math.round(w * ratio), 1);
-    if (gems) this.breakGems(m.x * T, y + 9, breakNeed(world.area), world.brk.asking ? breakNeed(world.area) : world.brk.gauge);
-    // 名牌：小字置中在血條上方。
+    if (healing) {
+      // 回復中：三個往右跑的箭頭（減少動態效果時固定不動）。
+      g.fillStyle = '#ffffff';
+      for (let n = 0; n < 3; n++) {
+        const ax = x + (((this.calm ? 0.2 : world.time * 0.7) + n / 3) % 1) * (w - 4);
+        g.beginPath();
+        g.moveTo(ax, y);
+        g.lineTo(ax + 3.5, y + h / 2);
+        g.lineTo(ax, y + h);
+        g.fill();
+      }
+    }
+    // 剛換條：白框由血條往外擴散並淡出，只亮一次。
+    const since = m.barAt === undefined ? 9 : world.time - m.barAt;
+    if (since >= 0 && since < BAR_FLASH) {
+      const k = since / BAR_FLASH;
+      const grow = this.calm ? 1.5 : 1 + k * 5;
+      g.globalAlpha = 1 - k;
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.5;
+      g.strokeRect(x - grow, y - grow, w + grow * 2, h + grow * 2);
+      g.fillStyle = '#ffffff';
+      g.fillRect(x, y, w, h);
+      g.globalAlpha = 1;
+    }
+    const brk = world.brk;
+    if (brk && (canRead(world) || brk.asking)) this.breakGems(m.x * T, y + 10, breakNeed(world.area), brk.asking ? breakNeed(world.area) : brk.gauge);
+    // 名牌：小字置中在血條上方；剩餘條數接在血條右邊。
     const name = `${m.abyss ? '強化・' : ''}${m.name}${healing ? '（回復中）' : m.enraged ? '（狂暴）' : m.phase2 ? '（第二階段）' : ''}`;
     g.save();
+    g.lineJoin = 'round';
+    g.lineWidth = 2;
+    g.strokeStyle = '#1a1020';
     g.font = 'bold 6px system-ui, sans-serif';
     g.textAlign = 'center';
-    g.fillStyle = '#1a1020';
-    g.fillText(name, m.x * T + 0.6, y - 2.4);
-    g.fillStyle = healing ? '#a8f0b0' : '#f0e0a0';
+    g.strokeText(name, m.x * T, y - 3);
+    g.fillStyle = healing ? '#a8f0b0' : m.enraged ? '#ffc0a0' : '#f0e0a0';
     g.fillText(name, m.x * T, y - 3);
+    g.font = 'bold 8px system-ui, sans-serif';
+    g.textAlign = 'left';
+    g.lineWidth = 2.5;
+    g.strokeText(`×${left}`, x + w + 3, y + h + 0.8);
+    g.fillStyle = '#ffffff';
+    g.fillText(`×${left}`, x + w + 3, y + h + 0.8);
     g.restore();
   }
 
@@ -4330,6 +4410,11 @@ export class Renderer {
       add(altar.x * T, altar.y * T - 4, 2.6 * T, 0.9);
       glows.push({ x: altar.x * T, y: altar.y * T - 10, r: 1.8 * T, c: '90,220,240', a: 0.26 + 0.06 * Math.sin(t * 2) });
     }
+    const book = readyBook(world);
+    if (book) {
+      add(book.x * T, book.y * T - 4, 2.2 * T, 0.85);
+      glows.push({ x: book.x * T, y: book.y * T - 6, r: 1.5 * T, c: '255,214,130', a: 0.24 });
+    }
     const er = elementRoom(world);
     if (er) {
       const s = world.elem;
@@ -4464,6 +4549,19 @@ export class Renderer {
         g.lineTo(ax - r, ay);
         g.fill();
       }
+    }
+    const book = readyBook(world);
+    if (book) {
+      // 樓層的書：還沒走到也看得到的米白色書本（左右兩頁、中間有書脊），讀完後消失。
+      const bx = Math.floor(book.x) * s + 1;
+      const by = Math.floor(book.y) * s + 1;
+      g.fillStyle = '#1a1020';
+      g.fillRect(bx - 6, by - 4, 13, 9);
+      g.fillStyle = '#fff1c9';
+      g.fillRect(bx - 5, by - 3, 5, 7);
+      g.fillRect(bx + 1, by - 3, 5, 7);
+      g.fillStyle = '#c0392b';
+      g.fillRect(bx - 5, by + 3, 11, 1);
     }
     if (world.floor.stairs) {
       const st = world.floor.stairs;

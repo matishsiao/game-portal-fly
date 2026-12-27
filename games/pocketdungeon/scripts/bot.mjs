@@ -277,7 +277,7 @@ export function playRun(ch, { area, depth, evo = false, skill, seed, rng, potion
       else if (e.type === 'hurt') maxHit = Math.max(maxHit, e.dmg / p.maxHp);
     }
   }
-  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, floorTime: floorTime || w.elapsed, xp: w.loot.xp, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.count : 0, shocks, self, rooms, items: w.loot.items.length + w.loot.gems.length };
+  const out = { result: result || 'timeout', floor: w.floorIndex, time: w.elapsed, floorTime: floorTime || w.elapsed, xp: w.loot.xp, taken: w.loot.damageTaken / w.player.maxHp, maxHit, potions: w.loot.potionsUsed, breaks: w.brk ? w.brk.total : 0, shocks, self, rooms, items: w.loot.items.length + w.loot.gems.length };
   village.settleRun(ch, w, result || 'recall');
   return out;
 }

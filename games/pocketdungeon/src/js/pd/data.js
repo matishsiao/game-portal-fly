@@ -215,17 +215,23 @@ export const BOSS_BASIC = { mult: 0.45, wind: 0.35, every: 1 };
 export const BOSS_HEAL = { below: 0.7, chance: 0.35, channel: 2, pct: 0.15, abyssPct: 0.2, times: 2, abyssTimes: 3, breakPct: 0.08, stun: 1 };
 
 /**
- * 看破與破綻：在 Boss 有預警的招式命中前 window 秒內還站在範圍裡、最後沒被打到，算一次看破（每 every 秒最多一次）；
- * 看破累積 need 次（依區域順序，超出清單時用最後一個），Boss 停住 stun 秒露出破綻，每場最多 max 次；
+ * Boss 的三條血、看破與破綻：血量平均分成 bars 條，每條一次破綻題。在 Boss 有預警的招式命中前 window 秒內還站在範圍裡、最後沒被打到，算一次看破（每 every 秒最多一次）；
+ * 看破累積 need 次（依區域順序，超出清單時用最後一個），Boss 停住 stun 秒露出破綻；這條血只剩 near（一條的比例）還沒打出破綻時自動露出，停住 autoStun 秒；
  * 答對時的重擊扣 Boss 最大 HP 的 pct；作答後玩家 grace 秒內不會受傷；從第 late 區起 Boss 血量再乘 hp，抵銷新增的傷害。
  */
-export const BREAK = { window: 0.5, every: 1, need: [1, 1, 2, 2, 2, 3], stun: 3, max: 2, pct: 0.08, grace: 1, late: 4, hp: 1.15 };
+export const BREAK = { bars: 3, near: 0.15, window: 0.5, every: 1, need: [1, 1, 2, 2, 2, 3], stun: 3, autoStun: 0.8, pct: 0.05, grace: 1, late: 4, hp: 1.22 };
 
 /**
  * 求知祭壇：floors 有祭壇的樓層（0 起算）、reach 可以翻開書的距離（格）、答對與答錯各有幾張祝福可選（right、wrong）、
  * 每趟最多 max 個祝福、選完後玩家 grace 秒內不會受傷、dodgeMin 為疾風縮短後閃避冷卻的下限（秒）。
  */
 export const ALTAR = { floors: [0, 2], reach: 1.6, right: 3, wrong: 2, max: 2, grace: 1, dodgeMin: 0.7 };
+
+/**
+ * 樓層的書（每個一般樓層一本）：reach 可以翻開的距離（格）、heal 每答對一題回復的最大 HP 比例、收起後玩家 grace 秒內不會受傷、
+ * near 與 far 為離起點到樓梯路線的距離範圍（格；不擋路但看得到）、apart 離求知祭壇至少幾格。
+ */
+export const BOOK = { reach: 1.6, heal: 0.05, grace: 1, near: 2, far: 4, apart: 5 };
 
 /** 祝福（只在這一趟有效）：名稱、說明與數值；window 為反擊的時間（秒）、boss 為甘露在 Boss 層的數值。 */
 export const BLESSINGS = {
