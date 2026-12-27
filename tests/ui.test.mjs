@@ -55,6 +55,8 @@ for (const dir of adopted()) {
   test(`共用介面套件：${dir} 的樣式順序、圖片路徑與下載量`, () => {
     const html = readFileSync(new URL('index.html', src), 'utf8');
     assert.ok(html.indexOf('css/ui.css') > 0 && html.indexOf('css/ui.css') < html.indexOf('css/style.css'), 'ui.css 須在 style.css 之前載入');
+    assert.ok(!/<text[ >]/.test(html), '主圖上的字不可使用 <text>（基線隨瀏覽器與字型不同），請改用 npm run art:text 產生的 <path>');
+    for (const [tag] of html.matchAll(/<svg class="hero-art".*?<\/svg>/gs)) for (const [path] of tag.matchAll(/<path[^>]*>/g)) assert.match(path, / data-at="\d+ \d+"/, '主圖上的字缺少標定座標 data-at');
     const text = files(src).filter((f) => /\.(html|css|js)$/.test(f)).map((f) => readFileSync(new URL(f, src), 'utf8')).join('\n');
     const used = new Set([...text.matchAll(/img\/([\w/-]+\.webp)/g)].map((m) => m[1]));
     for (const f of used) assert.ok(existsSync(new URL(`img/${f}`, src)), `找不到圖片 img/${f}`);

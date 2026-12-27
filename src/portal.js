@@ -3,6 +3,7 @@
 // 遊戲與大廳同網域，大廳以唯讀方式讀取各遊戲的 `<遊戲>.save`、`<遊戲>.stats` 顯示進度。
 // 遊玩歷程（`games.history`）與帳號凍結（`games.freeze`）由共用模組 playlog.js 處理。
 
+import { ART_GLYPHS } from './artGlyphs.js';
 import { loadHistory, guardFreeze, validateFreeze, freezeAccount, formatClock, HISTORY_LIMIT } from './playlog.js';
 import { REWARD_KEY, dailyProgress } from './learnReward.js';
 
@@ -31,7 +32,8 @@ const GAMES = [
 ];
 
 /**
- * 插圖上的文字：圖片本身不含文字與數字，由網頁文字疊在空白的方塊上。
+ * 插圖上的文字：圖片本身不含文字與數字，由向量路徑（src/artGlyphs.js）疊在空白的方塊上。
+ * 不用網頁文字：基線位置隨瀏覽器與字型不同，字會偏離方塊中央。
  * 座標以 512 × 384 的插圖為準，每筆為 [文字, 中心 x, 中心 y, 字級, 顏色, 旋轉角度]。
  */
 const ART_TEXT = {
@@ -93,7 +95,7 @@ function icon(name) {
 function artText(dir, box) {
   const items = ART_TEXT[dir];
   if (!items) return '';
-  const texts = items.map(([text, x, y, size, color, angle = 0]) => `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" transform="rotate(${angle} ${x} ${y})">${text}</text>`);
+  const texts = items.map(([text, x, y, size, color, angle = 0]) => `<path d="${ART_GLYPHS[text]}" fill="${color}" transform="translate(${x} ${y}) rotate(${angle}) scale(${size / 100})"/>`);
   return `<svg class="art-text" viewBox="${box.join(' ')}" aria-hidden="true">${texts.join('')}</svg>`;
 }
 

@@ -351,16 +351,7 @@ input:focus-visible {
   mask-composite: intersect;
 }
 
-/* 疊在主視覺空白方塊上的文字用 <svg class="hero-art" preserveAspectRatio="xMaxYMax slice">，座標與 1536 × 1024 的設計圖相同。 */
-.hero-text {
-  position: absolute;
-  right: 0;
-  font-weight: 900;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
-}
-
+/* 疊在主視覺空白方塊上的字用 <svg class="hero-art" preserveAspectRatio="xMaxYMax slice">，座標與 1536 × 1024 的設計圖相同；裡面只放 npm run art:text 產生的 <path>，不用 <text>（基線隨瀏覽器與字型不同）。 */
 .hero-title {
   position: absolute;
   left: max(20px, env(safe-area-inset-left));

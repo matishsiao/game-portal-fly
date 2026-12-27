@@ -19,6 +19,8 @@
 | `scripts/sync-ui.mjs` | 複製到遊戲：`npm run sync:ui -- <目錄>` |
 | `scripts/make-ui-art.mjs` | 設計圖轉成網頁用圖片：`npm run art:ui -- <目錄>` |
 | `tests/hero.browser.mjs` | 以 Chrome 檢查首頁標題、主題按鈕與主圖主角不重疊（11 種畫面大小加瀏海）；`npm run test:update` 會執行，自動涵蓋已採用的遊戲 |
+| `tests/art-text.webkit.mjs` | 以 WebKit 檢查主圖上的字落在字塊中央；`npm run test:webkit` 會執行，自動涵蓋已採用的遊戲 |
+| `scripts/art-text.mjs` | 把字變成主圖用的向量路徑：`npm run art:text -- <字> <x> <y> <字級>` |
 | `tests/ui.test.mjs` | 檢查複本一致、圖示不缺不多、圖片路徑、600 KB 上限、主題色對比度；自動涵蓋已採用的遊戲 |
 
 常用類別：
@@ -89,7 +91,11 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 - 首頁把主圖依高度縮放並靠右下，上方保留 56 CSS px 給主題按鈕，標題在左、主角在右。設計圖上方 22% 不得有主角的任何部分（淡淡的雲可以），標題那一側（左邊 40%）也要留空；飛在空中的小物件最容易碰到標題。
 - 三張合計約 70～90 KB；整個套件合計約 140～180 KB，上限 600 KB。
 - 產生 `hero` 與 `poses` 時附上 `design/card-<目錄>.webp`（大廳卡片）當參考圖，材質、光源與主角才會一致。
-- 圖中不得有文字與數字；需要時以 `<svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">` 疊上，座標與設計圖相同。
+- 圖中不得有文字與數字；需要時以 `<svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">` 疊上，座標與設計圖相同。裡面只放向量路徑，**不可用 `<text>`**：
+  1. 量出每個空白方塊在設計圖上的中心座標。
+  2. 執行 `npm run art:text -- <字> <x> <y> <字級>`，把印出的 `<path>` 貼進 SVG（保留 `data-at`，檢查會用到），顏色以 `fill` 設定。數獨為字級 92，成語填字為 150。
+  3. 執行 `npm run test:webkit`。
+  - 可用的字在 `shared/ui/art-glyphs.json`（英文字母、數字、運算符號與「一諾千金」），需要其他字時請維護者以 `scripts/make-art-glyphs.py` 加入。
 - 提示詞不得提及任何現有遊戲、角色或畫家。可沿用的句型：
 
   ```text
@@ -112,6 +118,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 
 - [ ] 320、375、768 CSS px 寬與桌面、手機橫向，淺色與深色都截圖看過，沒有水平捲動。
 - [ ] 首頁的標題、副標題、主題按鈕與主圖主角互不重疊、不緊貼（320、375、768 寬與手機橫向），`node --test tests/hero.browser.mjs` 通過。
+- [ ] 主圖上的字落在字塊中央，`npm run test:webkit` 通過（macOS，與 iPhone 的 Safari 相同引擎）。
 - [ ] 375 × 667 與 320 × 568 的盤面格子、題目字級、可見行數不小於舊版。
 - [ ] 實際玩完一局：答對、答錯、提示、復原、暫停、選單、結算；學習遊戲另確認 `games.rewards` 內容。
 - [ ] 說明、統計（有紀錄與沒有紀錄）、空白清單、出題失敗與存檔損毀的提示都看過。
@@ -132,6 +139,8 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 - **盤面變小**：厚邊、陰影與 44 CSS px 的按鈕會吃掉高度。成語填字第一次改完，375 × 667 的盤面高度從 314 變成 262 CSS px；後來把線索標籤的觸控區改成透明邊、縮小矮螢幕的間距才恢復。每次調整後重新量。
 - **厚邊被裁掉**：可捲動的容器要留 `padding-bottom` 5 CSS px，上方有徽章時也要留空間。
 - **主圖上的字歪掉**：疊字的 SVG 與 `img` 都要用 `.hero-art`，`viewBox` 與設計圖同為 1536 × 1024。
+- **電腦正常、iPhone 上字偏上**：用了 `<text>` 並把 `dominant-baseline` 寫在外層。Chrome 會把它繼承給 `<text>`，WebKit 不會，字就落在基線上（偏上約 0.35 個字級）。一律改用 `npm run art:text` 的向量路徑。
+- **iPhone 上圖片變形**：`aspect-ratio` 加上外框的容器裡，WebKit 會把圖片的 `height: 100%` 算成含外框的高度。圖片改用 `position: absolute; inset: 0`。
 - **主角碰到標題或主題按鈕**：先檢查設計圖的留白；仍不夠時在 `style.css` 調大 `.hero { --clear: … }`，主角會縮小，不要移動標題或按鈕。
 - **閱讀區套上亮面樣式**：題目與選項用米白底、細框、沒有漸層，做法見自然探險的 `style.css`。
 - **平板橫向題目拉太寬**：`ui.css` 在橫向取消了 `.game` 的寬度上限，沒有使用 `.split` 的遊戲要自己加回來（自然探險為 760 CSS px）。
@@ -140,7 +149,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 ## 同時進行時不互相影響
 
 - 每人一個分支、一個 PR，只改 `games/<目錄>/`。採用套件不需要在任何共用清單登記，測試會自動找到。
-- 下列檔案由一位維護者負責，其他人不改：`shared/ui/`、`scripts/sync-ui.mjs`、`scripts/make-ui-art.mjs`、`tests/ui.test.mjs`、`tests/hero.browser.mjs`、`games/ui-guide.md`、`games/spec.md`、根目錄 `package.json`、`README.md`、`AGENTS.md` 與大廳 `src/`。
+- 下列檔案由一位維護者負責，其他人不改：`shared/ui/`、`scripts/sync-ui.mjs`、`scripts/make-ui-art.mjs`、`tests/ui.test.mjs`、`tests/hero.browser.mjs`、`tests/art-text.webkit.mjs`、`games/ui-guide.md`、`games/spec.md`、根目錄 `package.json`、`README.md`、`AGENTS.md` 與大廳 `src/`。
 - 缺少圖示或共用樣式時，先在自己的 `style.css` 或 `src/img/`（不要放進 `src/img/ui/`）解決，並在 PR 說明；兩款以上需要時，由維護者加進套件，單獨開 PR 並執行 `npm run sync:ui` 更新所有遊戲。
 - 分支期間套件有更新時，先合併 `main`，再執行 `npm run sync:ui`。
 
@@ -163,7 +172,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 ### 數學填字（甲，工作量 1）
 
 - **主色**：橘 `#f58a2c`；白字放在較深的 `--t-c2`（例如 `#c2560a`）才有 4.5：1。
-- **主圖**：大廳卡片的橘框白色方塊盤與鉛筆，數字與運算符號用 SVG 疊上。
+- **主圖**：大廳卡片的橘框白色方塊盤與鉛筆，數字與運算符號用 `npm run art:text` 的向量路徑疊上。
 - **特別保留**：算式格與空格的分辨、可用數字的剩餘數量、橫直算式的高亮。
 - **風險**：主色與橘色主要按鈕相近，首頁「開始」與頂部列要用深淺區分；盤面最大時格子最小，先量 320 CSS px 寬。
 
@@ -212,7 +221,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 ### 英文單字拼圖（丙，工作量 1.5）
 
 - **主色**：紫 `#9a5cf0`。
-- **主圖**：大廳卡片的彩虹字母方塊與喇叭，字母用 SVG 疊上。
+- **主圖**：大廳卡片的彩虹字母方塊與喇叭，字母用 `npm run art:text` 的向量路徑疊上。
 - **特別保留**：只用點按（不使用拖曳）、字母方塊的排列、長單字不換行、發音按鈕。
 - **風險**：主色和「困難」的紫色相近；字母方塊在 320 CSS px 寬最擠，厚邊與間距要縮小。
 

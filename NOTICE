@@ -16,3 +16,6 @@ games/spelling/data/ceec/ 以及由它整理出的英文單字清單、詞性與
 著作權屬該基金會所有，僅供非營利目的使用，轉載請註明出處；
 營利使用須事前取得該基金會書面同意授權。這部分資料不適用 Apache License 2.0。
 來源與詳細說明見 games/spelling/data/README.md。
+
+shared/ui/art-glyphs.json 的字形輪廓（用於插圖上的字）取自 M PLUS Rounded 1c 與 Noto Sans TC，
+兩者皆以 SIL Open Font License 1.1 授權：https://openfontlicense.org
