@@ -25,6 +25,11 @@ export const FLOWS = {
     move: "document.querySelector('#hint-btn').click()",
     subpages: [],
   },
+  numberlink: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
   codebreaker: {
     start: ["document.querySelector('[data-difficulty=easy]').click()"],
     move: "document.querySelector('.color-btn').click()",

@@ -845,7 +845,7 @@ summary:focus-visible {
 /* 各遊戲主色：卡片底部的厚邊。 */
 .game-card[data-theme="sudoku"] { --tint: #2f7ff0; }
 .game-card[data-theme="crossmath"] { --tint: #f58a2c; }
-.game-card[data-theme="numberlink"] { --tint: #12b5a8; }
+.game-card[data-theme="numberlink"] { --tint: #55b5ad; }
 .game-card[data-theme="idiom"] { --tint: #35a662; }
 .game-card[data-theme="roll"] { --tint: #f0508a; }
 .game-card[data-theme="words"] { --tint: #25b8d8; }
