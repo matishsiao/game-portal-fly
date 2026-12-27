@@ -14,6 +14,7 @@
     "preview": "node scripts/build.mjs && node scripts/serve.mjs --dist",
     "preview:https": "node scripts/build.mjs && node scripts/serve.mjs --dist --https",
     "test": "node --test tests/*.test.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "art": "node scripts/make-art.mjs"
   }
 }

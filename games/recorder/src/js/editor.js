@@ -2,6 +2,7 @@
 
 import { measure, toDb, formatDb, formatTime, buildRecording, readWav, fileName } from './audio.js';
 import { EditBuffer } from './edit.js';
+import { ask } from './shell.js';
 import { GRAM_SIZE, gramHz, noteName } from './dsp.js';
 
 /** 一次載入的長度上限（秒）；更長的錄音分段開啟，避免手機記憶體不足。 */
@@ -103,6 +104,8 @@ export function createEditor(deps) {
   /** 等待計算或計算中的聲譜圖條件；播放時每個畫面都會重畫，條件相同就不重新排程。 */
   let gramWanted = '';
   let playing = null;
+  /** 目前開啟的分段（由 0 起）。 */
+  let part = 0;
 
   // ---------- 背景運算 ----------
 
@@ -242,7 +245,8 @@ export function createEditor(deps) {
     $('redo').disabled = !buf.redoStack.length;
     $('paste').disabled = !clipboard;
     for (const id of ['cut', 'copy', 'delete', 'trim', 'silence', 'zoom-sel']) $(id).disabled = !has;
-    $('play').textContent = playing ? '■ 停止' : has ? '▶ 播放選取' : '▶ 播放';
+    $('play').textContent = playing ? '停止' : has ? '播放選取' : '播放';
+    $('play').classList.toggle('stop', !!playing);
   }
 
   /** 繪製波形或聲譜圖、選取範圍、標記與游標。 */
@@ -800,7 +804,7 @@ export function createEditor(deps) {
        * @returns {Promise<Float32Array>} 音訊。
        */
       const get = async () => (made[part] ??= await compute('separate', buf.data.slice(a, b), { part }));
-      const listen = el('button', `▶ 只聽${name}`);
+      const listen = el('button', `只聽${name}`, 'sign play');
       const store = el('button', `另存${name}`);
       listen.type = 'button';
       store.type = 'button';
@@ -961,11 +965,12 @@ export function createEditor(deps) {
 
   /**
    * 載入錄音的一段。
-   * @param {number} part 第幾段（由 0 起）。
+   * @param {number} index 第幾段（由 0 起）。
    */
-  async function load(part) {
-    const r = await readWav(rec.wav, part * PART_SECONDS, PART_SECONDS);
+  async function load(index) {
+    const r = await readWav(rec.wav, index * PART_SECONDS, PART_SECONDS);
     stop();
+    part = index;
     rate = r.rate;
     buf = new EditBuffer(r.samples);
     dirty = false;
@@ -985,8 +990,8 @@ export function createEditor(deps) {
   /** 將目前內容存成新錄音，原錄音不變。 */
   const saveCopy = () =>
     run(async () => {
-      const part = $('part').options.length > 1 ? ` 第 ${Number($('part').value) + 1} 段` : '';
-      await deps.save(buildRecording(buf.data, rate), `${rec.name}${part}（編輯）`);
+      const suffix = $('part').options.length > 1 ? ` 第 ${part + 1} 段` : '';
+      await deps.save(buildRecording(buf.data, rate), `${rec.name}${suffix}（編輯）`);
       dirty = false;
       close();
     });
@@ -1003,17 +1008,20 @@ export function createEditor(deps) {
       worker = null;
     }
     $('screen').hidden = true;
+    $('back').hidden = true;
     if (window.history.state === 'editor') window.history.back();
     deps.onClose();
   }
 
   /** 使用者要求離開：有未儲存的變更時先確認。 */
-  function leave() {
-    if (busy || (dirty && !window.confirm('變更尚未另存，確定離開？'))) {
+  async function leave() {
+    if (busy || dirty) {
+      // 按瀏覽器的返回時已離開這一筆歷程，先放回去，再等使用者決定。
       if (window.history.state !== 'editor') window.history.pushState('editor', '');
-      return;
+      if (busy || document.querySelector('dialog[open]')) return;
+      if ((await ask({ title: '變更尚未另存，確定離開？', text: '離開後編輯結果會消失，原錄音不受影響。', ok: '離開', danger: true })) === null) return;
     }
-    close();
+    if (buf) close();
   }
 
   /** 設定波形上的點按、拖曳選取與調整兩端。 */
@@ -1122,17 +1130,18 @@ export function createEditor(deps) {
     window.addEventListener('popstate', () => {
       if (buf) leave();
     });
-    let part = 0;
-    $('part').addEventListener('change', () => {
-      if (dirty && !window.confirm('這一段的變更尚未另存，確定切換？')) {
-        $('part').value = String(part);
-        return;
-      }
-      part = Number($('part').value);
-      run(() => load(part));
+    $('part').addEventListener('change', async () => {
+      const next = Number($('part').value);
+      // 確認前先顯示原本的分段，另存時的名稱才會正確。
+      $('part').value = String(part);
+      if (dirty && (await ask({ title: '這一段的變更尚未另存，確定切換？', text: '切換後編輯結果會消失，原錄音不受影響。', ok: '切換', danger: true })) === null) return;
+      $('part').value = String(next);
+      await run(() => load(next));
+      // 載入失敗時仍停在原本的分段。
+      $('part').value = String(part);
     });
     document.addEventListener('keydown', (e) => {
-      if (!buf || busy || document.querySelector('.pf-lock') || e.target.closest('input, select')) return;
+      if (!buf || busy || document.querySelector('.pf-lock, dialog[open]') || e.target.closest('input, select')) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       const has = sel.b > sel.a;
@@ -1167,6 +1176,7 @@ export function createEditor(deps) {
       $('part-row').hidden = parts < 2;
       await load(0);
       $('screen').hidden = false;
+      $('back').hidden = false;
       window.history.pushState('editor', '');
       window.scrollTo(0, 0);
       render();
