@@ -38,6 +38,7 @@ test('程式、樣式與頁面引用的圖片都存在', () => {
   const appSource = readFileSync(new URL('js/app.js', SRC), 'utf8');
   for (const [, name] of appSource.matchAll(/\bimg\('([a-z0-9-]+)'/g)) names.add(name);
   for (const [, name] of appSource.matchAll(/\['(fx-[a-z]+)'/g)) names.add(name);
+  for (const [, name] of appSource.matchAll(/'(ui-(?:theme|sun|moon))'/g)) names.add(name);
   // 依狀態二選一的圖片，例如 img(亮 ? 'star' : 'star-empty')。
   for (const [, one, two] of appSource.matchAll(/\bimg\([^(),]*\? '([a-z0-9-]+)' : '([a-z0-9-]+)'/g)) names.add(one).add(two);
   for (const file of ['index.html', 'css/style.css']) {

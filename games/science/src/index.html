@@ -25,6 +25,7 @@
   </div>
 
   <main id="home" class="screen home">
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
     <header class="hero">
       <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
       <div class="hero-title">
@@ -58,7 +59,6 @@
     <p class="reward-note"><img class="ico" src="img/ui/gift.webp" alt="" width="96" height="96" draggable="false"><span>第一次作答答對 60% 以上就有口袋地城獎勵：每個難度首次過關送禮包，每天前 3 局各送 1 張入場卷</span></p>
 
     <nav class="home-links many">
-      <a id="portal-link" class="link-btn" href="../" hidden><img class="ico" src="img/ui/grid.webp" alt="" width="96" height="96" draggable="false">‹ 所有遊戲</a>
       <button type="button" id="cards-btn" class="link-btn"><img class="ico" src="img/ui/cards.webp" alt="" width="96" height="96" draggable="false">科學圖鑑</button>
       <button type="button" id="review-btn" class="link-btn"><img class="ico" src="img/ui/book.webp" alt="" width="96" height="96" draggable="false">複習本</button>
       <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
@@ -69,7 +69,7 @@
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="home-btn" class="bar-btn" aria-label="回首頁"><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></button>
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="game-info">
         <span><span id="game-difficulty"></span> <span id="progress"></span></span>
         <span class="info-line"><span id="timer" aria-label="耗時">00:00</span><span class="dot">·</span><span id="mistakes">答錯 0</span></span>

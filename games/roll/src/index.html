@@ -23,6 +23,7 @@
   </div>
 
   <main id="home" class="screen home">
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img src="img/ui-house.webp" alt="" draggable="false"></a>
     <header class="hero">
       <img class="hero-art" src="img/home.webp" alt="" width="1152" height="768" draggable="false">
       <div class="hero-title">
@@ -45,7 +46,6 @@
     <div id="chapter-list" class="chapter-list"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden><img src="img/ui-grid.webp" alt="" draggable="false">‹ 所有遊戲</a>
       <button type="button" id="book-btn" class="link-btn"><img src="img/ui-book.webp" alt="" draggable="false">物理圖鑑</button>
       <button type="button" id="stats-btn" class="link-btn"><img src="img/ui-trophy.webp" alt="" draggable="false">統計</button>
       <button type="button" id="rules-btn" class="link-btn"><img src="img/ui-pad.webp" alt="" draggable="false">玩法</button>
@@ -54,7 +54,8 @@
 
   <main id="chapter" class="screen chapter" hidden>
     <header class="game-bar">
-      <button type="button" id="chapter-back-btn" class="bar-btn" aria-label="回首頁"><img src="img/ui-house.webp" alt="" draggable="false"></button>
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img src="img/ui-house.webp" alt="" draggable="false"></a>
+      <button type="button" id="chapter-back-btn" class="bar-btn" aria-label="返回章節列表"><img src="img/ui-back.webp" alt="" draggable="false"></button>
       <div id="chapter-title" class="bar-title"></div>
       <span id="chapter-stars" class="bar-stars"></span>
     </header>
@@ -64,11 +65,12 @@
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="game-back-btn" class="bar-btn" aria-label="回關卡列表"><img src="img/ui-grid.webp" alt="" draggable="false"></button>
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img src="img/ui-house.webp" alt="" draggable="false"></a>
       <div class="game-info">
         <span id="level-name" class="level-name"></span>
         <span class="info-line"><span id="steps">0 步</span><span class="dot">·</span><span id="timer">00:00</span></span>
       </div>
+      <button type="button" id="game-back-btn" class="bar-btn" aria-label="回關卡列表"><img src="img/ui-grid.webp" alt="" draggable="false"></button>
       <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img src="img/ui-gear.webp" alt="" draggable="false"></button>
     </header>
     <p id="level-hint" class="level-hint" hidden></p>

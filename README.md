@@ -90,7 +90,7 @@ game-portal/
 - 主打遊戲：遊戲清單中 `featured` 的遊戲顯示在「主打遊戲」，不列在下方遊戲列表；`record: 'rpg'` 的卡片讀取 `<dir>.save` 與 `<dir>.areaStats`，顯示角色等級與樓層（冒險中）或擊敗 Boss、擊倒數與最深樓層。
 - 版本號：大廳底部顯示大廳版本，遊戲卡片與遊戲首頁顯示該遊戲版本，格式為「最後修改 `src/` 的 commit 日期・內容雜湊前 7 碼」（例如 `2026.10.25・c27e2a1`），由各專案的 `scripts/build.mjs` 產生；只改文件不會產生新版本。
 - 選單本身也可離線開啟，並可加入主畫面（只用一個圖示就能玩所有遊戲）。
-- 選單會在 localStorage 記錄自己的路徑（`games.portal`），同網域的遊戲首頁據此顯示「‹ 所有遊戲」連結。
+- 選單會在 localStorage 記錄自己的路徑（`games.portal`），同網域的遊戲據此在左上角顯示小房子（回到大廳）；尚未翻新的遊戲為首頁的「‹ 所有遊戲」。
 - 選單的 Service Worker 只處理選單自己的檔案，不攔截遊戲目錄的請求，只清除 `portal-` 開頭的快取。
 
 ## 指令
@@ -100,8 +100,8 @@ game-portal/
 | 指令 | 用途 |
 | --- | --- |
 | `npm test` | 執行共用模組與所有遊戲的單元測試 |
-| `npm run test:update` | 以本機 Chrome 驗證首頁標題、主題按鈕與主圖不重疊，以及舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
-| `npm run test:webkit` | 以 macOS 內建的 WebKit（與 iPhone 的 Safari 相同引擎）驗證大廳插圖、縮圖與遊戲首頁主圖上的字落在字塊中央；需要 Xcode 指令工具 |
+| `npm run test:update` | 以本機 Chrome 驗證首頁標題、按鈕與主圖不重疊、左上角小房子回大廳再接著玩的流程，以及舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
+| `npm run test:webkit` | 以 macOS 內建的 WebKit（與 iPhone 的 Safari 相同引擎）驗證大廳插圖、縮圖與遊戲首頁主圖上的字落在字塊中央，以及小房子回大廳的流程；設定 `SITE_URL` 可檢查正式網址；需要 Xcode 指令工具 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
 | `npm run check:banks` | 同上，但不含口袋地城的數值平衡檢查（約需數分鐘） |
 | `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
