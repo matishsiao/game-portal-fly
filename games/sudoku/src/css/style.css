@@ -51,13 +51,9 @@
   --note: #c3d1ec;
 }
 
-/* 主圖方塊上的數字，和大廳卡片一樣由文字疊上去。 */
+/* 主圖方塊上的數字，和大廳卡片一樣用向量路徑疊上去。 */
 .hero-digits {
-  font-size: 92px;
-  font-weight: 900;
   fill: #1f5fe0;
-  text-anchor: middle;
-  dominant-baseline: central;
 }
 
 .hero-digits .gold {
