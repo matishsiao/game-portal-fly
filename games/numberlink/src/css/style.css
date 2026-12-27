@@ -81,17 +81,6 @@
   fill: #0d2236;
 }
 
-/* 深色模式：右上角主題按鈕的底色與左上角小房子相同（套件目前固定為白底）。 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .icon-btn {
-    background: linear-gradient(180deg, var(--face-1), var(--face-2));
-  }
-}
-
-:root[data-theme="dark"] .icon-btn {
-  background: linear-gradient(180deg, var(--face-1), var(--face-2));
-}
-
 /* ---------- 盤面 ---------- */
 
 .board-wrap {

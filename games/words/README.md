@@ -15,6 +15,12 @@
 | `npm run check:puzzles` | 每個分類、每個難度各產生 50 局，檢查同盤規則與出題條件 |
 | `npm run icons` | 重新產生圖示 |
 
+## 專案結構（介面）
+
+- `src/css/ui.css`、`src/js/ui.js`、`src/img/ui/`：共用介面套件的複本，不得直接修改（執行 `npm run sync:ui -- words` 更新）。
+- `src/css/style.css`：本遊戲的主題色、卡片與連線、單字卡與單字本。
+- `src/img/`：主圖、背景與角色，由 `design/` 的設計圖以 `npm run art:ui -- words` 產生。
+
 ## 詞庫
 
 - 分類清單：`data/categories.json`（34 個分類，id 不可更改）。
@@ -25,6 +31,6 @@
 
 ## 發音
 
-使用裝置內建的英文語音（Web Speech API），只在玩家點按 🔊 時播放；裝置沒有英文語音時不顯示發音按鈕，可在「設定」關閉。
+使用裝置內建的英文語音（Web Speech API），只在玩家點按喇叭圖示時播放；裝置沒有英文語音時不顯示發音按鈕，可在「設定」關閉。
 
 語音會自動挑選裝置上音質最好的英文語音（排除 Albert、Zarvox 等趣味語音，離線時不用網路語音）；也可在「設定」自選語音與語速（正常／慢速）。iPhone、iPad 與 Mac 可在系統的「朗讀內容」下載加強版英文語音，音質會更自然。
