@@ -11,10 +11,11 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const LOBBY_DIRS = ['img', 'icons'];
 
 /**
- * 啟動伺服器，使用系統分配的連接埠。
+ * 啟動伺服器，使用系統分配的連接埠；設定環境變數 SITE_URL（結尾為斜線）時改為檢查該網站，例如部署後的正式網址。
  * @returns {Promise<{url: string, stop: () => void}>} 網址（結尾為斜線）與停止函式。
  */
 export async function serveSource() {
+  if (process.env.SITE_URL) return { url: process.env.SITE_URL, stop: () => {} };
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1);
     const [, dir, rest] = path.match(/^([a-z]+)\/(.*)$/) || [];

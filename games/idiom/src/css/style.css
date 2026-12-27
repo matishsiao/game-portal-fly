@@ -516,6 +516,17 @@
   min-height: 100%;
 }
 
+/* 小手機的頂部列要放小房子與返回箭頭，數量只留數字（文字仍給螢幕閱讀器）。 */
+@media (max-width: 385px) {
+  .count-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 .book-filters {
   display: flex;
   gap: 8px;
@@ -551,6 +562,10 @@
   .game {
     padding-top: max(8px, env(safe-area-inset-top));
     padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .game .game-bar {
+    margin-top: 0;
   }
 
   .game,

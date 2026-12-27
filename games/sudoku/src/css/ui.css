@@ -316,6 +316,7 @@ input:focus-visible {
   gap: 12px;
   min-height: 100vh;
   min-height: 100dvh;
+  position: relative;
   padding-top: 0;
 }
 
@@ -356,6 +357,36 @@ input:focus-visible {
   position: absolute;
   left: max(20px, env(safe-area-inset-left));
   top: calc(max(12px, env(safe-area-inset-top)) + 4px);
+}
+
+/* 左上角的小房子（回到大廳）：首頁、遊戲中與子頁面的位置完全相同。從大廳進入時才顯示（ui.js 的 setupLobbyHome()）。 */
+.home > .lobby-home {
+  position: absolute;
+  z-index: 1;
+  left: max(10px, env(safe-area-inset-left));
+  top: max(8px, env(safe-area-inset-top));
+}
+
+/* 有小房子時：標題往右讓位並與它同高，副標題在兩者下方，不佔用主圖的空間。 */
+/* 標題右移後離主角較近，主角再縮小一點。 */
+.lobby-home:not([hidden]) + .hero {
+  --clear: 64px;
+}
+
+.lobby-home:not([hidden]) + .hero .hero-title {
+  left: max(10px, env(safe-area-inset-left));
+  top: max(8px, env(safe-area-inset-top));
+}
+
+.lobby-home:not([hidden]) + .hero .hero-title h1 {
+  min-height: 48px;
+  margin-left: 60px;
+  display: flex;
+  align-items: center;
+}
+
+.lobby-home:not([hidden]) + .hero .hero-title .hero-sub {
+  margin-left: 6px;
 }
 
 .hero h1 {
@@ -564,7 +595,7 @@ input:focus-visible {
 /* 首頁最下面一排：圖示在上、文字在下。 */
 .home-links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
   gap: 12px 8px;
   margin-top: auto;
   padding: 4px 0 5px;
@@ -638,11 +669,19 @@ input:focus-visible {
 
 /* ---------- 頂部列 ---------- */
 
+/* 上緣與左緣固定，小房子在每個畫面才會在同一個位置。 */
 .game-bar {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: calc(max(8px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-top)));
   padding-bottom: 4px;
+}
+
+/* 子頁面（.screen 的左右留白較寬）的頂部列對齊遊戲畫面的左右邊界。 */
+.screen:not(.game) > .game-bar {
+  margin-inline: calc(max(10px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-left)))
+    calc(max(10px, env(safe-area-inset-right)) - max(16px, env(safe-area-inset-right)));
 }
 
 .bar-btn {
@@ -1296,6 +1335,15 @@ input.field {
 
 /* 橫向：盤面與操作左右排列。 */
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  /* 遊戲畫面用滿整個寬度，首頁與子頁面的小房子也對齊螢幕左緣。 */
+  .home > .lobby-home {
+    left: calc(50% - 50vw + max(10px, env(safe-area-inset-left)));
+  }
+
+  .screen:not(.game) > .game-bar {
+    margin-inline: calc(50% - 50vw + max(10px, env(safe-area-inset-left))) calc(50% - 50vw + max(10px, env(safe-area-inset-right)));
+  }
+
   .game {
     max-width: none;
   }

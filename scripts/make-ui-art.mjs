@@ -13,6 +13,8 @@ const UP = '../../../';
 const ICON_SIZE = 96;
 /** 新圖示的設計圖，由左到右、由上到下；null 為沒有使用的格子。 */
 const NEW_ICONS = ['erase', 'notes', 'info', 'today', 'mix', 'stats', 'search', 'eye', 'wrong', 'star', 'check', 'cards', 'theme', 'source', 'flag', 'sleep'];
+/** 導覽圖示的設計圖 shared/ui/design/icons-nav.webp，左右兩格：返回上一層、回遊戲首頁。 */
+const NAV_ICONS = ['back', 'start'];
 /** 沿用滾滾解謎的介面圖示（設計圖 games/roll/design/ui-icons.webp 的第幾格）。 */
 const ROLL_ICONS = { undo: 0, restart: 1, hint: 2, pause: 3, menu: 4, lock: 5, book: 6, trophy: 7, rules: 8, home: 9, play: 10, grid: 11 };
 /** 滾滾介面圖示設計圖的直向與橫向分界（px），與 games/roll/scripts/make-art.mjs 相同。 */
@@ -50,14 +52,15 @@ const centered = (sheet, rect, size) => `const b = art.bbox('${sheet}', ${rect})
 
 /** 產生共用圖示。 */
 async function makeIcons() {
-  const [kit, lobby, roll] = [`${UP}shared/ui/design/icons`, `${UP}design/icons`, 'ui-icons'];
+  const [kit, nav, lobby, roll] = [`${UP}shared/ui/design/icons`, `${UP}shared/ui/design/icons-nav`, `${UP}design/icons`, 'ui-icons'];
   const out = new URL('shared/ui/img/', ROOT);
   mkdirSync(out, { recursive: true });
-  const art = await openArt([kit, lobby, roll]);
-  for (const sheet of [kit, lobby, roll]) await art.run(`art.key('${sheet}', 'magenta', false);`);
+  const art = await openArt([kit, nav, lobby, roll]);
+  for (const sheet of [kit, nav, lobby, roll]) await art.run(`art.key('${sheet}', 'magenta', false);`);
   /** 4 × 4 等分設計圖中第 i 格的範圍（程式片段）。 */
   const cell = (sheet, i) => `(() => { const S = Math.floor(art.cache.get('${sheet}').width / 4); return [${i % 4} * S, ${Math.floor(i / 4)} * S, S, S]; })()`;
   for (const [i, name] of NEW_ICONS.entries()) if (name) await save(art, new URL(`${name}.webp`, out), 0.86, centered(kit, cell(kit, i), ICON_SIZE));
+  for (const [i, name] of NAV_ICONS.entries()) await save(art, new URL(`${name}.webp`, out), 0.86, centered(nav, `[${i * 512}, 0, 512, 1024]`, ICON_SIZE));
   for (const [name, i] of Object.entries(LOBBY_ICONS)) await save(art, new URL(`${name}.webp`, out), 0.86, centered(lobby, cell(lobby, i), ICON_SIZE));
   for (const [name, i] of Object.entries(ROLL_ICONS)) {
     const [x, y] = [i % 4, Math.floor(i / 4)];
