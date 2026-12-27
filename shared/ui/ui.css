@@ -411,7 +411,7 @@ input:focus-visible {
   text-shadow: 0 0 4px #fff, 0 0 8px #fff, 0 0 2px #fff;
 }
 
-/* 右上角的主題按鈕：只有圖示，名稱與目前主題寫在 aria-label（ui.js 的 themeButton()）。 */
+/* 右上角的主題按鈕：底色與左上角的小房子（.bar-btn）相同，深色模式也一致；只有圖示，名稱與目前主題寫在 aria-label（ui.js 的 themeButton()）。 */
 .icon-btn {
   position: absolute;
   right: max(8px, env(safe-area-inset-right));
@@ -422,7 +422,7 @@ input:focus-visible {
   height: 44px;
   padding: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
 }
 
 .icon-btn img {
