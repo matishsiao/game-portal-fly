@@ -70,9 +70,10 @@
   fill: #6c42da;
 }
 
-/* 左上角「回到大廳」與右上角主題按鈕同一列，標題在兩個按鈕中間。 */
-.hero {
-  --title: clamp(30px, min((100vw - 126px) / 6.3, 12dvh), 58px);
+/* 六個字的標題在小房子與主題按鈕之間排成一行。 */
+.home .hero,
+.home .lobby-home:not([hidden]) + .hero {
+  --title: clamp(29px, min((100vw - 146px) / 6.2, 12dvh), 58px);
   /* 主角的最高點在標題與陰影下方。 */
   --clear: calc(var(--title) * 1.15 + 30px);
 }
@@ -83,25 +84,12 @@
   }
 }
 
-.hero .lobby-btn {
-  right: auto;
-  left: max(8px, env(safe-area-inset-left));
-}
-
-.hero .hero-title {
-  left: 0;
-  right: 0;
-}
-
 .hero h1 {
-  margin: 0 56px;
   font-size: var(--title);
-  text-align: center;
   white-space: nowrap;
 }
 
 .hero .hero-sub {
-  margin-left: max(20px, env(safe-area-inset-left));
   max-width: 40vw;
 }
 
@@ -638,6 +626,10 @@
     padding-bottom: max(6px, env(safe-area-inset-bottom));
   }
 
+  .game .game-bar {
+    margin-top: 0;
+  }
+
   .play-area,
   .controls {
     gap: 5px;
@@ -674,8 +666,10 @@
 
 /* 橫向手機、平板與桌面：題目與字母在左、操作在右。 */
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) {
-  .game {
-    max-width: 1000px;
+  .play-area.split {
+    width: 100%;
+    max-width: 980px;
+    margin-inline: auto;
   }
 
   .board-area {

@@ -11,7 +11,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
+import { emptyState, pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2200;
@@ -54,12 +54,10 @@ const els = {
   reviewBtn: $('review-btn'),
   reviewCount: $('review-count'),
   levelGrid: $('level-grid'),
-  portalLink: $('portal-link'),
   bookBtn: $('book-btn'),
   statsBtn: $('stats-btn'),
   rulesBtn: $('rules-btn'),
   settingsBtn: $('settings-btn'),
-  lobbyBtn: $('lobby-btn'),
   menuBtn: $('menu-btn'),
   gameTitle: $('game-title'),
   wordProgress: $('word-progress'),
@@ -530,6 +528,12 @@ function pauseGame() {
   els.boardWrap.inert = true;
 }
 
+/** 按小房子離開前：先暫停並存檔，回來時不會繼續計時。 */
+function pauseAndSave() {
+  pauseGame();
+  persist();
+}
+
 /** 從暫停恢復。 */
 function resumeGame() {
   if (!app.paused) return;
@@ -809,7 +813,7 @@ async function finishRound() {
       ${missed.length ? `<p class="section-note">待複習的單字（${missed.length}）</p>` : '<p class="section-note">全部沒拼錯、沒用提示，太厲害了！</p>'}
       <div class="word-cards">${s.items.map((it) => wordCardHtml(getWord(it.id), missed.includes(it.id) ? (s.flags[it.id].wrong ? '拼錯' : '提示') : '')).join('')}</div>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'home',
@@ -828,7 +832,7 @@ async function openGameMenu() {
       { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: '單字本', value: 'book', icon: 'book' },
       { label: '設定', value: 'settings', icon: 'menu' },
-      { label: '回遊戲首頁', value: 'home', icon: 'puzzle' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1152,19 +1156,6 @@ async function setupServiceWorker() {
 
 // ---------- 初始化 ----------
 
-/** 設定左上角「回到大廳」的網址：大廳記下的路徑，沒有時為上一層。 */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  els.portalLink.href = path;
-  els.lobbyBtn.href = path;
-}
-
 /**
  * 判斷是否為 iPhone、iPad 或 iPod（包含以桌面模式回報的 iPad）。
  * @returns {boolean} 是時為 true。
@@ -1192,7 +1183,6 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.settingsBtn.addEventListener('click', openSettings);
   // 遊戲中直接回大廳：先暫停並存檔，大廳的「接著玩」可以接回來。
-  els.lobbyBtn.addEventListener('click', pauseGame);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.backBtn.addEventListener('click', onBackspace);
   els.clearBtn.addEventListener('click', onClear);
@@ -1247,7 +1237,7 @@ async function init() {
   applyTheme();
   bindEvents();
   if (history.state && history.state.screen) history.replaceState(null, '');
-  setupPortalLink();
+  setupLobbyHome(pauseAndSave);
   setupServiceWorker();
   try {
     WORDS = await loadLexicon();

@@ -10,7 +10,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
+import { emptyState, pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2200;
@@ -44,12 +44,10 @@ const els = {
   reviewBtn: $('review-btn'),
   reviewCount: $('review-count'),
   groups: $('category-groups'),
-  portalLink: $('portal-link'),
   bookBtn: $('book-btn'),
   statsBtn: $('stats-btn'),
   rulesBtn: $('rules-btn'),
   settingsBtn: $('settings-btn'),
-  lobbyBtn: $('lobby-btn'),
   menuBtn: $('menu-btn'),
   gameTitle: $('game-title'),
   boardProgress: $('board-progress'),
@@ -508,6 +506,12 @@ function pauseGame() {
   els.boardWrap.inert = true;
 }
 
+/** 按小房子離開前：先暫停並存檔，回來時不會繼續計時。 */
+function pauseAndSave() {
+  pauseGame();
+  persist();
+}
+
 /** 從暫停恢復。 */
 function resumeGame() {
   if (!app.paused) return;
@@ -750,7 +754,7 @@ async function finishRound() {
       </dl>
       ${missed.length ? `<p class="section-note">需要複習的單字（${missed.length}）</p><div class="word-cards">${missed.map((id) => wordCardHtml(wordById.get(id), s.results[id] === 'wrong' ? '答錯' : '提示')).join('')}</div>` : '<p class="section-note">全部一次答對，太厲害了！</p>'}`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'home',
@@ -770,7 +774,7 @@ async function openGameMenu() {
       { label: '單字本', value: 'book', icon: 'book' },
       { label: `發音按鈕：${app.settings.speech ? '開' : '關'}`, value: 'speech', sound: true },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
-      { label: '回遊戲首頁', value: 'home', icon: 'cards' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1048,19 +1052,6 @@ async function setupServiceWorker() {
 
 // ---------- 初始化 ----------
 
-/** 設定左上角「回到大廳」的網址：大廳記下的路徑，沒有時為上一層。 */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  els.portalLink.href = path;
-  els.lobbyBtn.href = path;
-}
-
 /**
  * 判斷是否為 iPhone、iPad 或 iPod（包含以桌面模式回報的 iPad）。
  * @returns {boolean} 是時為 true。
@@ -1089,7 +1080,6 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.settingsBtn.addEventListener('click', openSettings);
   // 遊戲中直接回大廳：先暫停並存檔，大廳的「接著玩」可以接回來。
-  els.lobbyBtn.addEventListener('click', pauseGame);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.hintBtn.addEventListener('click', onHint);
   els.pauseBtn.addEventListener('click', pauseGame);
@@ -1139,7 +1129,7 @@ function init() {
   if (isIosBrowserTab()) notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟；只在 Safari 中玩時，7 天未使用可能被清除資料。');
   els.homeNotice.innerHTML = notices.map((n) => `<p>${esc(n)}</p>`).join('');
   els.homeNotice.hidden = notices.length === 0;
-  setupPortalLink();
+  setupLobbyHome(pauseAndSave);
   showHome();
   configureSpeech(app.settings);
   initSpeech(() => {
