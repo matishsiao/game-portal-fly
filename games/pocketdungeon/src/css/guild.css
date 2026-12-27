@@ -704,13 +704,6 @@ body:not(.in-game) {
   line-height: 1.25;
 }
 
-#village-level {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 #village-gold {
   flex: none;
 }
@@ -725,9 +718,11 @@ body:not(.in-game) {
   font-size: 15px;
 }
 
+/* 滿級或金幣很多時一行放不下，金幣換到下一行，等級與金幣都完整顯示。 */
 .info-line {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   color: #f8dfb4;
   font-size: 13px;
   white-space: nowrap;
