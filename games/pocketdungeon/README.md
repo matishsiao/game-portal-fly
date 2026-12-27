@@ -17,6 +17,9 @@
 | `npm test` | 單元測試：經驗與屬性公式、傷害、裝備與強化、地城生成、碰撞、攻擊範圍、閃避與無敵、怪物（44 種）與 Boss（11 種）行為（回復、進化）、技能（解鎖、技能點、30 個技能的效果、技能欄依獲得的技能數開放）、異常狀態（中毒、睡眠、暈眩）、寶石（鑲嵌、合成、加成、護盾）、快照還原、村莊規則、家園（材料與配方、擺放、擴建、種植與時鐘保護、牧場、藥草台與料理加成、寶箱與展示架、染色、學科連動、市集） |
 | `npm run check:dungeons` | 地城生成驗證：每個區域、深度 1～5 各 200 層，檢查連通性、樓梯可到達、配置規則與生成時間（≤ 50 ms） |
 | `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家、各區 Boss 的勝率，「看破與破綻」加入前後的比較，「求知祭壇」六種祝福與所有兩張組合的勝率，「怪物研究冊」對清怪速度、勝率與所得的影響，「元素機關房」加入前後與三種用法的比較，以及六種職業在每一區沒學技能與學好技能、有沒有盾牌的勝率，天空之城的難度與調整前後的所得；加上 `-- --part <名稱>` 只執行一部分 |
+| `node scripts/make-guild-art.mjs` | 把 `design/guild/` 的設計圖轉成選單圖示、橫幅與木牆（`src/img/guild/`），並畫出外框（`src/css/frames.css`）；`--frames` 只重畫外框。需要 Chrome |
+| `node scripts/ui-shots.mjs <輸出目錄>` | 打開每個分頁與視窗（清單在 `scripts/ui-screens.mjs`）截圖，並檢查水平捲動、超出畫面、觸控區、截斷與字級；`--only`、`--sizes`、`--themes` 篩選，`--contrast` 加查對比，`--webkit` 改用 macOS 的 WebKit |
+| `node scripts/battle-diff.mjs <舊版 src>` | 逐像素比對新舊兩版的戰鬥畫面與房屋畫布 |
 | `npm run icons` | 重新產生 `src/icons/` 圖示 |
 | `node scripts/gen-quiz-words.mjs` | 從英文單字連線的詞庫重新產生破綻題目的單字表（`src/js/pd/quizWords.js`；詞庫變動時執行，測試會檢查是否一致） |
 | `node scripts/gen-home-links.mjs` | 從自然探險與社會科學題庫重新產生家園學科連動的知識卡清單（`src/js/pd/homeLinks.js`；題庫變動時執行，測試會檢查是否一致） |
@@ -32,9 +35,13 @@
 
 ```
 src/
-  index.html, css/style.css, manifest.webmanifest, icons/
+  index.html, manifest.webmanifest, icons/
+  css/style.css         共用底層與戰鬥畫面的樣式
+  css/guild.css         選單、視窗與題目卡的樣式（冒險者公會）；frames.css 為產生的外框圖
+  img/guild/            選單圖示、首頁橫幅與木牆（由 scripts/make-guild-art.mjs 產生）
   sw.js                 Service Worker 樣板（版本與資源清單由 build 填入）
   js/app.js             首頁、村莊（地城入口、商店、鐵匠、寶石、倉庫、家園、技能、角色）、地城畫面、家裡畫面、遊戲迴圈、輸入、HUD、離線狀態
+  js/ui.js              共用的介面片段：圖示、裝備格、裝備欄
   js/houseView.js       家裡場景（家園）：房子與庭院的繪製、走動、互動與佈置預覽
   js/storage.js         本機儲存：IndexedDB（角色、探險、設定）與 localStorage（大廳摘要、統計、設定）
   js/pd/data.js         資料表：職業、區域、怪物、Boss、異常狀態、寶石、稀有度、裝備名稱、強化與道具價格
@@ -64,11 +71,13 @@ src/
   data/study.json       祭壇的短題題庫（由 scripts/gen-study-bank.mjs 產生）
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
   dev/home-gallery.html 家園審圖頁（不放進正式版）
+  dev/ui-check.html     介面檢查頁：用獨立的測試存檔打開正式畫面（不放進正式版）
 scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、make-icons、gen-home-links、gen-quiz-words、gen-study-bank、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
 data/reviews/           研究冊與元素機關房內容的來源與審查紀錄（不放進正式版）
 design/heroes/          職業角色的攻擊動作設計圖（4 方向，每方向 6～8 格；原創，轉換來源）
 design/bosses/          Boss 的動作設計圖（4 格；原創，轉換來源）
 design/monsters/        一般怪物的動作設計圖（4 格；原創，轉換來源）
+design/guild/           選單圖示、首頁橫幅與木牆的設計圖（原創，轉換來源）
 design/props/           地圖裝飾物的設計圖（原創，轉換來源）
 design/dungeon/         地城各區域的地板、牆面、牆頂與石柱，以及外圍地形（石塊、液體、樹與雲）設計圖（原創，轉換來源）
 design/items/           掉落物與道具圖示的設計圖（原創，轉換來源）

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>離線口袋地城</title>
   <meta name="description" content="可離線遊玩的單機復古像素動作 RPG：探索隨機地城、收集裝備、擊敗 Boss">
-  <meta name="theme-color" content="#3a1d4f">
+  <meta name="theme-color" content="#5a2f18">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,6 +14,8 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/frames.css">
+  <link rel="stylesheet" href="css/guild.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -24,20 +26,20 @@
 
   <main id="home" class="screen home">
     <header class="home-header">
-      <div id="hero-deco" class="hero-deco" aria-hidden="true"></div>
+      <a id="portal-link" class="bar-btn" href="../" aria-label="回到大廳" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="theme-btn" class="tool-btn theme-btn"></button>
       <div class="hero-title">
         <h1>口袋地城</h1>
-        <p class="hero-sub">復古像素動作 RPG・一趟 5～10 分鐘</p>
+        <p class="hero-sub"><span>復古像素動作 RPG</span><span>一趟 5～10 分鐘</span></p>
       </div>
-      <button type="button" id="theme-btn" class="icon-btn" aria-label="切換主題"></button>
     </header>
 
     <p id="offline-status" class="offline-status" role="status"></p>
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續探險</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="gi" src="img/guild/i-camp.webp" alt="" width="32" height="32">
+      <span><b>繼續探險</b><small id="continue-detail"></small></span>
     </button>
 
     <p id="home-gifts" class="home-gifts" role="status" hidden></p>
@@ -46,46 +48,46 @@
     <div id="char-list" class="char-list"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
-      <button type="button" id="settings-btn" class="link-btn">設定</button>
+      <button type="button" id="rules-btn" class="tool-btn"><img class="gi" src="img/guild/i-rules.webp" alt="" width="32" height="32">玩法</button>
+      <button type="button" id="stats-btn" class="tool-btn"><img class="gi" src="img/guild/i-stats.webp" alt="" width="32" height="32">統計</button>
+      <button type="button" id="settings-btn" class="tool-btn"><img class="gi" src="img/guild/i-settings.webp" alt="" width="32" height="32">設定</button>
     </nav>
   </main>
 
   <main id="village" class="screen village" hidden>
     <header class="village-bar">
-      <button type="button" id="village-home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a class="bar-btn portal" href="../" aria-label="回到大廳" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="village-home-btn" class="bar-btn" aria-label="回遊戲首頁"><img class="gi" src="img/guild/i-back.webp" alt="" width="32" height="32"></button>
       <div class="village-info">
         <img id="village-avatar" class="avatar" alt="">
         <div>
-          <strong id="village-name"></strong>
-          <span id="village-level" class="muted"></span>
+          <strong id="village-name" class="may-cut"></strong>
+          <span class="info-line"><span id="village-level"></span><b id="village-gold" class="gold-chip" aria-label="金幣"></b></span>
         </div>
       </div>
-      <button type="button" id="codex-btn" class="gift-btn codex-btn" aria-label="怪物研究冊">📖<b id="codex-count"></b></button>
-      <button type="button" id="gift-btn" class="gift-btn" aria-label="獲得紀錄" hidden>🎁<b id="gift-count"></b></button>
-      <span id="village-gold" class="gold-chip" aria-label="金幣"></span>
+      <button type="button" id="codex-btn" class="bar-btn" aria-label="怪物研究冊"><img class="gi" src="img/guild/i-codex.webp" alt="" width="32" height="32"><b id="codex-count"></b></button>
+      <button type="button" id="gift-btn" class="bar-btn" aria-label="獲得紀錄" hidden><img class="gi" src="img/guild/i-chest.webp" alt="" width="32" height="32"><b id="gift-count"></b></button>
     </header>
     <nav id="village-tabs" class="village-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="gate">地城</button>
-      <button type="button" role="tab" data-tab="shop">商店</button>
-      <button type="button" role="tab" data-tab="smith">鐵匠</button>
-      <button type="button" role="tab" data-tab="gem">寶石</button>
-      <button type="button" role="tab" data-tab="bag">倉庫</button>
-      <button type="button" role="tab" data-tab="home">家園</button>
-      <button type="button" role="tab" data-tab="skill">技能</button>
-      <button type="button" role="tab" data-tab="hero">角色</button>
+      <button type="button" role="tab" data-tab="gate"><img class="gi" src="img/guild/i-gate.webp" alt="" width="32" height="32"><span>地城</span></button>
+      <button type="button" role="tab" data-tab="shop"><img class="gi" src="img/guild/i-shop.webp" alt="" width="32" height="32"><span>商店</span></button>
+      <button type="button" role="tab" data-tab="smith"><img class="gi" src="img/guild/i-smith.webp" alt="" width="32" height="32"><span>鐵匠</span></button>
+      <button type="button" role="tab" data-tab="gem"><img class="gi" src="img/guild/i-gem.webp" alt="" width="32" height="32"><span>寶石</span></button>
+      <button type="button" role="tab" data-tab="bag"><img class="gi" src="img/guild/i-bag.webp" alt="" width="32" height="32"><span>倉庫</span></button>
+      <button type="button" role="tab" data-tab="home"><img class="gi" src="img/guild/i-garden.webp" alt="" width="32" height="32"><span>家園</span></button>
+      <button type="button" role="tab" data-tab="skill"><img class="gi" src="img/guild/i-skill.webp" alt="" width="32" height="32"><span>技能</span></button>
+      <button type="button" role="tab" data-tab="hero"><img class="gi" src="img/guild/i-hero.webp" alt="" width="32" height="32"><span>角色</span></button>
     </nav>
     <section id="village-panel" class="village-panel" role="tabpanel"></section>
     <p id="village-message" class="village-message" aria-live="polite"></p>
   </main>
 
   <main id="house" class="screen house" hidden>
-    <header class="village-bar house-bar-top">
-      <button type="button" id="house-back-btn" class="bar-btn">‹ 村莊</button>
-      <b id="house-title" class="house-title">我的家</b>
-      <button type="button" id="house-edit-btn" class="bar-btn house-edit-btn">佈置</button>
+    <header class="village-bar">
+      <a class="bar-btn portal" href="../" aria-label="回到大廳" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="house-back-btn" class="bar-btn" aria-label="回村莊"><img class="gi" src="img/guild/i-back.webp" alt="" width="32" height="32"></button>
+      <b id="house-title" class="house-title may-cut">我的家</b>
+      <button type="button" id="house-edit-btn" class="house-edit-btn">佈置</button>
     </header>
     <div class="house-view">
       <div id="house-stage" class="house-stage"><canvas id="house-canvas" class="house-canvas" aria-label="我的家：點地板走過去，點工作台製作家具"></canvas></div>
@@ -159,12 +161,13 @@
       </div>
       <div id="fade" class="fade"></div>
       <div id="pause-cover" class="pause-cover" hidden>
-        <p class="pause-title">已暫停</p>
-        <button type="button" id="resume-btn" class="primary-btn">繼續</button>
-        <div class="pause-actions">
-          <button type="button" id="scroll-btn" class="link-btn">使用回城卷軸</button>
-          <button type="button" id="abandon-btn" class="link-btn danger-text">放棄探險</button>
-          <button type="button" id="game-home-btn" class="link-btn">回首頁（保留進度）</button>
+        <div class="pause-card">
+          <h2>已暫停</h2>
+          <button type="button" id="resume-btn" class="primary-btn">繼續探險</button>
+          <button type="button" id="scroll-btn" class="tool-btn">使用回城卷軸</button>
+          <button type="button" id="game-home-btn" class="tool-btn"><img class="gi" src="img/guild/i-camp.webp" alt="" width="32" height="32"><span>回遊戲首頁<small>保留進度</small></span></button>
+          <a class="tool-btn portal" href="../" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"><span>回到大廳<small>保留進度</small></span></a>
+          <button type="button" id="abandon-btn" class="tool-btn abandon"><img class="gi" src="img/guild/i-grave.webp" alt="" width="32" height="32"><span>放棄探險<small>失去一半本趟金幣</small></span></button>
         </div>
       </div>
     </div>
