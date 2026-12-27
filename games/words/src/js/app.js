@@ -10,6 +10,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2200;
@@ -17,6 +18,9 @@ const MESSAGE_MS = 2200;
 const WRONG_MS = 650;
 /** 右欄卡片的鍵盤按鍵。 */
 const RIGHT_KEYS = ['q', 'w', 'e', 'r', 't', 'y'];
+
+/** 喇叭圖示（共用套件沒有這個圖示）；純裝飾，旁邊須有文字或 aria-label。 */
+const SPEAKER = '<svg class="speaker" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16.2 8.6a5 5 0 0 1 0 6.8M18.9 5.9a8.8 8.8 0 0 1 0 12.2"/></svg>';
 
 /**
  * 依 id 取得元素。
@@ -45,7 +49,7 @@ const els = {
   statsBtn: $('stats-btn'),
   rulesBtn: $('rules-btn'),
   settingsBtn: $('settings-btn'),
-  homeBtn: $('home-btn'),
+  lobbyBtn: $('lobby-btn'),
   menuBtn: $('menu-btn'),
   gameTitle: $('game-title'),
   boardProgress: $('board-progress'),
@@ -56,6 +60,7 @@ const els = {
   lines: $('lines'),
   leftCol: $('left-col'),
   rightCol: $('right-col'),
+  boardWrap: document.querySelector('.board-wrap'),
   pauseCover: $('pause-cover'),
   resumeBtn: $('resume-btn'),
   message: $('game-message'),
@@ -63,6 +68,7 @@ const els = {
   hintCount: $('hint-count'),
   pauseBtn: $('pause-btn'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -178,7 +184,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 切換主題。 */
@@ -204,25 +210,29 @@ function speechOn() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（動態文字須先跳脫）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單。
+ * @param {{label: string, value: any, className?: string, icon?: string, sound?: boolean}[]} [options.menu] 直向選單；icon 為共用圖示名稱，sound 為喇叭圖示。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 時的回傳值。
  * @returns {Promise<any>} 選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立按鈕。
-   * @param {{label: string, value: any, className?: string}} item 設定。
+   * @param {{label: string, value: any, className?: string, icon?: string, sound?: boolean}} item 設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
+    if (item.sound) b.insertAdjacentHTML('afterbegin', `<span class="ico sound-ico">${SPEAKER}</span>`);
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -238,6 +248,10 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   els.modal.hidden = false;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   bindSpeakButtons(els.modalBody);
+  els.modalBody.scrollTop = 0;
+  // 焦點移進對話框，只用鍵盤也能接著操作。
+  const first = els.modalActions.querySelector('button.primary') || els.modal.querySelector('button');
+  if (first) first.focus({ preventScroll: true });
   return new Promise((resolve) => {
     app.modalResolve = resolve;
   });
@@ -286,7 +300,7 @@ function speakButton(en, inCard = false) {
   if (!speechOn()) return '';
   const tag = inCard ? 'span' : 'button';
   const type = inCard ? 'role="button"' : 'type="button"';
-  return `<${tag} ${type} class="speak-btn" data-speak="${esc(en)}" aria-label="唸出 ${esc(en)}">🔊</${tag}>`;
+  return `<${tag} ${type} class="speak-btn" data-speak="${esc(en)}" aria-label="唸出 ${esc(en)}">${SPEAKER}</${tag}>`;
 }
 
 /** 本次開啟後是否已顯示過靜音提示。 */
@@ -366,18 +380,18 @@ function renderHome() {
   const groups = [...new Set(CATEGORIES.map((c) => c.group))];
   for (const g of groups) {
     const section = document.createElement('section');
-    section.innerHTML = `<h2 class="group-title">${esc(g)}</h2><div class="category-grid"></div>`;
+    section.innerHTML = `<h2 class="section-title">${esc(g)}</h2><div class="category-grid"></div>`;
     const grid = section.querySelector('.category-grid');
     for (const c of CATEGORIES.filter((x) => x.group === g && x.count > 0)) {
       const ids = WORDS.filter((w) => w.categories.includes(c.id));
       const done = ids.filter((w) => book[w.id] && book[w.id].learned).length;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'category-card';
+      b.className = 'btn category-card';
       b.innerHTML = `<span class="category-icon" aria-hidden="true">${c.icon}</span>
         <span class="category-text"><span class="category-name">${esc(c.name)}</span>
         <span class="category-sub">${done} / ${ids.length}</span>
-        <span class="mini-bar"><span style="width:${ids.length ? (done / ids.length) * 100 : 0}%"></span></span></span>`;
+        <span class="progress-bar"><span style="width:${ids.length ? (done / ids.length) * 100 : 0}%"></span></span></span>`;
       b.addEventListener('click', () => chooseDifficulty(c.id));
       grid.appendChild(b);
     }
@@ -399,10 +413,10 @@ function renderHome() {
 async function chooseDifficulty(source) {
   const wait = openModal({
     title: `${sourceName(source)}：選擇難度`,
-    html: `<div class="difficulty-list">${DIFFICULTY_KEYS.map((k) => {
+    html: `<div class="difficulty-list">${DIFFICULTY_KEYS.map((k, i) => {
       const d = DIFFICULTIES[k];
-      const desc = `${d.pairs} 組 × ${d.boards} 盤${d.reverse ? '・中文配英文' : ''}`;
-      return `<button type="button" class="difficulty-btn" data-difficulty="${k}">${d.label}<small>${desc}</small></button>`;
+      const desc = `<span>${d.pairs} 組 × ${d.boards} 盤</span>${d.reverse ? '・<span>中文配英文</span>' : ''}`;
+      return `<button type="button" class="difficulty-btn" data-difficulty="${k}">${pips(i + 1)}<span>${d.label}</span><small>${desc}</small></button>`;
     }).join('')}</div>`,
     actions: [{ label: '取消', value: null }],
   });
@@ -461,6 +475,7 @@ function enterGame() {
   els.home.hidden = true;
   els.game.hidden = false;
   els.pauseCover.hidden = true;
+  els.boardWrap.inert = false;
   renderBoard();
   startTimer();
 }
@@ -484,12 +499,13 @@ function showHome() {
   renderHome();
 }
 
-/** 暫停並遮住卡片。 */
+/** 暫停、存檔並遮住卡片。 */
 function pauseGame() {
   if (!app.state || app.state.completed || app.paused) return;
   stopTimer();
   app.paused = true;
   els.pauseCover.hidden = false;
+  els.boardWrap.inert = true;
 }
 
 /** 從暫停恢復。 */
@@ -497,6 +513,7 @@ function resumeGame() {
   if (!app.paused) return;
   app.paused = false;
   els.pauseCover.hidden = true;
+  els.boardWrap.inert = false;
   startTimer();
 }
 
@@ -522,6 +539,15 @@ function isLong(text) {
 }
 
 /**
+ * 估計一個英文字的寬度（以字級為單位），用來決定卡片字級。
+ * @param {string} word 英文字。
+ * @returns {number} 約略寬度（em）。
+ */
+function widthOf(word) {
+  return [...word].reduce((sum, c) => sum + (/[mwMW]/.test(c) ? 0.92 : /[ijlftrI']/.test(c) ? 0.4 : 0.63), 0);
+}
+
+/**
  * 建立一張卡片。
  * @param {'left' | 'right'} side 欄位。
  * @param {object} w 單字。
@@ -533,7 +559,9 @@ function makeCard(side, w, showEnglish, index) {
   const b = document.createElement('button');
   b.type = 'button';
   const text = showEnglish ? w.en : w.zh;
-  b.className = `card${showEnglish ? ' en' : ' zh'}${isLong(text) ? ' long' : ''}`;
+  b.className = `word-tile${showEnglish ? ' en' : ' zh'}${isLong(text) ? ' long' : ''}`;
+  // 最寬的一個英文字決定字級，窄螢幕縮小字而不從字中間斷行。
+  if (showEnglish) b.style.setProperty('--len', Math.max(...text.split(/[\s-]+/).map(widthOf)).toFixed(2));
   b.dataset.side = side;
   b.dataset.id = w.id;
   const key = side === 'left' ? String(index + 1) : RIGHT_KEYS[index].toUpperCase();
@@ -557,6 +585,7 @@ function renderBoard() {
   els.gameTitle.textContent = `${sourceName(s.source)}・${cfg.label}`;
   els.boardProgress.textContent = `第 ${s.board + 1} / ${s.boards.length} 盤`;
   els.columnHint.textContent = cfg.reverse ? '把中文連到正確的英文' : '把英文連到正確的中文';
+  els.columns.style.setProperty('--rows', board.left.length);
   els.leftCol.innerHTML = '';
   els.rightCol.innerHTML = '';
   board.left.forEach((id, i) => els.leftCol.appendChild(makeCard('left', wordById.get(id), !cfg.reverse, i)));
@@ -568,7 +597,7 @@ function renderBoard() {
 function renderState() {
   const s = app.state;
   if (!s) return;
-  els.columns.querySelectorAll('.card').forEach((c) => {
+  els.columns.querySelectorAll('.word-tile').forEach((c) => {
     const id = c.dataset.id;
     const matched = isMatched(s, id);
     c.classList.toggle('matched', matched);
@@ -600,7 +629,9 @@ function drawLines() {
     const y1 = ra.top + ra.height / 2 - box.top;
     const x2 = rb.left - box.left;
     const y2 = rb.top + rb.height / 2 - box.top;
-    html += `<line class="line${s.results[id] === 'hint' ? ' hint' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    // 黃色繩子與兩端的圓扣（和主圖相同）；深色外框讓線在淺色背景上也清楚，提示的線為虛線。
+    const at = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+    html += `<g class="line${s.results[id] === 'hint' ? ' hint' : ''}"><line class="edge" ${at}/><line class="rope" ${at}/><circle cx="${x1}" cy="${y1}" r="6"/><circle cx="${x2}" cy="${y2}" r="6"/></g>`;
   }
   els.lines.innerHTML = html;
 }
@@ -707,7 +738,8 @@ async function finishRound() {
   const missed = all.filter((id) => s.results[id]);
   const choice = await openModal({
     title: '完成！',
-    html: `${newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : ''}${rewardHtml(reward)}
+    className: 'win',
+    html: `${winHead(newRecord ? [`${uiIcon('trophy')}新紀錄`] : [])}${rewardHtml(reward)}
       <dl class="result-list">
         <dt>分類</dt><dd>${esc(sourceName(s.source))}</dd>
         <dt>難度</dt><dd>${DIFFICULTIES[s.difficulty].label}</dd>
@@ -716,7 +748,7 @@ async function finishRound() {
         <dt>錯誤次數</dt><dd>${s.mistakes}</dd>
         <dt>已用提示</dt><dd>${s.hintsUsed} / ${DIFFICULTIES[s.difficulty].hints}</dd>
       </dl>
-      ${missed.length ? `<p style="margin-top:14px;font-weight:700">需要複習的單字（${missed.length}）</p><div class="word-cards">${missed.map((id) => wordCardHtml(wordById.get(id), s.results[id] === 'wrong' ? '答錯' : '提示')).join('')}</div>` : '<p style="margin-top:14px">全部一次答對，太厲害了！</p>'}`,
+      ${missed.length ? `<p class="section-note">需要複習的單字（${missed.length}）</p><div class="word-cards">${missed.map((id) => wordCardHtml(wordById.get(id), s.results[id] === 'wrong' ? '答錯' : '提示')).join('')}</div>` : '<p class="section-note">全部一次答對，太厲害了！</p>'}`,
     actions: [
       { label: '回首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
@@ -734,11 +766,11 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '重開本局（換新題目）', value: 'restart' },
-      { label: '單字本', value: 'book' },
-      { label: `發音按鈕：${app.settings.speech ? '開' : '關'}`, value: 'speech' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '回首頁', value: 'home' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: '單字本', value: 'book', icon: 'book' },
+      { label: `發音按鈕：${app.settings.speech ? '開' : '關'}`, value: 'speech', sound: true },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '回遊戲首頁', value: 'home', icon: 'cards' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -766,8 +798,8 @@ async function openBook(tab = 'learned') {
   const options = CATEGORIES.filter((c) => c.count > 0).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   const wait = openModal({
     title: `單字本（已學會 ${learned} / ${WORDS.length}）`,
-    html: `<div class="tabs"><button type="button" data-tab="learned">已學會</button><button type="button" data-tab="review">待複習</button></div>
-      <div class="book-tools"><input id="book-search" type="search" placeholder="搜尋英文或中文" autocomplete="off"><select id="book-cat"><option value="">全部分類</option>${options}</select></div>
+    html: `<div class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-tab="learned">已學會</button><button type="button" class="tab" role="tab" data-tab="review">待複習</button></div>
+      <div class="book-tools"><input id="book-search" class="field" type="search" placeholder="搜尋英文或中文" aria-label="搜尋英文或中文" autocomplete="off"><select id="book-cat" class="field" aria-label="分類"><option value="">全部分類</option>${options}</select></div>
       <div id="book-list" class="book-list"></div>`,
     actions: [{ label: '關閉', value: null, className: 'primary' }],
   });
@@ -777,7 +809,7 @@ async function openBook(tab = 'learned') {
   let current = tab;
   /** 依分頁、分類與搜尋字串重繪清單。 */
   const render = () => {
-    els.modalBody.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === current));
+    els.modalBody.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === current)));
     const q = search.value.trim().toLowerCase();
     const rows = WORDS.filter((w) => {
       const b = book[w.id];
@@ -787,7 +819,7 @@ async function openBook(tab = 'learned') {
     });
     list.innerHTML = rows.length
       ? rows.slice(0, 300).map((w) => `<button type="button" class="book-row" data-id="${w.id}"><b>${esc(w.en)}</b><span>${esc(w.zh)}</span></button>`).join('')
-      : `<p style="color:var(--text-muted)">${current === 'learned' ? '還沒有學會的單字，去玩一局吧！' : '目前沒有待複習的單字。'}</p>`;
+      : emptyState(current === 'learned' ? '還沒有學會的單字，去玩一局吧！' : '目前沒有待複習的單字。');
     list.querySelectorAll('.book-row').forEach((r) => r.addEventListener('click', () => closeModal({ word: r.dataset.id, tab: current })));
   };
   els.modalBody.querySelectorAll('[data-tab]').forEach((b) =>
@@ -816,7 +848,7 @@ async function openStats() {
   const choice = await openModal({
     title: '統計',
     html: `<table class="stats-table"><thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>無提示</th></tr></thead><tbody>${rows}</tbody></table>
-      <p style="margin-top:10px;font-size:13px">統計只存在這台裝置；單字學習進度請看單字本。</p>`,
+      <p class="fine">統計只存在這台裝置；單字學習進度請看單字本。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -833,7 +865,7 @@ function openRules() {
   openModal({
     title: '玩法',
     html: `<p>點一張左邊的卡片，再點右邊意思相同的卡片，就能連成一條線。先點右邊也可以。</p>
-      <p>每一盤全部配對完成後會顯示單字卡，可以看例句、聽發音（🔊）。一局共 5 盤。</p>
+      <p>每一盤全部配對完成後會顯示單字卡，可以看例句、聽發音（${SPEAKER}）。一局共 5 盤。</p>
       <p>簡單到困難是英文配中文；專家反過來，是中文配英文。</p>
       <p>答錯或使用提示的單字會放進「待複習」，之後一次答對就會移出；首頁的「待複習」可以專門練習它們。</p>
       <p>發音使用手機內建的英文語音，離線時能否發音取決於手機是否內建英文語音；可以在「設定」關閉。</p>
@@ -872,12 +904,12 @@ async function openSettings() {
   const choice = await openModal({
     title: '設定',
     menu: [
-      { label: `發音按鈕：${app.settings.speech ? '開' : '關'}${speechAvailable() ? '' : '（此裝置沒有英文語音）'}`, value: 'speech' },
+      { label: `發音按鈕：${app.settings.speech ? '開' : '關'}${speechAvailable() ? '' : '（此裝置沒有英文語音）'}`, value: 'speech', sound: true },
       ...(speechAvailable() ? [
-        { label: `發音語音：${app.settings.voice ? currentVoiceName() : `自動（${currentVoiceName()}）`}`, value: 'voice' },
-        { label: `語速：${app.settings.rate === 'slow' ? '慢速' : '正常'}`, value: 'rate' },
+        { label: `發音語音：${app.settings.voice ? currentVoiceName() : `自動（${currentVoiceName()}）`}`, value: 'voice', sound: true },
+        { label: `語速：${app.settings.rate === 'slow' ? '慢速' : '正常'}`, value: 'rate', icon: 'clock' },
       ] : []),
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
     ],
     actions: [{ label: '關閉', value: null, className: 'primary' }],
   });
@@ -907,6 +939,8 @@ async function openSettings() {
 function onKeyDown(e) {
   if (!els.modal.hidden) {
     if (e.key === 'Escape') closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
+    // 按住 Enter 不放時，不會連帶按下剛出現的對話框按鈕。
+    else if (e.key === 'Enter' && e.repeat) e.preventDefault();
     return;
   }
   if (app.screen !== 'game' || !app.state) return;
@@ -1014,7 +1048,7 @@ async function setupServiceWorker() {
 
 // ---------- 初始化 ----------
 
-/** 與遊戲大廳同網域時顯示返回大廳的連結。 */
+/** 設定左上角「回到大廳」的網址：大廳記下的路徑，沒有時為上一層。 */
 function setupPortalLink() {
   let path = null;
   try {
@@ -1024,7 +1058,7 @@ function setupPortalLink() {
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
   els.portalLink.href = path;
-  els.portalLink.hidden = false;
+  els.lobbyBtn.href = path;
 }
 
 /**
@@ -1054,7 +1088,8 @@ function bindEvents() {
   els.statsBtn.addEventListener('click', openStats);
   els.rulesBtn.addEventListener('click', openRules);
   els.settingsBtn.addEventListener('click', openSettings);
-  els.homeBtn.addEventListener('click', goHome);
+  // 遊戲中直接回大廳：先暫停並存檔，大廳的「接著玩」可以接回來。
+  els.lobbyBtn.addEventListener('click', pauseGame);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.hintBtn.addEventListener('click', onHint);
   els.pauseBtn.addEventListener('click', pauseGame);

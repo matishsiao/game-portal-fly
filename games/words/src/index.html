@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>英文單字連線</title>
   <meta name="description" content="可離線遊玩的英文單字配對連線">
-  <meta name="theme-color" content="#3aa7e0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#102230" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#6fe3f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f2a38" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="單字連線">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -24,17 +25,13 @@
 
   <main id="home" class="screen home">
     <header class="hero">
-      <div class="hero-deco" aria-hidden="true">
-        <span style="left:58%;top:12%;font-size:30px">A</span>
-        <span style="left:76%;top:6%;font-size:22px">b</span>
-        <span style="left:88%;top:40%;font-size:26px">Z</span>
-        <span style="left:70%;top:58%;font-size:20px">✈</span>
-        <span style="left:84%;top:74%;font-size:18px">q</span>
-      </div>
+      <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
+      <svg class="hero-art hero-word" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g transform="translate(1158 612) scale(0.8)"><circle cx="0" cy="0" r="23"/><path d="M23-23V23"/><circle cx="65" cy="0" r="23"/><path d="M42-23V50"/><circle cx="130" cy="0" r="23"/><path d="M107-23V50"/><path d="M174-52V23"/><path d="M196 1H242A23 23 0 1 0 234 18"/></g></svg>
       <div class="hero-title">
         <h1>英文單字連線</h1>
-        <p class="hero-sub">旅行與生活單字・配對學習</p>
+        <p class="hero-sub"><span>旅行與生活單字・</span><span>配對學習</span></p>
       </div>
+      <a id="portal-link" class="icon-btn lobby-btn" href="../" aria-label="回到大廳" title="回到大廳"><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <button type="button" id="theme-btn" class="icon-btn" aria-label="切換主題"></button>
     </header>
 
@@ -42,60 +39,65 @@
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續遊戲</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="ico" src="img/ui/play.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">繼續遊戲</span>
+      <span id="continue-detail" class="continue-detail"></span></span>
     </button>
 
-    <section class="progress-card">
+    <section class="card progress-card">
       <div>
         <p class="progress-label">已學會</p>
         <p class="progress-value"><span id="learned-count">0</span><small> / <span id="total-count">0</span></small></p>
       </div>
       <div class="quick">
-        <button type="button" id="mix-btn" class="quick-btn"><span aria-hidden="true">🎲</span>綜合</button>
-        <button type="button" id="review-btn" class="quick-btn"><span aria-hidden="true">🔁</span>待複習<span id="review-count" class="quick-badge">0</span></button>
+        <button type="button" id="mix-btn" class="btn quick-btn"><img class="ico" src="img/ui/mix.webp" alt="" width="96" height="96" draggable="false">綜合</button>
+        <button type="button" id="review-btn" class="btn quick-btn"><img class="ico" src="img/ui/restart.webp" alt="" width="96" height="96" draggable="false">待複習<span id="review-count" class="quick-badge">0</span></button>
       </div>
     </section>
 
     <div id="category-groups" class="category-groups"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="book-btn" class="link-btn">單字本</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="settings-btn" class="link-btn">設定</button>
+      <button type="button" id="book-btn" class="link-btn"><img class="ico" src="img/ui/book.webp" alt="" width="96" height="96" draggable="false">單字本</button>
+      <button type="button" id="stats-btn" class="link-btn"><img class="ico" src="img/ui/stats.webp" alt="" width="96" height="96" draggable="false">統計</button>
+      <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
+      <button type="button" id="settings-btn" class="link-btn"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false">設定</button>
     </nav>
   </main>
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a id="lobby-btn" class="bar-btn" href="../" aria-label="回到大廳"><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="game-info">
         <span id="game-title" class="game-title"></span>
-        <span class="info-line"><span id="board-progress"></span><span class="dot">·</span><span id="timer">00:00</span><span class="dot">·</span><span id="mistakes">錯誤 0</span></span>
+        <span class="info-line"><span id="board-progress"></span><span class="dot" aria-hidden="true">·</span><span id="timer" aria-label="耗時">00:00</span><span class="dot" aria-hidden="true">·</span><span id="mistakes">錯誤 0</span></span>
       </div>
-      <button type="button" id="menu-btn" class="bar-btn">選單</button>
+      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false"></button>
     </header>
 
-    <div class="board-wrap">
-      <p id="column-hint" class="column-hint"></p>
-      <div id="columns" class="columns">
-        <svg id="lines" class="lines" aria-hidden="true"></svg>
-        <div id="left-col" class="col left"></div>
-        <div id="right-col" class="col right"></div>
+    <div class="play-area split">
+      <div class="board-area">
+        <div class="board-wrap">
+          <p id="column-hint" class="column-hint"></p>
+          <div id="columns" class="columns">
+            <svg id="lines" class="lines" aria-hidden="true"></svg>
+            <div id="left-col" class="col left"></div>
+            <div id="right-col" class="col right"></div>
+          </div>
+        </div>
+        <div id="pause-cover" class="pause-cover" hidden>
+          <img class="pause-art" src="img/rest.webp" alt="" width="336" height="336">
+          <p>已暫停</p>
+          <button type="button" id="resume-btn" class="primary-btn">繼續</button>
+        </div>
       </div>
-      <div id="pause-cover" class="pause-cover" hidden>
-        <p>已暫停</p>
-        <button type="button" id="resume-btn" class="primary-btn">繼續</button>
-      </div>
-    </div>
 
-    <div class="controls">
-      <p id="game-message" class="game-message" aria-live="polite"></p>
-      <div class="tools">
-        <button type="button" id="hint-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">💡</span>提示<span id="hint-count" class="tool-badge">0</span></button>
-        <button type="button" id="pause-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⏸</span>暫停</button>
+      <div class="controls">
+        <p id="game-message" class="game-message" aria-live="polite"></p>
+        <div class="tools">
+          <button type="button" id="hint-btn" class="tool-btn"><img class="tool-icon" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">提示<span id="hint-count" class="tool-badge">0</span></button>
+          <button type="button" id="pause-btn" class="tool-btn"><img class="tool-icon" src="img/ui/pause.webp" alt="" width="96" height="96" draggable="false">暫停</button>
+        </div>
       </div>
     </div>
   </main>

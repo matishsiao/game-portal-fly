@@ -11,13 +11,27 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2200;
 /** 拼錯時錯誤字母標紅後退回的時間（毫秒）。 */
 const WRONG_MS = 800;
+/** 答案空格的最小與最大寬度（平板與桌面較大）、間距（CSS px）。 */
+const SLOT_MIN = 32;
+const SLOT_MAX = 44;
+const SLOT_MAX_LARGE = 56;
+const SLOT_GAP = 5;
+/** 作答區左右內距合計（CSS px），與 style.css 的 .board-wrap 相同。 */
+const BOARD_PAD = 12;
+/** 字母方塊的最小寬度與間距（CSS px）。 */
+const TILE_MIN = 44;
+const TILE_GAP = 6;
 /** 拼對後自動發音的延遲（毫秒），讓完成效果先出現。 */
 const AUTO_SPEAK_DELAY_MS = 250;
+
+/** 喇叭圖示（共用套件沒有這個圖示）；純裝飾，旁邊須有文字或 aria-label。 */
+const SPEAKER = '<svg class="speaker" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16.2 8.6a5 5 0 0 1 0 6.8M18.9 5.9a8.8 8.8 0 0 1 0 12.2"/></svg>';
 
 /**
  * 依 id 取得元素。
@@ -45,7 +59,7 @@ const els = {
   statsBtn: $('stats-btn'),
   rulesBtn: $('rules-btn'),
   settingsBtn: $('settings-btn'),
-  homeBtn: $('home-btn'),
+  lobbyBtn: $('lobby-btn'),
   menuBtn: $('menu-btn'),
   gameTitle: $('game-title'),
   wordProgress: $('word-progress'),
@@ -58,6 +72,7 @@ const els = {
   slots: $('slots'),
   tiles: $('tiles'),
   solvedCard: $('solved-card'),
+  boardWrap: document.querySelector('.board-wrap'),
   pauseCover: $('pause-cover'),
   resumeBtn: $('resume-btn'),
   message: $('game-message'),
@@ -69,6 +84,7 @@ const els = {
   pauseBtn: $('pause-btn'),
   nextBtn: $('next-btn'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -192,7 +208,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 切換主題。 */
@@ -219,7 +235,7 @@ function speechOn() {
  */
 function speakButton(text, label = `唸出 ${text}`) {
   if (!speechOn()) return '';
-  return `<button type="button" class="speak-btn" data-speak="${esc(text)}" aria-label="${esc(label)}">🔊</button>`;
+  return `<button type="button" class="speak-btn" data-speak="${esc(text)}" aria-label="${esc(label)}">${SPEAKER}</button>`;
 }
 
 /** 本次開啟後是否已顯示過靜音提示。 */
@@ -292,25 +308,29 @@ function wordCardHtml(w, mark = '') {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（動態文字須先跳脫）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單。
+ * @param {{label: string, value: any, className?: string, icon?: string, sound?: boolean}[]} [options.menu] 直向選單；icon 為共用圖示名稱，sound 為喇叭圖示。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 時的回傳值。
  * @returns {Promise<any>} 選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立按鈕。
-   * @param {{label: string, value: any, className?: string}} item 設定。
+   * @param {{label: string, value: any, className?: string, icon?: string, sound?: boolean}} item 設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.innerHTML = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
+    if (item.sound) b.insertAdjacentHTML('afterbegin', `<span class="ico sound-ico">${SPEAKER}</span>`);
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -326,6 +346,10 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   els.modal.hidden = false;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   bindSpeakButtons(els.modalBody);
+  els.modalBody.scrollTop = 0;
+  // 焦點移進對話框，只用鍵盤也能接著操作。
+  const first = els.modalActions.querySelector('button.primary') || els.modal.querySelector('button');
+  if (first) first.focus({ preventScroll: true });
   return new Promise((resolve) => {
     app.modalResolve = resolve;
   });
@@ -380,13 +404,14 @@ function renderHome() {
     const done = ws.filter((w) => book[w.id] && book[w.id].learned).length;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'level-card';
+    b.className = 'btn level-card';
     b.dataset.level = String(lv);
     b.disabled = ws.length === 0;
-    b.innerHTML = `<span class="level-num">Level ${lv}</span>
-      <span class="level-desc">${esc(LEVEL_DESC[lv])}・推薦${DIFFICULTIES[RECOMMENDED[lv]].label}</span>
+    b.innerHTML = `<span class="level-tile" aria-hidden="true">${lv}</span>
+      <span class="level-num">Level ${lv}</span>
       <span class="level-sub">${done} / ${ws.length}</span>
-      <span class="mini-bar"><span style="width:${ws.length ? (done / ws.length) * 100 : 0}%"></span></span>`;
+      <span class="level-desc">${esc(LEVEL_DESC[lv])}・推薦${DIFFICULTIES[RECOMMENDED[lv]].label}</span>
+      <span class="progress-bar"><span style="width:${ws.length ? (done / ws.length) * 100 : 0}%"></span></span>`;
     b.addEventListener('click', () => chooseDifficulty(lv));
     els.levelGrid.appendChild(b);
   }
@@ -411,7 +436,7 @@ async function chooseDifficulty(range) {
     html: `<div class="difficulty-list">${keys.map((k) => {
       const d = DIFFICULTIES[k];
       const parts = [d.firstLetter ? '首字母已填好' : '', d.decoys ? `多 ${d.decoys} 個干擾字母` : '沒有干擾字母', `提示 ${d.hints} 次`].filter(Boolean);
-      return `<button type="button" class="difficulty-btn${k === recommended ? ' recommended' : ''}" data-difficulty="${k}">${d.label}${k === recommended ? '<em>推薦</em>' : ''}<small>${parts.join('・')}</small></button>`;
+      return `<button type="button" class="difficulty-btn${k === recommended ? ' recommended' : ''}" data-difficulty="${k}">${pips(DIFFICULTY_KEYS.indexOf(k) + 1)}<span>${d.label}</span>${k === recommended ? '<em>推薦</em>' : ''}<small>${parts.map((part) => `<span>${part}</span>`).join('・')}</small></button>`;
     }).join('')}</div>`,
     actions: [{ label: '取消', value: null }],
   });
@@ -471,6 +496,7 @@ function enterGame() {
   els.home.hidden = true;
   els.game.hidden = false;
   els.pauseCover.hidden = true;
+  els.boardWrap.inert = false;
   renderGame();
   startTimer();
 }
@@ -495,12 +521,13 @@ function showHome() {
   renderHome();
 }
 
-/** 暫停並遮住題目與字母。 */
+/** 暫停、存檔並遮住題目與字母。 */
 function pauseGame() {
   if (!app.state || app.state.completed || app.paused) return;
   stopTimer();
   app.paused = true;
   els.pauseCover.hidden = false;
+  els.boardWrap.inert = true;
 }
 
 /** 從暫停恢復。 */
@@ -508,6 +535,7 @@ function resumeGame() {
   if (!app.paused) return;
   app.paused = false;
   els.pauseCover.hidden = true;
+  els.boardWrap.inert = false;
   startTimer();
 }
 
@@ -590,12 +618,17 @@ function renderSlots() {
     const letter = ghost || (t === null ? '' : tiles[t]);
     const cls = ['slot', t === null && !ghost ? 'empty' : 'filled', s.locks[p] ? 'locked' : '', s.hinted[p] ? 'hinted' : '', ghost ? 'wrong' : '', s.solved ? 'solved' : ''].filter(Boolean).join(' ');
     const label = ghost ? `第 ${p + 1} 個字母 ${letter} 錯誤` : letter ? `第 ${p + 1} 個字母 ${letter}${s.locks[p] ? '（已確定）' : '，點一下退回'}` : `第 ${p + 1} 個空格`;
-    parts.push(`<button type="button" class="${cls}" data-slot="${p}" aria-label="${label}">${esc(letter.toUpperCase())}${ghost ? '<i aria-hidden="true">✕</i>' : ''}${s.hinted[p] ? '<i class="hint-mark" aria-hidden="true">💡</i>' : ''}</button>`);
+    parts.push(`<button type="button" class="${cls}" data-slot="${p}" aria-label="${label}">${esc(letter.toUpperCase())}${ghost ? '<i aria-hidden="true">✕</i>' : ''}${s.hinted[p] ? `<i class="hint-mark" aria-hidden="true">${uiIcon('hint', '')}</i>` : s.locks[p] && !s.solved ? '<i aria-hidden="true">✓</i>' : ''}</button>`);
   }
   els.slots.innerHTML = parts.join('');
-  els.slots.classList.toggle('long', pos > 10);
-  // 超過 10 個字母時平均分成兩行（每格約 33 px 含間距），避免第二行只剩一兩格。
-  els.slots.style.maxWidth = pos > 10 ? `${Math.ceil(w.en.length / 2) * 33}px` : '';
+  // 依可用寬度決定每行幾格（每格 32～44 px，間距 5 px），一行放不下時平均分行，避免最後一行只剩一兩格。
+  const width = els.boardWrap.clientWidth - BOARD_PAD;
+  const rows = Math.ceil(w.en.length / Math.floor((width + SLOT_GAP) / (SLOT_MIN + SLOT_GAP)));
+  const perRow = Math.ceil(w.en.length / rows);
+  const max = window.innerWidth >= 600 && window.innerHeight >= 600 ? SLOT_MAX_LARGE : SLOT_MAX;
+  const size = Math.min(max, Math.floor((width + SLOT_GAP) / perRow) - SLOT_GAP);
+  els.slots.style.setProperty('--slot', `${size}px`);
+  els.slots.style.maxWidth = `${perRow * (size + SLOT_GAP)}px`;
   els.slots.classList.toggle('done', s.solved);
 }
 
@@ -604,8 +637,9 @@ function renderTiles() {
   const s = app.state;
   const used = usedTiles(s);
   const tiles = currentItem(s).tiles;
-  // 每行最多 7 塊，方塊少時置中排列。
-  els.tiles.style.gridTemplateColumns = `repeat(${Math.min(7, Math.ceil(tiles.length / Math.ceil(tiles.length / 7)))}, minmax(0, 46px))`;
+  // 每行最多 7 塊（很窄的手機 6 塊，讓每塊至少 44 px 寬），方塊少時置中排列。
+  const max = els.boardWrap.clientWidth - BOARD_PAD >= 7 * TILE_MIN + 6 * TILE_GAP ? 7 : 6;
+  els.tiles.style.gridTemplateColumns = `repeat(${Math.ceil(tiles.length / Math.ceil(tiles.length / max))}, minmax(0, var(--tile-max, 52px)))`;
   els.tiles.innerHTML = tiles.map((ch, i) => (used.has(i)
     ? `<span class="tile used" aria-hidden="true"></span>`
     : `<button type="button" class="tile" data-tile="${i}" aria-label="字母 ${ch}">${ch.toUpperCase()}</button>`)).join('');
@@ -762,7 +796,8 @@ async function finishRound() {
   const missed = s.items.map((it) => it.id).filter((id) => s.flags[id] && (s.flags[id].wrong || s.flags[id].hint));
   const choice = await openModal({
     title: '完成！',
-    html: `${newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : ''}${rewardHtml(reward)}
+    className: 'win',
+    html: `${winHead(newRecord ? [`${uiIcon('trophy')}新紀錄`] : [])}${rewardHtml(reward)}
       <dl class="result-list">
         <dt>範圍</dt><dd>${esc(rangeName(s.range))}</dd>
         <dt>難度</dt><dd>${DIFFICULTIES[s.difficulty].label}</dd>
@@ -790,10 +825,10 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '重開本局（換新題目）', value: 'restart' },
-      { label: '單字本', value: 'book' },
-      { label: '設定', value: 'settings' },
-      { label: '回首頁', value: 'home' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: '單字本', value: 'book', icon: 'book' },
+      { label: '設定', value: 'settings', icon: 'menu' },
+      { label: '回遊戲首頁', value: 'home', icon: 'puzzle' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -817,8 +852,8 @@ async function openBook(tab = 'learned') {
   const wait = openModal({
     title: `單字本（已學會 ${learned} / ${WORDS.length}）`,
     html: `<div class="book-levels">${levels}</div>
-      <div class="tabs"><button type="button" data-tab="learned">已學會</button><button type="button" data-tab="review">待複習</button></div>
-      <div class="book-tools"><input id="book-search" type="search" placeholder="搜尋英文或中文" autocomplete="off"><select id="book-level"><option value="">全部 Level</option>${LEVELS.map((lv) => `<option value="${lv}">Level ${lv}</option>`).join('')}</select></div>
+      <div class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-tab="learned">已學會</button><button type="button" class="tab" role="tab" data-tab="review">待複習</button></div>
+      <div class="book-tools"><input id="book-search" class="field" type="search" placeholder="搜尋英文或中文" aria-label="搜尋英文或中文" autocomplete="off"><select id="book-level" class="field" aria-label="Level"><option value="">全部 Level</option>${LEVELS.map((lv) => `<option value="${lv}">Level ${lv}</option>`).join('')}</select></div>
       <div id="book-list" class="book-list"></div>`,
     actions: [{ label: '關閉', value: null, className: 'primary' }],
   });
@@ -828,7 +863,7 @@ async function openBook(tab = 'learned') {
   let current = tab;
   /** 依分頁、Level 與搜尋字串重繪清單。 */
   const render = () => {
-    els.modalBody.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === current));
+    els.modalBody.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === current)));
     const q = search.value.trim().toLowerCase();
     const rows = WORDS.filter((w) => {
       const b = book[w.id];
@@ -838,7 +873,7 @@ async function openBook(tab = 'learned') {
     });
     list.innerHTML = rows.length
       ? rows.slice(0, 300).map((w) => `<button type="button" class="book-row" data-id="${esc(w.id)}"><b>${esc(w.en)}</b><span>${esc(w.zh)}</span></button>`).join('')
-      : `<p class="muted">${current === 'learned' ? '還沒有學會的單字，去玩一局吧！' : '目前沒有待複習的單字。'}</p>`;
+      : emptyState(current === 'learned' ? '還沒有學會的單字，去玩一局吧！' : '目前沒有待複習的單字。');
     list.querySelectorAll('.book-row').forEach((r) => r.addEventListener('click', () => closeModal({ word: r.dataset.id, tab: current })));
   };
   els.modalBody.querySelectorAll('[data-tab]').forEach((b) =>
@@ -867,7 +902,7 @@ async function openStats() {
   const choice = await openModal({
     title: '統計',
     html: `<table class="stats-table"><thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>無提示</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="muted small">統計只存在這台裝置；單字學習進度請看單字本。</p>`,
+      <p class="fine">統計只存在這台裝置；單字學習進度請看單字本。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -886,11 +921,11 @@ function openRules() {
     html: `<p>看中文意思與例句，點下方的字母方塊，把英文單字拼進空格。一局 10 個單字。</p>
       <p>點已經填入的字母可以退回；也可以用「退格」「清除」。</p>
       <p>空格填滿時自動判定：拼錯時，位置正確的字母會變綠留下，錯的字母退回；拼出中文意思相同的其他單字也算對。</p>
-      <p>🔊 可以聽單字怎麼唸（不算提示）；拼對時也會自動唸一次（可在設定關閉）。發音使用手機內建的英文語音，離線時能否發音取決於手機是否內建英文語音。</p>
-      <p>簡單：首字母已填好。困難與專家：多了不屬於這個字的干擾字母。💡 提示會填入下一個正確的字母。</p>
+      <p>${SPEAKER} 可以聽單字怎麼唸（不算提示）；拼對時也會自動唸一次（可在設定關閉）。發音使用手機內建的英文語音，離線時能否發音取決於手機是否內建英文語音。</p>
+      <p>簡單：首字母已填好。困難與專家：多了不屬於這個字的干擾字母。${uiIcon('hint', 'inline-ico')} 提示會填入下一個正確的字母。</p>
       <p>拼錯或用了提示的單字會放進「待複習」，之後一次拼對就會移出。</p>
       <p>鍵盤：直接打字母、Backspace 退格、Delete 清除、Enter 下一個、S 唸單字、H 提示、P 暫停。</p>
-      <p class="muted small">單字清單：大考中心「高中英文參考詞彙表」（111 學年度起適用），著作權屬財團法人大學入學考試中心基金會，僅供非營利使用。中文意思與例句為本遊戲自行撰寫。</p>`,
+      <p class="fine">單字清單：大考中心「高中英文參考詞彙表」（111 學年度起適用），著作權屬財團法人大學入學考試中心基金會，僅供非營利使用。中文意思與例句為本遊戲自行撰寫。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
   });
 }
@@ -926,13 +961,13 @@ async function openSettings() {
   const choice = await openModal({
     title: '設定',
     menu: [
-      { label: `發音：${app.settings.speech ? '開' : '關'}${has ? '' : '（此裝置沒有英文語音）'}`, value: 'speech' },
+      { label: `發音：${app.settings.speech ? '開' : '關'}${has ? '' : '（此裝置沒有英文語音）'}`, value: 'speech', sound: true },
       ...(has && app.settings.speech ? [
-        { label: `拼對後自動發音：${app.settings.autoSpeak ? '開' : '關'}`, value: 'auto' },
-        { label: esc(`發音語音：${app.settings.voice ? currentVoiceName() : `自動（${currentVoiceName()}）`}`), value: 'voice' },
-        { label: `語速：${app.settings.rate === 'slow' ? '慢速' : '正常'}`, value: 'rate' },
+        { label: `拼對後自動發音：${app.settings.autoSpeak ? '開' : '關'}`, value: 'auto', icon: 'check' },
+        { label: esc(`發音語音：${app.settings.voice ? currentVoiceName() : `自動（${currentVoiceName()}）`}`), value: 'voice', sound: true },
+        { label: `語速：${app.settings.rate === 'slow' ? '慢速' : '正常'}`, value: 'rate', icon: 'clock' },
       ] : []),
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
     ],
     actions: [{ label: '關閉', value: null, className: 'primary' }],
   });
@@ -966,6 +1001,8 @@ async function openSettings() {
 function onKeyDown(e) {
   if (!els.modal.hidden) {
     if (e.key === 'Escape') closeModal(JSON.parse(els.modal.dataset.dismiss || 'null'));
+    // 按住 Enter 不放時，不會連帶按下剛出現的對話框按鈕。
+    else if (e.key === 'Enter' && e.repeat) e.preventDefault();
     return;
   }
   if (app.screen !== 'game' || !app.state) return;
@@ -1115,7 +1152,7 @@ async function setupServiceWorker() {
 
 // ---------- 初始化 ----------
 
-/** 與遊戲大廳同網域時顯示返回大廳的連結。 */
+/** 設定左上角「回到大廳」的網址：大廳記下的路徑，沒有時為上一層。 */
 function setupPortalLink() {
   let path = null;
   try {
@@ -1125,7 +1162,7 @@ function setupPortalLink() {
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
   els.portalLink.href = path;
-  els.portalLink.hidden = false;
+  els.lobbyBtn.href = path;
 }
 
 /**
@@ -1154,7 +1191,8 @@ function bindEvents() {
   els.statsBtn.addEventListener('click', openStats);
   els.rulesBtn.addEventListener('click', openRules);
   els.settingsBtn.addEventListener('click', openSettings);
-  els.homeBtn.addEventListener('click', goHome);
+  // 遊戲中直接回大廳：先暫停並存檔，大廳的「接著玩」可以接回來。
+  els.lobbyBtn.addEventListener('click', pauseGame);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.backBtn.addEventListener('click', onBackspace);
   els.clearBtn.addEventListener('click', onClear);
@@ -1187,6 +1225,13 @@ function bindEvents() {
       persist();
     } else if (app.screen === 'home' && WORDS.length) {
       renderHome();
+    }
+  });
+  // 旋轉螢幕或改變視窗大小時，重新決定每行的格數。
+  window.addEventListener('resize', () => {
+    if (app.screen === 'game' && app.state) {
+      renderSlots();
+      renderTiles();
     }
   });
   window.addEventListener('pagehide', persist);
