@@ -45,7 +45,7 @@ src/data/source.json              資料來源、版本與授權資訊
 
 ```
 src/
-  index.html, css/style.css, manifest.webmanifest, icons/, data/
+  index.html, css/style.css, css/ui.css、js/ui.js、img/ui/（共用介面套件的複本，不得直接修改）, img/, manifest.webmanifest, icons/, data/
   sw.js                 Service Worker 樣板（版本與資源清單由 build 填入）
   js/app.js             畫面、盤面與字庫、成語卡、成語本、資料來源、計時、出題排程、離線狀態
   js/game.js            遊戲規則（純邏輯）：填字、替換、清除、復原、提示、作答結果、存檔驗證

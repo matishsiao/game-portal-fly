@@ -18,9 +18,11 @@ game-portal/
 ├── src/                 大廳原始碼（portal.js 的 GAMES 為大廳遊戲清單；img/ 由 scripts/make-art.mjs 產生）
 ├── design/              大廳設計圖原稿（不隨網站散布）
 ├── scripts/             大廳建置、組合（assemble.mjs 的 GAMES 為組合清單）、預覽、圖示
+├── shared/ui/           共用介面套件正本（ui.css、ui.js、圖示），由 scripts/sync-ui.mjs 複製到各遊戲
 ├── tests/               共用模組 src/playlog.js、src/learnReward.js、src/updater.js 的測試（含各遊戲複本一致性、亂猜與重開模擬、瀏覽器更新測試）
 ├── games/
 │   ├── spec.md          共用規格
+│   ├── ui-guide.md      遊戲介面翻新指南
 │   └── <目錄>/          每個遊戲是獨立專案：src/、scripts/、tests/、package.json、README.md、規格
 └── site/、dist/         建置產物（不進版本控制）
 ```
@@ -62,7 +64,7 @@ game-portal/
 - 從大廳複製共用模組 `src/updater.js` 到 `src/js/updater.js`（不得修改複本），註冊 Service Worker 後呼叫 `watchUpdates()`，由它檢查新版並顯示更新橫幅，詳見 `games/spec.md`「Service Worker」。
 - **學習遊戲**才寫入共用的 `games.rewards`（第一次作答答對率達標才給第一次過關、第一次全對與每日入場卷）：從大廳複製共用模組 `src/learnReward.js` 到 `src/js/learnReward.js`（不得修改複本），在 `game.js` 加上 `firstTryScore()` 與 `triesOf()`，照抄現有學習遊戲（例如 `games/idiom/`）`storage.js` 的 `recordComplete()`，加上測試並在 `tests/guess.mjs` 加上亂猜機器人、在 `tests/rounds.mjs` 加上作答函式；益智遊戲不寫入。詳見 `games/spec.md`「跨遊戲獎勵紀錄」。
 - `sw.js` 須支援 `CHECK_CACHE`（回覆 `{ ok, missing, version, label }`）與 `SKIP_WAITING`；`build.mjs` 負責填入版本號、版本標籤與預先快取清單。
-- 外觀採用「豐富色調」：選定兩色漸層的遊戲主色，做法參考現有遊戲 `src/css/style.css` 末尾的段落。
+- 外觀採用共用介面套件：執行 `npm run sync:ui -- <目錄>` 取得 `src/css/ui.css`、`src/js/ui.js` 與圖示（不得修改複本），在 `style.css` 設定主題色與盤面，步驟見 `games/ui-guide.md`。
 
 ### 4. 開發期間
 
@@ -107,6 +109,7 @@ game-portal/
 | --- | --- | --- |
 | `README.md`（根目錄） | 遊玩網址、專案與網站結構、大廳功能、根目錄指令、部署、iPhone 注意 | 遊戲規則細節 |
 | `games/spec.md` | 所有遊戲共通的產品原則、大廳整合介面、操作、儲存、離線、部署、共用驗收、上架流程 | 單一遊戲特有內容 |
+| `games/ui-guide.md` | 共用介面套件的套用步驟、素材規格、檢查清單與各遊戲的翻新建議 | 規則與驗收條件（改為引用 `games/spec.md`） |
 | `games/<目錄>/spec.md` | 該遊戲的規則、難度、出題、畫面操作，以及對共用規格的補充或例外 | 重複共用規格的內容 |
 | `games/<目錄>/README.md` | 該遊戲的指令、專案結構、部署、選用的區網 HTTPS 測試 | 規格內容 |
 | `AGENTS.md` | Agent 作業流程與文件規範 | 規格內容（改為引用） |

@@ -32,8 +32,10 @@ game-portal/
 ├── src/                 大廳原始碼（img/ 的圖片由 scripts/make-art.mjs 產生）
 ├── design/              大廳設計圖原稿（主視覺、卡片插圖、介面圖示、App 圖示；不隨網站散布）
 ├── scripts/             大廳建置、組合（assemble）、預覽、素材與圖示產生
-├── tests/               共用模組 playlog.js、learnReward.js、updater.js 的單元測試（含各遊戲複本一致性檢查、亂猜與重開拿不到獎勵的模擬），以及瀏覽器更新測試
+├── tests/               共用模組 playlog.js、learnReward.js、updater.js 的單元測試與共用介面套件的檢查（含各遊戲複本一致性檢查、亂猜與重開拿不到獎勵的模擬），以及瀏覽器更新測試
+├── shared/ui/           共用介面套件正本（ui.css、ui.js、圖示；由 scripts/sync-ui.mjs 複製到各遊戲，用法見 games/ui-guide.md）
 ├── games/
+│   ├── ui-guide.md      遊戲介面翻新指南（套用步驟、檢查清單、素材規格）
 │   ├── sudoku/          數獨（自成一個專案：src/、scripts/、tests/、spec.md）
 │   ├── crossmath/       數學填字（自成一個專案：src/、scripts/、tests/、cm_spec.md）
 │   ├── numberlink/      數字連線（自成一個專案：src/、scripts/、tests/、spec.md）
@@ -106,6 +108,8 @@ game-portal/
 | `npm run assemble` | 只建置並組合成 `site/`（加 `-- --no-build` 則不重新建置遊戲） |
 | `npm run build` | 只建置大廳到 `dist/` |
 | `npm run art` | 從 `design/` 重新產生大廳的圖片 `src/img/`（需要本機 Chrome） |
+| `npm run sync:ui` | 把共用介面套件 `shared/ui/` 複製到已採用的遊戲（加 `-- <目錄>` 只更新一款，也用於第一次採用） |
+| `npm run art:ui` | 重新產生共用介面圖示；加 `-- <目錄>` 則產生該遊戲的首頁主圖、背景與角色圖（需要本機 Chrome） |
 | `npm run icons` | 從 `design/app-icon.webp` 重新產生大廳的 App 圖示（需要本機 Chrome） |
 
 各遊戲也可以在自己的目錄單獨執行原本的指令（例如 `cd games/sudoku && npm test`）。遊戲位置設定在 `scripts/assemble.mjs` 的 `GAMES`；遊戲尚無 `src/index.html` 或建置失敗時會略過。

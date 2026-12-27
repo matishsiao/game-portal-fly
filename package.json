@@ -17,6 +17,8 @@
     "assemble": "node scripts/assemble.mjs",
     "preview": "node scripts/assemble.mjs && node scripts/serve.mjs",
     "art": "node scripts/make-art.mjs",
+    "art:ui": "node scripts/make-ui-art.mjs",
+    "sync:ui": "node scripts/sync-ui.mjs",
     "icons": "node scripts/make-icons.mjs",
     "dev:sudoku": "npm --prefix games/sudoku run dev",
     "dev:crossmath": "npm --prefix games/crossmath run dev",
