@@ -18,7 +18,8 @@ export async function launchWebKit() {
   const dir = mkdtempSync(join(tmpdir(), 'webkit-test-'));
   const bin = join(dir, 'webkit');
   execFileSync('swiftc', ['-O', '-swift-version', '5', '-o', bin, fileURLToPath(new URL('webkit.swift', import.meta.url))], { stdio: ['ignore', 'ignore', 'inherit'] });
-  const child = spawn(bin, { stdio: ['pipe', 'pipe', 'ignore'] });
+  // 固定顯示佔寬度的捲軸（接滑鼠的 Mac 就是如此），版面不可因此偏移。
+  const child = spawn(bin, ['-AppleShowScrollBars', 'Always'], { stdio: ['pipe', 'pipe', 'ignore'] });
   const waiting = [];
   createInterface({ input: child.stdout }).on('line', (line) => {
     const { result, error } = JSON.parse(line);

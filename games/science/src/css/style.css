@@ -353,13 +353,14 @@ body:has(#game:not([hidden]))::before {
   border-color: var(--correct);
 }
 
+/* 作答後才出現的中文最多用 700：第一次出現 800 以上的中文時，瀏覽器要重新找字型，低階手機會停頓約 0.15 秒。 */
 :is(.hints, .result, .explain) h3 {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 :is(.hints, .explain) h3 img {
@@ -438,7 +439,7 @@ body:has(#game:not([hidden]))::before {
   border-radius: 50%;
   background: var(--paper-2);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .choice-text {
@@ -447,7 +448,7 @@ body:has(#game:not([hidden]))::before {
 
 .choice-mark {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .choice.wrong {
@@ -597,7 +598,7 @@ body:has(#game:not([hidden]))::before {
   background: var(--paper);
   color: var(--ink);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .bin.target .bin-head {
@@ -689,7 +690,7 @@ body:has(#game:not([hidden]))::before {
   background: var(--gold-bg);
   color: var(--gold-text);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* ---------- 結算的每題結果、科學圖鑑與複習本 ---------- */

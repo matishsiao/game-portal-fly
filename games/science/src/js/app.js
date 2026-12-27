@@ -12,7 +12,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, winHead, emptyState, themeButton } from './ui.js';
+import { emptyState, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 3000;
@@ -47,7 +47,6 @@ const els = {
   statsBtn: $('stats-btn'),
   restBtn: $('rest-btn'),
   restLabel: $('rest-label'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   progress: $('progress'),
@@ -577,7 +576,7 @@ async function finishGame() {
       </dl>${cardsHtml}
       <h3 class="result-head">每題結果（點開看詳解）</h3>${list}`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: s.mode === 'preview' ? '接著練習這個單元' : '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -827,7 +826,7 @@ async function openGameMenu() {
       { label: app.state.mode === 'review' ? '重開本局' : '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
       { label: '玩法', value: 'rules', icon: 'rules' },
-      { label: '回首頁', value: 'home', icon: 'home' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1373,7 +1372,6 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
   els.restBtn.addEventListener('click', toggleRest);
-  els.homeBtn.addEventListener('click', goHome);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.work.addEventListener('click', (e) => {
     const choice = e.target.closest('.choice');
@@ -1419,22 +1417,6 @@ function bindEvents() {
 }
 
 /**
- * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示返回大廳的連結。
- */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
-}
-
-/**
  * 載入題庫、科學卡與單元（隨 Service Worker 離線快取）。
  * @returns {Promise<boolean>} 是否載入成功。
  */
@@ -1458,7 +1440,7 @@ async function init() {
   buildHomeButtons();
   bindEvents();
   if (history.state && history.state.screen === 'game') history.replaceState(null, '');
-  setupPortalLink();
+  setupLobbyHome(persist);
   setupServiceWorker();
   const notices = [];
   if (!store.storageAvailable()) notices.push('此瀏覽器無法儲存資料（可能是私密瀏覽模式），關閉後進度會遺失。');

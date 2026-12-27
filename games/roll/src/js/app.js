@@ -47,7 +47,6 @@ const els = {
   continueBtn: $('continue-btn'),
   continueDetail: $('continue-detail'),
   chapterList: $('chapter-list'),
-  portalLink: $('portal-link'),
   bookBtn: $('book-btn'),
   statsBtn: $('stats-btn'),
   rulesBtn: $('rules-btn'),
@@ -206,6 +205,8 @@ function stopTimer(save = true) {
 // ---------- 主題 ----------
 
 const THEME_LABEL = { system: '主題：跟隨系統', light: '主題：淺色', dark: '主題：深色' };
+/** 主題按鈕各狀態的圖示。 */
+const THEME_ICON = { system: 'ui-theme', light: 'ui-sun', dark: 'ui-moon' };
 
 /**
  * 取得滑動操作開關的選單文字。
@@ -220,7 +221,9 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  els.themeBtn.innerHTML = img(THEME_ICON[theme]);
+  els.themeBtn.setAttribute('aria-label', `切換主題，目前為${THEME_LABEL[theme].slice(3)}`);
+  els.themeBtn.title = THEME_LABEL[theme];
 }
 
 /** 切換主題。 */
@@ -428,6 +431,12 @@ function pushScreen(screen) {
 function goBack() {
   if (history.state && history.state.screen) history.back();
   else if (app.screen === 'game') showChapter(app.level ? app.level.chapter : app.chapter);
+  else showHome();
+}
+
+/** 從遊戲畫面直接回首頁：瀏覽歷史一定是「首頁 → 關卡列表 → 遊戲」，退兩層讓返回鍵的行為一致。 */
+function goGameHome() {
+  if (history.state && history.state.screen === 'game') history.go(-2);
   else showHome();
 }
 
@@ -1285,6 +1294,7 @@ async function openGameMenu() {
       { label: swipeLabel(), value: 'swipe' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme' },
       { label: '回關卡列表', value: 'list' },
+      { label: '回遊戲首頁', value: 'home' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1296,6 +1306,7 @@ async function openGameMenu() {
     store.saveSettings(app.settings);
     showMessage(app.settings.swipe ? '已開啟滑動操作：在盤面上滑動即可移動' : '已關閉滑動操作（搭車晃動時可避免誤觸）');
   } else if (choice === 'list') goBack();
+  else if (choice === 'home') goGameHome();
 }
 
 /** 物理圖鑑：列出看過的小知識。 */
@@ -1490,8 +1501,8 @@ async function setupServiceWorker() {
 
 // ---------- 初始化 ----------
 
-/** 與遊戲大廳同網域時顯示返回大廳的連結。 */
-function setupPortalLink() {
+/** 與遊戲大廳同網域時，顯示每個畫面左上角的小房子（回到大廳）；按下後先存檔再離開。 */
+function setupLobbyHome() {
   let path = null;
   try {
     path = localStorage.getItem('games.portal');
@@ -1499,8 +1510,11 @@ function setupPortalLink() {
     // 忽略：無法讀取時不顯示。
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  els.portalLink.href = path;
-  els.portalLink.hidden = false;
+  for (const link of document.querySelectorAll('a.lobby-home')) {
+    link.href = path;
+    link.hidden = false;
+    link.addEventListener('click', persist);
+  }
 }
 
 /**
@@ -1647,7 +1661,7 @@ function init() {
   }
   els.homeNotice.innerHTML = notices.map((n) => `<p>${n}</p>`).join('');
   els.homeNotice.hidden = notices.length === 0;
-  setupPortalLink();
+  setupLobbyHome();
   showHome();
   setupServiceWorker();
 }

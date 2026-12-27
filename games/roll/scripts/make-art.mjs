@@ -1,7 +1,7 @@
 // 把 design/ 的設計圖去背、裁切、縮小並壓縮成遊戲用的 src/img/*.webp。
 // 用法：node scripts/make-art.mjs（需要本機 Chrome；其他位置以 CHROME_PATH 指定）
 
-import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { openArt } from './art-browser.mjs';
 
 const OUT = new URL('../src/img/', import.meta.url);
@@ -103,6 +103,8 @@ for (const [i, name] of ICONS.entries()) {
   await save(`ui-${name}`, 0.86, `const b = art.bbox('ui-icons', ${JSON.stringify(uiRect(i))}); const u = 104 / Math.max(b[2], b[3]); const w = b[2] * u, h = b[3] * u;
     return art.crop('ui-icons', b, 104, 104, [(104 - w) / 2, (104 - h) / 2, w, h]);`);
 }
+// 返回箭頭與主題圖示沿用共用介面套件（shared/ui/img/），直接複製。
+for (const name of ['back', 'theme', 'sun', 'moon']) copyFileSync(new URL(`../../../shared/ui/img/${name}.webp`, import.meta.url), new URL(`ui-${name}.webp`, OUT));
 // 梯子：一格剛好 3 根橫木，上下可以無縫相接。橫木間距由左側直柱旁的橫木位置量出。
 await save('ladder', 0.86, `const c = art.cache.get('ladder'); const g = c.getContext('2d'); const x = Math.floor(c.width / 2);
   const d = g.getImageData(x, 0, 1, c.height).data; const starts = [];
