@@ -9,6 +9,7 @@ import {
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -20,8 +21,6 @@ const MESSAGE_MS = 2500;
 const FLASH_MS = 700;
 /** 編號顏色數量（超過時循環使用）。 */
 const COLORS = 12;
-/** 底色較亮、端點數字需改用深色的編號顏色（1 起算）。 */
-const LIGHT_COLORS = new Set([4, 7, 10, 12]);
 /** 拖曳時手指須進入格子中央的範圍（比例，兩側各留 15%）才算進入該格。 */
 const DRAG_MARGIN = 0.15;
 /** 連接方向位元：上、右、下、左。 */
@@ -45,7 +44,6 @@ const els = {
   difficultyList: $('difficulty-list'),
   rulesBtn: $('rules-btn'),
   statsBtn: $('stats-btn'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   timer: $('timer'),
@@ -62,6 +60,7 @@ const els = {
   loading: $('loading'),
   loadingText: $('loading-text'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -169,7 +168,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -187,25 +186,28 @@ function cycleTheme() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（僅限程式內建字串）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單項目。
+ * @param {{label: string, value: any, className?: string, icon?: string}[]} [options.menu] 直向選單項目；icon 為共用圖示名稱。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立對話框按鈕。
-   * @param {{label: string, value: any, className?: string}} item 按鈕設定。
+   * @param {{label: string, value: any, className?: string, icon?: string}} item 按鈕設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -219,6 +221,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   actions.forEach((item) => els.modalActions.appendChild(makeButton(item)));
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
+  els.modalBody.scrollTop = 0;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   const first = els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
@@ -556,10 +559,9 @@ async function finishGame() {
   const label = DIFFICULTIES[s.difficulty].label;
   const choice = await openModal({
     title: '完成！',
+    className: 'win',
     html:
-      (newRecord || perfect
-        ? `<p>${newRecord ? '<span class="record-badge">🏆 新紀錄</span> ' : ''}${perfect ? '<span class="record-badge">✨ 完美</span>' : ''}</p>`
-        : '') +
+      winHead([...(newRecord ? [`${uiIcon('trophy')}新紀錄`] : []), ...(perfect ? [`${uiIcon('sparkle')}完美`] : [])]) +
       `<dl class="result-list">
         <dt>難度</dt><dd>${label}・${s.size} × ${s.size}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
@@ -567,7 +569,7 @@ async function finishGame() {
         <dt>已用提示</dt><dd>${s.hintsUsed} / ${hintQuota(s)}</dd>
       </dl>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -955,7 +957,7 @@ function onKeyDown(e) {
   }
   if (app.screen !== 'game' || !els.loading.hidden) return;
   if (app.paused) {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if ((e.key === 'Enter' && !e.target.closest('.lobby-home')) || e.key === ' ') {
       e.preventDefault();
       resumeGame();
     }
@@ -963,6 +965,8 @@ function onKeyDown(e) {
   }
   if (!canPlay()) return;
   const key = e.key;
+  // 焦點在小房子上時，Enter 是開啟連結，不當成遊戲按鍵。
+  if (key === 'Enter' && e.target.closest('.lobby-home')) return;
   let handled = true;
   if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') onUndo();
   else if (e.ctrlKey || e.metaKey || e.altKey) handled = false;
@@ -997,10 +1001,10 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '回首頁', value: 'home' },
+      { label: '開始新局…', value: 'new', icon: 'puzzle' },
+      { label: '重開本局', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1037,7 +1041,7 @@ async function openStats() {
     html: `<table class="stats-table">
       <thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>無提示</th><th>完美</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      <p style="margin-top:10px;font-size:13px">統計只存在這台裝置。「無提示」為未使用提示完成的局數；「完美」為未使用提示且每對端點一筆就連好的局數。</p>`,
+      <p class="fine">統計只存在這台裝置。「無提示」為未使用提示完成的局數；「完美」為未使用提示且每對端點一筆就連好的局數。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -1053,13 +1057,13 @@ async function openStats() {
 function openRules() {
   openModal({
     title: '玩法',
-    html: `<p>把相同數字（相同顏色）的兩個圓點用線連起來。</p>
+    html: `<p>把相同數字（顏色和形狀也相同）的兩個端點用線連起來。</p>
       <ol>
         <li>線只能上下左右走，不能斜走。</li>
         <li>線不能交叉，也不能重疊。</li>
         <li>所有編號都連好，<b>而且每一格都被線填滿</b>才算完成。</li>
       </ol>
-      <p><b>點選畫線</b>：點一個圓點，再一格一格點相鄰的格子；點線上的格子可以退回。<b>拖曳</b>也可以畫線。</p>
+      <p><b>點選畫線</b>：點一個端點，再一格一格點相鄰的格子；點線上的格子可以退回。<b>拖曳</b>也可以畫線。</p>
       <p>線畫進別條線時會把它截斷；同一筆內退回，被截斷的線會恢復。「筆數」等於端點對數且沒用提示就是「完美」。</p>
       <p><b>電腦鍵盤</b>：Tab 或數字鍵選編號、方向鍵畫線、Backspace 退回一格、Delete 清除整條線、H 提示、P 或 Esc 暫停、Ctrl／⌘＋Z 復原。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
@@ -1077,7 +1081,7 @@ function buildDifficultyButtons() {
     b.type = 'button';
     b.className = 'difficulty-btn';
     b.dataset.difficulty = key;
-    b.innerHTML = `${cfg.label}<small>${sizeText(key)} · 提示 ${cfg.hints} 次</small>`;
+    b.innerHTML = `${pips(DIFFICULTY_KEYS.indexOf(key) + 1)}<span>${cfg.label}</span><small><span>${sizeText(key)} ·</span> <span>提示 ${cfg.hints} 次</span></small>`;
     els.difficultyList.appendChild(b);
   }
 }
@@ -1151,12 +1155,11 @@ function render() {
     const { el, end } = cells[i];
     const k = owner[i];
     const ep = endOf.has(i) ? endOf.get(i) : -1;
-    if (k >= 0) {
-      const color = (k % COLORS) + 1;
-      el.style.setProperty('--pc', `var(--p${color})`);
-      el.style.setProperty('--pc-text', LIGHT_COLORS.has(color) ? '#1b1b1b' : '#fff');
-    } else {
-      el.style.removeProperty('--pc');
+    // 顏色、數字的深淺與端點形狀都由 style.css 依 data-color 決定；沒變時不寫入，拖曳時少算樣式。
+    const color = k >= 0 ? String((k % COLORS) + 1) : '';
+    if ((el.dataset.color || '') !== color) {
+      if (color) el.dataset.color = color;
+      else delete el.dataset.color;
     }
     const bits = links[i];
     el.classList.toggle('filled', onPath[i] === 1);
@@ -1201,7 +1204,7 @@ function renderMessage() {
   if (!text && s && !app.paused) {
     if (s.completed) text = '本局已完成';
     else if (connectedCount(s) === s.ends.length) {
-      text = '還有空格沒有填滿（紅底格子）';
+      text = '還有空格沒有填滿（紅底斜線的格子）';
       error = true;
     } else if (app.session) {
       text = isConnected(s, app.session.k) ? `編號 ${app.session.k + 1} 已連通` : `編號 ${app.session.k + 1}：點相鄰格子延伸，點線上格子退回`;
@@ -1338,7 +1341,6 @@ function bindEvents() {
   });
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
-  els.homeBtn.addEventListener('click', goHome);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.board.addEventListener('pointerdown', onPointerDown);
   els.board.addEventListener('pointermove', onPointerMove);
@@ -1375,22 +1377,6 @@ function bindEvents() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-/**
- * 與遊戲選單部署在同一網域時（選單會在 localStorage 記錄自己的路徑），顯示返回選單的連結。
- */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
-}
-
 /** 啟動程式。 */
 function init() {
   // 遊玩歷程與帳號凍結（與大廳共用，見 playlog.js）。
@@ -1414,7 +1400,7 @@ function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupPortalLink();
+  setupLobbyHome(persist);
   showHome();
   setupServiceWorker();
 }
