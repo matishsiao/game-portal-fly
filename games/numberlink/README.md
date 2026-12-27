@@ -22,7 +22,7 @@
 
 ```
 src/
-  index.html, css/style.css, css/ui.css、js/ui.js、img/ui/（共用介面套件的複本，不得直接修改）, img/, manifest.webmanifest, icons/
+  index.html, css/style.css, manifest.webmanifest, icons/
   sw.js                 Service Worker 樣板（版本與資源清單由 build 填入）
   js/app.js             畫面、盤面繪製、畫線操作（點選、拖曳、鍵盤）、計時、出題排程、離線狀態
   js/game.js            遊戲規則（純邏輯，可單元測試）：畫線階段、截斷與恢復、清除、提示、復原
