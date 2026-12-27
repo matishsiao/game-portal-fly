@@ -347,12 +347,16 @@
   font-weight: 800;
 }
 
-/* 卡片高度隨可用空間在 52～76 px 之間，兩欄的每一列等高對齊。 */
+/* 卡片高度隨可用空間在 52～76 px 之間，兩欄的每一列等高對齊。
+   最小高度用列數算出來：WebKit 會把 min-content 當成上面的固定高度，卡片縮不下去。 */
 .columns {
+  --tile-min: 52px;
+  --tile-gap: 10px;
+  --tile-pad: 5px;
   position: relative;
   flex: 0 1 auto;
   height: calc(var(--rows, 6) * 86px);
-  min-height: min-content;
+  min-height: calc(var(--rows, 6) * (var(--tile-min) + var(--tile-gap)) - var(--tile-gap) + var(--tile-pad));
   margin-bottom: auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -363,8 +367,8 @@
   position: relative;
   display: grid;
   grid-auto-rows: 1fr;
-  gap: 10px;
-  padding-bottom: 5px;
+  gap: var(--tile-gap);
+  padding-bottom: var(--tile-pad);
   container-type: inline-size;
 }
 
@@ -384,7 +388,7 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 52px;
+  min-height: var(--tile-min);
   padding: 4px 8px;
   border: 2px solid var(--left-line);
   border-radius: 16px;
@@ -591,6 +595,21 @@
   }
 }
 
+/* 更矮的直向手機（例如 320 × 568）：縮小列距，六張卡片不必捲動。 */
+@media (max-height: 600px) {
+  .columns {
+    --tile-gap: 8px;
+  }
+
+  .word-tile {
+    padding-block: 2px;
+  }
+
+  .board-wrap {
+    gap: 5px;
+  }
+}
+
 /* 橫向手機、平板與桌面：卡片在左、操作在右。 */
 @media (orientation: landscape) and (min-aspect-ratio: 4/3) {
   .game {
@@ -639,7 +658,6 @@
   }
 
   .word-tile {
-    min-height: 44px;
     padding-block: 0;
     box-shadow: 0 2px 0 var(--left-line);
     line-height: 1.08;
@@ -649,9 +667,10 @@
     font-size: 17px;
   }
 
-  .col {
-    gap: 4px;
-    padding-bottom: 2px;
+  .columns {
+    --tile-min: 44px;
+    --tile-gap: 4px;
+    --tile-pad: 2px;
   }
 
   .column-hint {
