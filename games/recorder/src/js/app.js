@@ -137,11 +137,20 @@ function renderTime(seconds) {
   $('rec-flag-time').textContent = text;
 }
 
+/** 錄音按鈕停用前是否有焦點。 */
+let recFocused = false;
+
 /** 依錄音狀態更新按鈕與標示。 */
 function renderMode() {
   const busy = mode === 'recording' || mode === 'paused';
   $('rec-btn').classList.toggle('active', busy);
+  // 準備與儲存時會短暫停用而失去焦點，恢復後還給它，鍵盤使用者才能直接按下停止。
+  if (document.activeElement === $('rec-btn')) recFocused = true;
   $('rec-btn').disabled = !busy && mode !== 'idle';
+  if (recFocused && !$('rec-btn').disabled) {
+    recFocused = false;
+    if (document.activeElement === document.body) $('rec-btn').focus({ preventScroll: true });
+  }
   for (const id of ['edit-btn', 'import-btn', 'delete-btn']) $(id).disabled = mode !== 'idle';
   $('convert-btn').disabled = mode !== 'idle' && mode !== 'converting';
   $('rec-label').textContent = busy ? '停止並儲存' : mode === 'starting' ? '準備中…' : mode === 'saving' ? '儲存中…' : '開始錄音';
