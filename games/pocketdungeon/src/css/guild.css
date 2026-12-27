@@ -1458,6 +1458,37 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   margin: 0;
 }
 
+/* 建不建議換上：一句結論與理由，左緣的顏色與文字同時表示。 */
+.modal-body .gear-tip {
+  margin: 0 0 6px;
+  padding: 5px 8px;
+  border-left: 4px solid var(--line);
+  background: var(--surface-2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.gear-tip b {
+  display: block;
+}
+
+.gear-note {
+  display: block;
+}
+
+.modal-body .gear-tip.tip-up {
+  border-left-color: var(--good);
+}
+
+.gear-tip.tip-up b {
+  color: var(--good);
+}
+
+.acc .gear-card .gear-tip {
+  padding: 4px 6px;
+  font-size: 14px;
+}
+
 .modal-body .gear-diff {
   display: grid;
   gap: 0 14px;
@@ -1707,7 +1738,7 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   line-height: 17px;
 }
 
-.loot-row > p, .loot-row > .gear-diff {
+.loot-row > p, .loot-row > .gear-diff, .loot-row > .gear-tip {
   margin: 4px 8px !important;
   font-size: 14px;
 }

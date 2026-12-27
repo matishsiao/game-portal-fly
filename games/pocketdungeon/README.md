@@ -14,9 +14,10 @@
 | `npm run build` | 建置到 `dist/`，並在 `sw.js` 寫入版本號、版本標籤與預先快取清單 |
 | `npm run preview` | 建置並以 `dist/` 啟動，**啟用** Service Worker，用於驗證離線功能 |
 | `npm run preview:https` | 同上但使用 HTTPS（mkcert 憑證），供手機透過區網測試（選用） |
-| `npm test` | 單元測試：經驗與屬性公式、傷害、裝備與強化、地城生成、碰撞、攻擊範圍、閃避與無敵、怪物（44 種）與 Boss（11 種）行為（回復、進化）、技能（解鎖、技能點、30 個技能的效果、技能欄依獲得的技能數開放）、異常狀態（中毒、睡眠、暈眩）、Boss 的三條血與破綻、樓層的書、寶石（鑲嵌、合成、加成、護盾）、快照還原、村莊規則、家園（材料與配方、擺放、擴建、種植與時鐘保護、牧場、藥草台與料理加成、寶箱與展示架、染色、學科連動、市集） |
+| `npm test` | 單元測試：經驗與屬性公式、傷害、裝備與強化、地城生成、碰撞、攻擊範圍、閃避與無敵、怪物（44 種）與 Boss（11 種）行為（回復、進化）、技能（解鎖、技能點、30 個技能的效果、技能欄依獲得的技能數開放）、異常狀態（中毒、睡眠、暈眩）、Boss 的三條血與破綻、樓層的書、寶石（鑲嵌、合成、加成、護盾）、快照還原、村莊規則、家園（材料與配方、擺放、擴建、種植與時鐘保護、牧場、藥草台與料理加成、寶箱與展示架、染色、學科連動、市集）、裝備推薦（固定數值與百分比、職業差異、單雙手與飾品欄、不來回推薦、各畫面一致） |
 | `npm run check:dungeons` | 地城生成驗證：每個區域、深度 1～5 各 200 層，檢查連通性、樓梯可到達、配置規則與生成時間（≤ 50 ms） |
 | `npm run check:balance` | 數值平衡驗證：練到 Lv.30 的探險次數（40～70 趟）、Boss 擊殺時間（≤ 120 秒）與單次傷害（≤ 35% HP）、怪物不會 3 下打倒玩家、各區 Boss 的勝率，「看破與破綻」加入前後的比較，「求知祭壇」六種祝福與所有兩張組合的勝率，「怪物研究冊」對清怪速度、勝率與所得的影響，「元素機關房」加入前後與三種用法的比較，以及六種職業在每一區沒學技能與學好技能、有沒有盾牌的勝率，天空之城的難度與調整前後的所得；加上 `-- --part <名稱>` 只執行一部分 |
+| `npm run check:gear` | 裝備推薦驗證（約 1 分鐘）：六種職業在低、中、高等級以隨機裝備比較新舊推薦的勝率、擊殺時間與受到的傷害；`-- --cls <職業>`、`--seed`、`--cases`、`--runs`、`--workers` 調整範圍，`--plain` 不含寶石與異常狀態 |
 | `node scripts/make-guild-art.mjs` | 把 `design/guild/` 的設計圖轉成選單圖示、橫幅與木牆（`src/img/guild/`），並畫出外框（`src/css/frames.css`）；`--frames` 只重畫外框。需要 Chrome |
 | `node scripts/ui-shots.mjs <輸出目錄>` | 打開每個分頁與視窗（清單在 `scripts/ui-screens.mjs`）截圖，並檢查水平捲動、超出畫面、觸控區、截斷與字級；`--only`、`--sizes`、`--themes` 篩選，`--contrast` 加查對比，`--webkit` 改用 macOS 的 WebKit |
 | `node scripts/battle-diff.mjs <舊版 src>` | 逐像素比對新舊兩版的戰鬥畫面與房屋畫布 |
@@ -50,6 +51,7 @@ src/
   js/pd/world.js        戰鬥模擬（純邏輯）：玩家、怪物與 Boss 行為、預警、投射物、掉落、樓層切換、快照
   js/pd/skills.js       技能資料與規則（純邏輯）：解鎖、技能點、升級、技能欄、等級數值
   js/pd/village.js      村莊規則（純邏輯）：商店、買賣、穿脫、強化、分解與合成、寶石鑲嵌與合成、解鎖、探險結算
+  js/pd/gear.js         裝備推薦（純邏輯）：依職業算出換上後實際變強多少、推薦的理由與戰力
   js/pd/render.js       畫面繪製：地圖、角色、預警、效果、戰爭迷霧、小地圖
   js/pd/sprites.js      原創像素圖資料與角色圖（方向、走路循環、攻擊動畫）
   js/pd/heroSprites.js  職業角色圖（由 npm run heroes 從 design/heroes/ 轉換產生）
@@ -74,8 +76,8 @@ src/
   js/pd/homeLinks.js    家園學科連動的知識卡清單（由 scripts/gen-home-links.mjs 產生）
   dev/home-gallery.html 家園審圖頁（不放進正式版）
   dev/ui-check.html     介面檢查頁：用獨立的測試存檔打開正式畫面（不放進正式版）
-scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、make-icons、gen-home-links、gen-quiz-words、gen-study-bank、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
-data/reviews/           研究冊與元素機關房內容的來源與審查紀錄（不放進正式版）
+scripts/                build、serve、check-dungeons、check-balance（bot 為自動玩家、balance-worker 平行模擬）、check-gear、make-icons、gen-home-links、gen-quiz-words、gen-study-bank、make-hero-sprites（hero-sprites/ 為轉換用的格子定義與瀏覽器端函式）
+data/reviews/           研究冊與元素機關房內容的來源與審查紀錄、裝備推薦的分析與驗證報告（不放進正式版）
 design/heroes/          職業角色的攻擊動作設計圖（4 方向，每方向 6～8 格；原創，轉換來源）
 design/bosses/          Boss 的動作設計圖（4 格；原創，轉換來源）
 design/monsters/        一般怪物的動作設計圖（4 格；原創，轉換來源）

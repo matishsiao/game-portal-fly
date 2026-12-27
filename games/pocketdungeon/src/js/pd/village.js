@@ -4,6 +4,7 @@
 import { AREAS, AREA_KEYS, LIMITS, MAX_DEPTH, RARITIES, ENHANCE, EQUIP_SLOTS, SHARED_SLOTS, CLASSES, REBIRTH, GEMS, GEM_RULES, MATERIALS, CRAFT, ITEM_SLOTS, BAG_EXPAND, SKILL_BOOK, GIFT, TICKET, STONES } from './data.js';
 import { giftHome } from './home.js';
 import { learnBook, SKILLS, bookSkillIds, passiveBonus } from './skills.js';
+import { betterWithGems, gearAdvisor, wearing } from './gear.js';
 import { makeItem, itemValue, sellPrice, enhanceCost, tryEnhance, enhanceStones, upgradeTarget, upgradeCost, setItemLevel, reforgeCost, reforgeItem, rollRarity, dungeonLevel, levelCap, parseGem, gemName, socketCount, weaponHands, characterStats, powerScore } from './rules.js';
 
 /** 商店一次陳列的裝備數。 */
@@ -1214,32 +1215,47 @@ export function settleRun(ch, world, result) {
 }
 
 /**
- * 背包中的裝備是否比目前穿的更好：換上後（飾品比較兩個欄位中較好的結果）戰力提高。
- * 不能裝備的（別的職業的武器、拿雙手武器時的副手）不算。
+ * 裝備是否比目前穿的更好（見 gear.js：換上後這個角色實際變強，差距很小時不算）。
+ * 要一次判斷很多件時，用 upgradesIn()，不必每件重算目前的能力。
  * @param {object} ch 角色。
- * @param {object} item 背包中的裝備。
+ * @param {object} item 裝備。
  * @returns {boolean} 是否為升級。
  */
 export function isUpgrade(ch, item) {
-  if (item.slot === 'weapon' && !canWield(ch, item)) return false;
-  if (item.slot === 'offhand' && weaponHands(ch.equipped.weapon) === 2) return false;
-  const score = (eq) => powerScore(characterStats(ch.cls, ch.level, Object.values(eq), ch.rebirth || 0, passiveBonus({ ...ch, equipped: eq })));
-  const now = score(ch.equipped);
-  return EQUIP_SLOTS.filter((e) => e.slot === item.slot).some((e) => {
-    const eq = { ...ch.equipped, [e.key]: item };
-    if (item.slot === 'weapon' && weaponHands(item) === 2) eq.offhand = null;
-    return score(eq) > now;
-  });
+  return gearAdvisor(ch)(item).better;
 }
 
 /**
- * 批次處理的對象：背包中稀有度不超過 maxRarity 的裝備，排除比目前穿的更好的、強化過的。
+ * 背包中所有比目前穿的更好的裝備，以及各自最適合的欄位。
+ * @param {object} ch 角色。
+ * @returns {Map<object, string>} 裝備與欄位代碼。
+ */
+export function upgradesIn(ch) {
+  const advise = gearAdvisor(ch);
+  return new Map(ch.bag.map((it) => [it, advise(it)]).filter(([, a]) => a.better).map(([it, a]) => [it, a.slot]));
+}
+
+/**
+ * 批次處理的對象：背包中稀有度不超過 maxRarity 的裝備，排除換上後會變強的（即使差距很小）、屬性總和較高的、推薦的單手武器要搭配的盾牌、把目前的寶石移過去就會更好的，以及強化過的。
+ * 賣掉就拿不回來，所以比「▲」的標準更寬。
  * @param {object} ch 角色。
  * @param {number} maxRarity 最高稀有度（0 普通、1 精良）。
  * @returns {object[]} 裝備。
  */
 export function bulkTargets(ch, maxRarity) {
-  return ch.bag.filter((it) => it.rarity <= maxRarity && !(it.enhance > 0) && !isUpgrade(ch, it));
+  const advise = gearAdvisor(ch);
+  const advice = new Map(ch.bag.map((it) => [it, advise(it)]));
+  const partners = new Set([...advice.values()].filter((a) => a.better).map((a) => a.shield));
+  /** 四項屬性的總和（powerScore）。 */
+  const total = (eq) => powerScore(characterStats(ch.cls, ch.level, Object.values(eq), ch.rebirth || 0, passiveBonus({ ...ch, equipped: eq })));
+  const now = total(ch.equipped);
+  /** 換上後屬性總和會不會提高（飾品看兩個欄位）。 */
+  const higher = (it) => EQUIP_SLOTS.some((e) => e.slot === it.slot && total(wearing(ch.equipped, it, e.key)) > now);
+  return ch.bag.filter((it) => {
+    if (it.rarity > maxRarity || it.enhance > 0 || partners.has(it)) return false;
+    const a = advice.get(it);
+    return !!a.block || (!a.better && a.gain <= 0 && !higher(it) && !betterWithGems(ch, it, a.slot, advise));
+  });
 }
 
 /**
