@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>離線數字連線</title>
   <meta name="description" content="可離線遊玩的單機數字連線（Numberlink）">
-  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#5fe3da" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e3233" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -24,8 +25,10 @@
   </div>
 
   <main id="home" class="screen home">
-    <header class="home-header">
-      <div class="hero-deco" aria-hidden="true"><span style="left:60%;top:10%;font-size:30px">1</span><span style="left:78%;top:8%;font-size:22px">●</span><span style="left:90%;top:42%;font-size:28px">2</span><span style="left:68%;top:58%;font-size:20px">●</span><span style="left:84%;top:74%;font-size:24px">3</span></div>
+    <header class="hero">
+      <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
+      <svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g class="hero-glyphs"><path transform="translate(902 377) scale(1.3)" d="M-5 -9 1 -14V14"/><path transform="translate(1249 377) scale(1.3)" d="M-5 -9 1 -14V14"/><path transform="translate(902 463) scale(1.3)" class="dark" d="M-8 -7C-8 -17 9 -17 8 -6 7 1 -4 6 -8 14H9"/><path transform="translate(1077 551) scale(1.3)" class="dark" d="M-8 -7C-8 -17 9 -17 8 -6 7 1 -4 6 -8 14H9"/><path transform="translate(1247 548) scale(1.3)" d="M-7 -14H7L-1 -3C12 -4 11 14 -1 14-5 14 -8 12 -9 9"/><path transform="translate(1247 726) scale(1.3)" d="M-7 -14H7L-1 -3C12 -4 11 14 -1 14-5 14 -8 12 -9 9"/><path transform="translate(902 635) scale(1.3)" d="M4 14V-14L-9 6H9"/><path transform="translate(990 726) scale(1.3)" d="M4 14V-14L-9 6H9"/></g></svg>
+      <a class="bar-btn lobby-btn" href="../" aria-label="回到大廳"><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="hero-title">
         <h1>數字連線</h1>
         <p class="hero-sub">連起相同數字・填滿棋盤</p>
@@ -37,35 +40,35 @@
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續遊戲</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="ico" src="img/ui/play.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">繼續遊戲</span>
+      <span id="continue-detail" class="continue-detail"></span></span>
     </button>
 
     <h2 class="section-title">開始新局</h2>
     <div id="difficulty-list" class="difficulty-list"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
+      <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
+      <button type="button" id="stats-btn" class="link-btn"><img class="ico" src="img/ui/stats.webp" alt="" width="96" height="96" draggable="false">統計</button>
     </nav>
   </main>
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a class="bar-btn lobby-btn" href="../" aria-label="回到大廳"><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="game-info">
         <span id="game-difficulty"></span>
-        <span class="dot">·</span>
-        <span id="timer" aria-label="耗時">00:00</span>
+        <span class="info-line"><span id="timer" aria-label="耗時">00:00</span></span>
       </div>
-      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單">選單</button>
+      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false"></button>
     </header>
 
-    <div class="play-area">
+    <div class="play-area split">
       <div class="board-wrap">
         <div id="board" class="board" role="grid" aria-label="數字連線盤面"></div>
         <div id="pause-cover" class="pause-cover" hidden>
+          <img class="pause-art" src="img/rest.webp" alt="" width="336" height="336">
           <p>已暫停</p>
           <button type="button" id="resume-btn" class="primary-btn">繼續</button>
         </div>
@@ -75,10 +78,10 @@
         <p id="progress" class="progress" aria-live="polite"></p>
         <p id="game-message" class="game-message" aria-live="polite"></p>
         <div class="tools">
-          <button type="button" id="undo-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">↶</span>復原</button>
-          <button type="button" id="erase-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⌫</span>清除</button>
-          <button type="button" id="hint-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">💡</span>提示<span id="hint-count" class="tool-badge">0</span></button>
-          <button type="button" id="pause-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⏸</span>暫停</button>
+          <button type="button" id="undo-btn" class="tool-btn"><img class="tool-icon" src="img/ui/undo.webp" alt="" width="96" height="96" draggable="false">復原</button>
+          <button type="button" id="erase-btn" class="tool-btn"><img class="tool-icon" src="img/ui/erase.webp" alt="" width="96" height="96" draggable="false">清除</button>
+          <button type="button" id="hint-btn" class="tool-btn"><img class="tool-icon" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">提示<span id="hint-count" class="tool-badge">0</span></button>
+          <button type="button" id="pause-btn" class="tool-btn"><img class="tool-icon" src="img/ui/pause.webp" alt="" width="96" height="96" draggable="false">暫停</button>
         </div>
       </div>
     </div>

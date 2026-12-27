@@ -7,13 +7,12 @@ import {
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, pips, winHead, themeButton } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 2500;
 /** 顏色名稱（編號 1～9 依序）。 */
 const COLOR_NAMES = ['紅色', '橘色', '黃色', '綠色', '青色', '藍色', '紫色', '粉紅色', '棕色'];
-/** 底色較亮、數字需改用深色的顏色編號（0 起算）。 */
-const LIGHT_COLORS = new Set([2]);
 
 /**
  * 依 id 取得元素。
@@ -33,7 +32,6 @@ const els = {
   difficultyList: $('difficulty-list'),
   rulesBtn: $('rules-btn'),
   statsBtn: $('stats-btn'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   timer: $('timer'),
@@ -56,6 +54,7 @@ const els = {
   pauseBtn: $('pause-btn'),
   submitBtn: $('submit-btn'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -154,7 +153,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -172,25 +171,28 @@ function cycleTheme() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（僅限程式內建字串）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單項目。
+ * @param {{label: string, value: any, className?: string, icon?: string}[]} [options.menu] 直向選單項目；icon 為共用圖示名稱。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立對話框按鈕。
-   * @param {{label: string, value: any, className?: string}} item 按鈕設定。
+   * @param {{label: string, value: any, className?: string, icon?: string}} item 按鈕設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -204,6 +206,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   actions.forEach((item) => els.modalActions.appendChild(makeButton(item)));
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
+  els.modalBody.scrollTop = 0;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   const first = els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
@@ -372,7 +375,7 @@ async function restartCurrent() {
  */
 function pegHtml(color, extra = '') {
   if (color < 0) return `<span class="peg empty ${extra}"></span>`;
-  return `<span class="peg${LIGHT_COLORS.has(color) ? ' light' : ''} ${extra}" style="--pc: var(--c${color + 1})" aria-label="${color + 1} 號 ${COLOR_NAMES[color]}">${color + 1}</span>`;
+  return `<span class="peg k${color + 1} ${extra}" aria-label="${color + 1} 號 ${COLOR_NAMES[color]}">${color + 1}</span>`;
 }
 
 /**
@@ -427,12 +430,12 @@ function recapHtml(s, counts) {
       let note = '';
       if (g.conflict >= 0) note = `<span class="note warn">⚠ 與第 ${g.conflict + 1} 次不符</span>`;
       else if (left === 1 && k < s.guesses.length - 1) note = '<span class="note">已可確定密碼</span>';
-      return `<tr><td>${k + 1}</td><td>${g.code.map((c) => pegHtml(c)).join('')}</td><td class="fb-cell">全對 ${g.black}<br>位置錯 ${g.white}</td><td class="left">${left === null ? '…' : left.toLocaleString('zh-TW')}</td><td>${note}</td></tr>`;
+      return `<tr><td>${k + 1}</td><td><span class="recap-pegs">${g.code.map((c) => pegHtml(c)).join('')}</span>${note}</td><td class="fb-cell">全對 ${g.black}<br>位置錯 ${g.white}</td><td class="left">${left === null ? '…' : left.toLocaleString('zh-TW')}</td></tr>`;
     })
     .join('');
-  return `<h3 style="margin:14px 0 6px;font-size:16px">推理回顧</h3>
-    <p style="margin:0 0 6px;font-size:13px">「剩餘」是送出該次猜測後，還有幾種可能的密碼。${counts ? '' : '計算中…'}</p>
-    <table class="recap"><thead><tr><th>#</th><th>猜測</th><th>回饋</th><th class="left">剩餘</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<h3 class="recap-title">推理回顧</h3>
+    <p class="fine">「剩餘」是送出該次猜測後，還有幾種可能的密碼。${counts ? '' : '計算中…'}</p>
+    <table class="recap"><thead><tr><th>#</th><th>猜測</th><th>回饋</th><th class="left">剩餘</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 /**
@@ -443,11 +446,11 @@ async function finishGame(result) {
   stopTimer(false);
   const s = app.state;
   const cfg = configOf(s);
-  let badges = '';
+  const badges = [];
   if (result === 'won') {
     const { newRecord, fewestGuesses } = store.recordComplete(s.difficulty, s.elapsedMs, s.hintsUsed, s.guesses.length);
-    if (newRecord) badges += '<span class="record-badge">🏆 最佳時間</span> ';
-    if (fewestGuesses) badges += '<span class="record-badge">🎯 最少次數</span>';
+    if (newRecord) badges.push(`${uiIcon('trophy')}最佳時間`);
+    if (fewestGuesses) badges.push(`${uiIcon('star')}最少次數`);
   } else {
     store.recordLoss(s.difficulty);
   }
@@ -456,20 +459,21 @@ async function finishGame(result) {
   render();
   const summary =
     result === 'won'
-      ? `${badges ? `<p>${badges}</p>` : ''}<dl class="result-list">
+      ? `${winHead(badges)}<dl class="result-list">
           <dt>難度</dt><dd>${cfg.label}</dd>
           <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
           <dt>猜測次數</dt><dd>${s.guesses.length} / ${cfg.maxGuesses}</dd>
           <dt>錯誤次數</dt><dd>${s.mistakes}（不合理猜測）</dd>
           <dt>已用提示</dt><dd>${s.hintsUsed} / ${cfg.hints}</dd>
         </dl>`
-      : `<p>${cfg.maxGuesses} 次都用完了。密碼是：</p><div class="reveal">${s.secret.map((c) => pegHtml(c)).join('')}</div>
+      : `<img class="lost-art" src="img/think.webp" alt="" width="336" height="336"><p class="lost-text">${cfg.maxGuesses} 次都用完了。密碼是：</p><div class="reveal">${s.secret.map((c) => pegHtml(c)).join('')}</div>
         <dl class="result-list"><dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd><dt>錯誤次數</dt><dd>${s.mistakes}（不合理猜測）</dd></dl>`;
   const pending = openModal({
     title: result === 'won' ? '破解成功！' : '這次沒破解',
+    className: 'win',
     html: `${summary}<div id="recap">${recapHtml(s, null)}</div>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -652,13 +656,15 @@ function onKeyDown(e) {
   }
   if (app.screen !== 'game') return;
   if (app.paused) {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if ((e.key === 'Enter' && !e.target.closest('.lobby-btn')) || e.key === ' ') {
       e.preventDefault();
       resumeGame();
     }
     return;
   }
   const key = e.key;
+  // 焦點在小房子上時，Enter 是開啟連結，不當成遊戲按鍵。
+  if (key === 'Enter' && e.target.closest('.lobby-btn')) return;
   let handled = true;
   if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') onUndo();
   else if (e.ctrlKey || e.metaKey || e.altKey) handled = false;
@@ -692,11 +698,11 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '開始新局…', value: 'new' },
-      { label: '重開本局', value: 'restart', className: 'danger-text' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '玩法', value: 'rules' },
-      { label: '回首頁', value: 'home' },
+      { label: '開始新局…', value: 'new', icon: 'puzzle' },
+      { label: '重開本局', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '玩法', value: 'rules', icon: 'rules' },
+      { label: '回遊戲首頁', value: 'home', icon: 'flag' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -726,10 +732,10 @@ async function openStats() {
   }).join('');
   const choice = await openModal({
     title: '統計',
-    html: `<div style="overflow-x:auto"><table class="stats-table">
+    html: `<div class="table-scroll"><table class="stats-table">
       <thead><tr><th>難度</th><th>開局</th><th>完成</th><th>失敗</th><th>最佳</th><th>平均</th><th>最少次數</th><th>平均次數</th><th>無提示</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-      <p style="margin-top:10px;font-size:13px">統計只存在這台裝置。「次數」是破解時用的猜測次數；「無提示」為未使用提示完成的局數。</p>`,
+      <p class="fine">統計只存在這台裝置。「次數」是破解時用的猜測次數；「無提示」為未使用提示完成的局數。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -752,7 +758,7 @@ function openRules() {
       </ul>
       <p>回饋只告訴你「幾個」，不告訴你「是哪一個」。例如密碼是 <b>紅 紅 藍 綠</b>，猜 <b>紅 藍 紅 黃</b> 會得到「全對 1、位置錯 2」：第 1 位的紅色全對；藍色和另一個紅色密碼裡有，但位置錯了；黃色密碼裡沒有。</p>
       <p>在次數用完前猜中整組密碼就破解成功。如果送出的猜測和先前的回饋矛盾（不可能是密碼），會標示 ⚠ 並記一次錯誤。</p>
-      <p>每個顏色都印有數字，只看數字也能玩。「筆記」可以把確定不是的顏色劃掉；「提示」會揭示最左邊一個位置。</p>
+      <p>每個顏色都有固定的數字和形狀，只看數字或形狀也能玩。「筆記」可以把確定不是的顏色劃掉；「提示」會揭示最左邊一個位置。</p>
       <p><b>電腦鍵盤</b>：數字鍵選顏色、左右方向鍵移動、Backspace 清除、Enter 送出、N 筆記、H 提示、P 或 Esc 暫停、Ctrl／⌘＋Z 復原。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
   });
@@ -769,7 +775,7 @@ function buildDifficultyButtons() {
     b.type = 'button';
     b.className = 'difficulty-btn';
     b.dataset.difficulty = key;
-    b.innerHTML = `${cfg.label}<small>${cfg.pegs} 位 ${cfg.colors} 色・${cfg.repeat ? '可重複' : '不重複'}<br>最多 ${cfg.maxGuesses} 次</small>`;
+    b.innerHTML = `${pips(DIFFICULTY_KEYS.indexOf(key) + 1)}<span>${cfg.label}</span><small>${cfg.pegs} 位 ${cfg.colors} 色・${cfg.repeat ? '可重複' : '不重複'}<br>最多 ${cfg.maxGuesses} 次</small>`;
     els.difficultyList.appendChild(b);
   }
 }
@@ -792,8 +798,7 @@ function buildControls() {
   for (let c = 0; c < cfg.colors; c++) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `peg color-btn${LIGHT_COLORS.has(c) ? ' light' : ''}`;
-    b.style.setProperty('--pc', `var(--c${c + 1})`);
+    b.className = `peg color-btn k${c + 1}`;
     b.dataset.c = String(c);
     b.textContent = String(c + 1);
     els.palette.appendChild(b);
@@ -832,9 +837,7 @@ function render() {
   const over = isOver(s);
   els.input.querySelectorAll('.slot').forEach((b, p) => {
     const c = s.input[p];
-    b.className = `peg slot${c < 0 ? ' empty' : ''}${LIGHT_COLORS.has(c) ? ' light' : ''}${s.revealed[p] ? ' locked' : ''}${p === s.sel && !over ? ' selected' : ''}`;
-    if (c >= 0) b.style.setProperty('--pc', `var(--c${c + 1})`);
-    else b.style.removeProperty('--pc');
+    b.className = `peg slot ${c < 0 ? 'empty' : `k${c + 1}`}${s.revealed[p] ? ' locked' : ''}${p === s.sel && !over ? ' selected' : ''}`;
     b.textContent = c >= 0 ? String(c + 1) : '';
     b.setAttribute('aria-label', `第 ${p + 1} 位，${c >= 0 ? `${c + 1} 號${COLOR_NAMES[c]}` : '空'}${s.revealed[p] ? '（提示，已鎖定）' : ''}${p === s.sel ? '，已選取' : ''}`);
   });
@@ -1029,7 +1032,7 @@ function bindEvents() {
   });
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
-  els.homeBtn.addEventListener('click', goHome);
+  document.querySelectorAll('.lobby-btn').forEach((a) => a.addEventListener('click', leaveForLobby));
   els.menuBtn.addEventListener('click', openGameMenu);
   els.input.addEventListener('click', (e) => {
     const b = e.target.closest('.slot');
@@ -1074,19 +1077,25 @@ function bindEvents() {
 }
 
 /**
- * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示返回大廳的連結。
+ * 左上角小房子的網址：大廳會在 localStorage 記錄自己的路徑；沒有紀錄或格式不符時為上一層目錄。
  */
-function setupPortalLink() {
+function setupLobbyLinks() {
   let path = null;
   try {
     path = localStorage.getItem('games.portal');
   } catch {
-    // 忽略：無法讀取時不顯示連結。
+    // 忽略：無法讀取時使用上一層目錄。
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
+  document.querySelectorAll('.lobby-btn').forEach((a) => {
+    a.href = path;
+  });
+}
+
+/** 按下小房子：離開前先暫停並存檔，大廳的「接著玩」才接得回來；換頁由連結本身處理。 */
+function leaveForLobby() {
+  if (app.screen === 'game') pauseGame();
+  persist();
 }
 
 /** 啟動程式。 */
@@ -1109,7 +1118,7 @@ function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupPortalLink();
+  setupLobbyLinks();
   showHome();
   setupServiceWorker();
 }

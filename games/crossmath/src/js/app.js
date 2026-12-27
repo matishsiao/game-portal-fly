@@ -12,6 +12,7 @@ import * as store from './storage.js';
 import { LEARN_REWARD, rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
+import { uiIcon, pips, winHead, themeButton } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -42,7 +43,6 @@ const els = {
   difficultyList: $('difficulty-list'),
   rulesBtn: $('rules-btn'),
   statsBtn: $('stats-btn'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   timer: $('timer'),
@@ -62,6 +62,7 @@ const els = {
   loading: $('loading'),
   loadingText: $('loading-text'),
   modal: $('modal'),
+  modalDialog: document.querySelector('#modal .dialog'),
   modalTitle: $('modal-title'),
   modalBody: $('modal-body'),
   modalActions: $('modal-actions'),
@@ -169,7 +170,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -187,25 +188,28 @@ function cycleTheme() {
  * @param {object} options 選項。
  * @param {string} options.title 標題。
  * @param {string} [options.html] 內容 HTML（僅限程式內建字串）。
- * @param {{label: string, value: any, className?: string}[]} [options.menu] 直向選單項目。
+ * @param {{label: string, value: any, className?: string, icon?: string}[]} [options.menu] 直向選單項目；icon 為共用圖示名稱。
  * @param {{label: string, value: any, className?: string}[]} [options.actions] 底部按鈕。
+ * @param {string} [options.className] 對話框另加的樣式（win 為結算畫面）。
  * @param {any} [options.dismissValue=null] 點背景或按 Esc 關閉時的回傳值。
  * @returns {Promise<any>} 使用者選擇的值。
  */
-function openModal({ title, html = '', menu = [], actions = [], dismissValue = null }) {
+function openModal({ title, html = '', menu = [], actions = [], className = '', dismissValue = null }) {
   closeModal(dismissValue);
+  els.modalDialog.className = `dialog ${className}`.trim();
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   els.modalActions.innerHTML = '';
   /**
    * 建立對話框按鈕。
-   * @param {{label: string, value: any, className?: string}} item 按鈕設定。
+   * @param {{label: string, value: any, className?: string, icon?: string}} item 按鈕設定。
    * @returns {HTMLButtonElement} 按鈕。
    */
   const makeButton = (item) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = item.label;
+    if (item.icon) b.insertAdjacentHTML('afterbegin', uiIcon(item.icon));
     if (item.className) b.className = item.className;
     b.addEventListener('click', () => closeModal(item.value));
     return b;
@@ -219,6 +223,7 @@ function openModal({ title, html = '', menu = [], actions = [], dismissValue = n
   actions.forEach((item) => els.modalActions.appendChild(makeButton(item)));
   els.modalActions.hidden = actions.length === 0;
   els.modal.hidden = false;
+  els.modalBody.scrollTop = 0;
   els.modal.dataset.dismiss = JSON.stringify(dismissValue);
   const first = els.modal.querySelector('button.primary') || els.modal.querySelector('button');
   if (first) first.focus({ preventScroll: true });
@@ -559,8 +564,9 @@ async function finishGame() {
   const label = DIFFICULTIES[s.difficulty].label;
   const choice = await openModal({
     title: '完成！',
+    className: 'win',
     html:
-      (newRecord ? '<p><span class="record-badge">🏆 新紀錄</span></p>' : '') +
+      winHead(newRecord ? [`${uiIcon('trophy')}新紀錄`] : []) +
       `${rewardHtml(reward)}<dl class="result-list">
         <dt>難度</dt><dd>${label}</dd>
         <dt>耗時</dt><dd>${formatTime(s.elapsedMs)}</dd>
@@ -568,7 +574,7 @@ async function finishGame() {
         <dt>已用提示</dt><dd>${s.hintsUsed} / ${hintQuota(s)}</dd>
       </dl>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -857,13 +863,15 @@ function onKeyDown(e) {
   }
   if (app.screen !== 'game' || !els.loading.hidden) return;
   if (app.paused) {
-    if (e.key === 'Enter' || e.key === ' ') {
+    if ((e.key === 'Enter' && !e.target.closest('.lobby-btn')) || e.key === ' ') {
       e.preventDefault();
       resumeGame();
     }
     return;
   }
   const key = e.key;
+  // 焦點在小房子上時，Enter 是開啟連結，不當成遊戲按鍵。
+  if (key === 'Enter' && e.target.closest('.lobby-btn')) return;
   let handled = true;
   if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') onUndo();
   else if (e.ctrlKey || e.metaKey || e.altKey) handled = false;
@@ -898,10 +906,10 @@ async function openGameMenu() {
   const choice = await openModal({
     title: '選單',
     menu: [
-      { label: '開始新局…', value: 'new' },
-      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text' },
-      { label: THEME_LABEL[app.settings.theme], value: 'theme' },
-      { label: '回首頁', value: 'home' },
+      { label: '開始新局…', value: 'new', icon: 'puzzle' },
+      { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
+      { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
+      { label: '回遊戲首頁', value: 'home', icon: 'flag' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -938,7 +946,7 @@ async function openStats() {
     html: `<table class="stats-table">
       <thead><tr><th>難度</th><th>開局</th><th>完成</th><th>最佳</th><th>平均</th><th>無提示</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      <p style="margin-top:10px;font-size:13px">統計只存在這台裝置。「無提示」為未使用提示完成的局數。</p>`,
+      <p class="fine">統計只存在這台裝置。「無提示」為未使用提示完成的局數。</p>`,
     actions: [
       { label: '重設統計', value: 'reset', className: 'danger' },
       { label: '關閉', value: null, className: 'primary' },
@@ -962,7 +970,7 @@ function openRules() {
         <li>所有算式同時成立就完成了。</li>
       </ol>
       <p>填錯會立即以紅色和 ✕ 標示並記一次錯誤，數字留在盤面上供你修改；點選其他數字可直接替換，清除後數字會回到數字庫。</p>
-      <p>🎁 <b>口袋地城獎勵</b>：第一次就填對才算。<b>簡單</b>一盤全對得 1 顆星，5 盤內集滿 3 顆星就達標；<b>中等</b> 2 盤合計答對 60%；<b>困難</b>、<b>專家</b>每盤答對 60%。</p>
+      <p>${uiIcon('gift', 'ico inline')} <b>口袋地城獎勵</b>：第一次就填對才算。<b>簡單</b>一盤全對得 1 顆星，5 盤內集滿 3 顆星就達標；<b>中等</b> 2 盤合計答對 60%；<b>困難</b>、<b>專家</b>每盤答對 60%。</p>
       <p><b>電腦鍵盤</b>：方向鍵移動、輸入 1～2 位數後按 Enter 填入、Backspace 清除、N 筆記、H 提示、P 或 Esc 暫停、Ctrl／⌘＋Z 復原。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
   });
@@ -979,7 +987,7 @@ function buildDifficultyButtons() {
     b.type = 'button';
     b.className = 'difficulty-btn';
     b.dataset.difficulty = key;
-    b.innerHTML = `${cfg.label}<small>${cfg.size} × ${cfg.size} · 提示 ${cfg.hints} 次</small>`;
+    b.innerHTML = `${pips(DIFFICULTY_KEYS.indexOf(key) + 1)}<span>${cfg.label}</span><small>${cfg.size} × ${cfg.size} · 提示 ${cfg.hints} 次</small>`;
     els.difficultyList.appendChild(b);
   }
 }
@@ -1263,7 +1271,7 @@ function bindEvents() {
   });
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
-  els.homeBtn.addEventListener('click', goHome);
+  document.querySelectorAll('.lobby-btn').forEach((a) => a.addEventListener('click', leaveForLobby));
   els.menuBtn.addEventListener('click', openGameMenu);
   els.board.addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
@@ -1306,19 +1314,25 @@ function bindEvents() {
 }
 
 /**
- * 與遊戲選單部署在同一網域時（選單會在 localStorage 記錄自己的路徑），顯示返回選單的連結。
+ * 左上角小房子的網址：大廳會在 localStorage 記錄自己的路徑；沒有紀錄或格式不符時為上一層目錄。
  */
-function setupPortalLink() {
+function setupLobbyLinks() {
   let path = null;
   try {
     path = localStorage.getItem('games.portal');
   } catch {
-    // 忽略：無法讀取時不顯示連結。
+    // 忽略：無法讀取時使用上一層目錄。
   }
   if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
+  document.querySelectorAll('.lobby-btn').forEach((a) => {
+    a.href = path;
+  });
+}
+
+/** 按下小房子：離開前先暫停並存檔，大廳的「接著玩」才接得回來；換頁由連結本身處理。 */
+function leaveForLobby() {
+  if (app.screen === 'game') pauseGame();
+  persist();
 }
 
 /** 啟動程式。 */
@@ -1344,7 +1358,7 @@ function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupPortalLink();
+  setupLobbyLinks();
   showHome();
   setupServiceWorker();
 }
