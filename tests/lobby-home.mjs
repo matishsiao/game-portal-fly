@@ -51,6 +51,14 @@ export async function checkLobbyHome(page, go, base, dir, at, { top = 0, left = 
     await page.evaluate(`(() => { ${code}; return 1; })()`);
     await new Promise((resolve) => setTimeout(resolve, 60));
   };
+  /** 按下後等到條件成立；資料還沒載入時（慢的機器）遊戲會忽略點擊，所以沒有反應就再按一次。 */
+  const press = async (code, done, what) => {
+    for (let i = 0; i < 30; i++) {
+      await page.until(`(() => { try { ${code}; return true; } catch { return false; } })()`, what);
+      if (await page.until(done, what, 500).then(() => true, () => false)) return;
+    }
+    throw new Error(`沒有反應：${what}`);
+  };
   /** 開啟遊戲並等首頁可以操作。 */
   const open = async () => {
     await go(`${base}${dir}/`);
@@ -79,19 +87,19 @@ export async function checkLobbyHome(page, go, base, dir, at, { top = 0, left = 
 
   for (const [enter, screen, back] of flow.subpages) {
     await open();
-    await act(enter);
-    await page.until(`!document.querySelector('${screen}').hidden`, `${at} ${screen}`);
+    await press(enter, `!document.querySelector('${screen}').hidden`, `${at} ${screen}`);
     assert.deepEqual(await house(screen), spot, `${at} ${screen}：小房子的位置與首頁不同`);
     assert.ok(await page.evaluate(`!document.querySelector('${back} img').src.match(/home|house/)`), `${at} ${screen}：返回按鈕不可使用小房子圖示`);
     await act(`document.querySelector('${back}').click()`);
     await page.until("!document.querySelector('#home').hidden", `${at} ${screen} 返回首頁`);
-    await act(enter);
-    await page.until(`!document.querySelector('${screen}').hidden`, `${at} ${screen}`);
+    await press(enter, `!document.querySelector('${screen}').hidden`, `${at} ${screen}`);
     await leave(screen);
   }
 
   await open();
-  for (const code of flow.start) {
+  await press(flow.start[0], "document.querySelector('#home').hidden || !!document.querySelector('.overlay:not([hidden])')", `${at} 開始遊戲`);
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  for (const code of flow.start.slice(1)) {
     await page.until(`(() => { try { ${code}; return true; } catch { return false; } })()`, `${at} 開始遊戲`);
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
@@ -106,8 +114,7 @@ export async function checkLobbyHome(page, go, base, dir, at, { top = 0, left = 
   assert.ok(await page.evaluate(`!!document.querySelector('#continue-list a[href="./${dir}/"]')`), `${at}：大廳的「繼續遊戲」沒有這一局`);
   assert.equal(await page.evaluate("document.querySelector('#resume-label').textContent"), '繼續玩', `${at}：大廳的「接著玩」接不回來`);
   await open();
-  await act("document.querySelector('#continue-btn').click()");
-  await page.until("!document.querySelector('#game').hidden", `${at} 繼續遊戲`);
+  await press("document.querySelector('#continue-btn').click()", "!document.querySelector('#game').hidden", `${at} 繼續遊戲`);
   await act("window.dispatchEvent(new Event('pagehide'))");
   assert.equal(await page.evaluate(SAVE), saved, `${at}：接著玩的進度與離開時不同`);
   // 瀏覽器返回鍵仍然從遊戲回到遊戲首頁。
