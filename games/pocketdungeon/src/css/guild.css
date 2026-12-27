@@ -679,7 +679,7 @@ body:not(.in-game) {
   border-radius: 9px;
   background: #b3202e;
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   text-align: center;
 }
@@ -790,7 +790,7 @@ body:not(.in-game) {
   border-radius: 50%;
   background: #ffd04d;
   color: #33170c;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 900;
   line-height: 13px;
   text-align: center;

@@ -1,5 +1,5 @@
 // 介面檢查頁的啟動程式：隔離存檔、放入測試角色，再載入正式的畫面與 app.js。
-// 網址參數：run=1 有進行中的探險、tips=1 還沒看過新手提示、freeze=1 固定時間與亂數、state=main|empty|full|new|shared|rebirth|home 角色狀態、card=break-ask 等題目卡、theme=light|dark。
+// 網址參數：run=1 有進行中的探險、tips=1 還沒看過新手提示、freeze=1 固定時間與亂數、state=main|empty|full|new|shared|rebirth|home 角色狀態、card=break-ask 等題目卡、theme=light|dark、timer=1 以計時器推進畫面（沒有顯示在螢幕上的 WebKit 不會呼叫 requestAnimationFrame）。
 
 const params = new URLSearchParams(location.search);
 /** 測試存檔的前綴；與正式存檔分開，每個工作（slot）也各自一份，才能同時截多張。 */
@@ -39,6 +39,7 @@ async function until(check) {
 async function boot() {
   for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
   isolateStorage();
+  if (params.has('timer')) window.requestAnimationFrame = (step) => setTimeout(() => step(performance.now()), 16);
   // 比對影格用：時間與亂數固定，同一格才會畫得完全相同。
   if (params.has('freeze')) {
     performance.now = () => 1000;

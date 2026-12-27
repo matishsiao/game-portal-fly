@@ -43,7 +43,7 @@ let bad = 0;
  */
 async function take({ name, query = '', run = '', width, height, theme }, slot) {
   const id = `${name}-${width}x${height}${theme === 'dark' ? '-dark' : ''}`;
-  const url = `http://localhost:${PORT}/dev/ui-check.html?slot=${slot}&theme=${theme}&${query}`;
+  const url = `http://localhost:${PORT}/dev/ui-check.html?slot=${slot}&theme=${theme}${webkit ? '&timer=1' : ''}&${query}`;
   const page = webkit || await chrome.open('about:blank');
   if (webkit) {
     await page.view(width, height, theme === 'dark');
