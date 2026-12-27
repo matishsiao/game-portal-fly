@@ -1,5 +1,5 @@
 // 介面檢查頁的啟動程式：隔離存檔、放入測試角色，再載入正式的畫面與 app.js。
-// 網址參數：run=1 有進行中的探險、state=main|empty|full|new 角色狀態、theme=light|dark。
+// 網址參數：run=1 有進行中的探險、tips=1 還沒看過新手提示、freeze=1 固定時間與亂數、state=main|empty|full|new 角色狀態、theme=light|dark。
 
 const params = new URLSearchParams(location.search);
 /** 測試存檔的前綴；與正式存檔分開，每個工作（slot）也各自一份，才能同時截多張。 */
@@ -37,13 +37,20 @@ async function until(check) {
 
 /** 啟動。 */
 async function boot() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
   isolateStorage();
+  // 比對影格用：時間與亂數固定，同一格才會畫得完全相同。
+  if (params.has('freeze')) {
+    performance.now = () => 1000;
+    Date.now = () => 1798300000000;
+    Math.random = () => 0.5;
+  }
   await new Promise((resolve) => {
     const req = indexedDB.deleteDatabase(`${PREFIX}pocketdungeon`);
     req.onsuccess = req.onerror = req.onblocked = resolve;
   });
   const { seed, winRun, loseRun } = await import('./ui-fixture.js');
-  await seed({ run: params.has('run'), state: params.get('state') || 'main', theme: params.get('theme') || 'light' });
+  await seed({ run: params.has('run'), state: params.get('state') || 'main', tips: params.has('tips'), theme: params.get('theme') || 'light' });
   const doc = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html');
   for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
     const copy = document.createElement('link');

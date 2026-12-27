@@ -94,15 +94,15 @@ function applyState(ch, state) {
 
 /**
  * 寫入測試存檔。
- * @param {{run: boolean, state: string, theme: string}} options 是否有進行中的探險、角色狀態與主題。
+ * @param {{run: boolean, state: string, tips: boolean, theme: string}} options 是否有進行中的探險、角色狀態、是否顯示新手提示與主題。
  * @returns {Promise<void>}
  */
-export async function seed({ run, state, theme }) {
+export async function seed({ run, state, tips, theme }) {
   await store.openDb();
   localStorage.setItem('games.portal', '/');
   localStorage.setItem('pocketdungeon.settings', JSON.stringify({ ...store.loadSettings(), theme }));
   if (state === 'new') return;
-  localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', 'elem', 'read', 'break']));
+  if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', 'elem', 'read', 'break']));
   localStorage.setItem('games.rewards', JSON.stringify([['idiom', '中等 第一次過關', 2], ['science', '困難 第一次全對', 4], ['olympiad', '簡單 第一次過關', 1]].map(([game, label, tier], i) => ({ id: `${game}:demo${i}:clear`, game, type: 'clear', tier, label, at: 1798300000000 }))));
   const main = warrior();
   applyState(main, state);

@@ -3,8 +3,31 @@
 /** 進入主要角色的村莊並切到指定分頁。 */
 const go = (tab, more = '') => `await tap('[data-char="warrior"]'); await until(() => app.screen === 'village'); await tap('[data-tab="${tab}"]'); ${more}`;
 
+/** 繼續探險並立刻以指定的方式結束，等結算出現。 */
+const end = (how) => `await tap('#continue-btn'); await until(() => app.world); await tap('#resume-btn'); window.${how}(); await until(() => !$('#modal').hidden);`;
+
 /** 所有畫面：名稱對應 query（ui-check.html 的參數）與 run（在頁面執行的步驟）。 */
 export const SCREENS = {
+  home: {},
+  'home-run': { query: 'run=1' },
+  'home-new': { query: 'state=new' },
+  create: { run: "await tap('[data-create]');" },
+  rules: { run: "await tap('#rules-btn');" },
+  stats: { run: "await tap('#stats-btn');" },
+  'stats-reset': { run: "await tap('#stats-btn'); await tap('#modal-actions .danger');" },
+  settings: { run: "await tap('#settings-btn');" },
+  'other-run': { query: 'run=1', run: "await tap('[data-char=archer]');" },
+  update: { run: "$('#update-banner').hidden = false;" },
+  pause: { query: 'run=1', run: "await tap('#continue-btn');" },
+  'pause-abandon': { query: 'run=1', run: "await tap('#continue-btn'); await tap('#abandon-btn');" },
+  'pause-scroll': { query: 'run=1', run: "await tap('#continue-btn'); await tap('#scroll-btn');" },
+  'end-win': { query: 'run=1', run: end('__win') },
+  'end-lose': { query: 'run=1', run: end('__lose') },
+  'end-open': { query: 'run=1', run: `${end('__win')} await tap('.loot-row summary');` },
+  rewards: { run: go('gate', "await tap('#gift-btn');") },
+  gift: { run: go('bag', "await tap('[data-bag-cat=item]'); await tap('[data-cell^=\"gift:\"]');") },
+  'gift-open': { run: go('bag', "await tap('[data-bag-cat=item]'); await tap('[data-cell^=\"gift:\"]'); await tap('#modal-actions .primary');") },
+  tip: { query: 'tips=1', run: go('bag', "await until(() => !$('#modal').hidden);") },
   bag: { run: go('bag') },
   'bag-item': { run: go('bag', "await tap('[data-bag-cat=item]');") },
   'bag-gem': { run: go('bag', "await tap('[data-bag-cat=gem]');") },

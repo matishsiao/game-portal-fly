@@ -56,7 +56,7 @@ async function take({ name, query = '', run = '', width, height, theme }, slot) 
   }
   try {
     await page.until('document.documentElement.dataset.ready === "1"', id, 15000);
-    await page.evaluate(`(async () => { const app = window.__app, until = window.__until, $ = (s) => document.querySelector(s), tap = async (s) => { const el = await Promise.race([until(() => $(s)), new Promise((r) => setTimeout(r, 4000))]); if (!el) throw new Error('找不到 ' + s); el.click(); await new Promise((r) => setTimeout(r, 60)); }; ${run}; document.activeElement?.blur(); return true; })()`);
+    await page.evaluate(`Promise.race([new Promise((r, reject) => setTimeout(() => reject(new Error('步驟逾時')), 9000)), (async () => { const app = window.__app, until = window.__until, $ = (s) => document.querySelector(s), tap = async (s) => { const el = await Promise.race([until(() => $(s)), new Promise((r) => setTimeout(r, 4000))]); if (!el) throw new Error('找不到 ' + s); el.click(); await new Promise((r) => setTimeout(r, 60)); }; ${run}; document.activeElement?.blur(); return true; })()])`);
     // 沒有顯示在螢幕上的 WebKit 不會推進動畫，截圖前直接跑完。
     await page.evaluate('document.getAnimations().forEach((a) => a.effect.getComputedTiming().iterations !== Infinity && a.finish())');
     await sleep(300);
@@ -75,7 +75,7 @@ async function take({ name, query = '', run = '', width, height, theme }, slot) 
     }
   } catch (error) {
     bad++;
-    console.log('✗', id, error.message);
+    console.log('✗', id, error.message, await page.evaluate('document.body.innerText.slice(0, 200)').catch(() => ''));
   }
   if (!webkit) await page.send('Page.close');
 }

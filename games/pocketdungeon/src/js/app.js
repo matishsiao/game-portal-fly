@@ -243,15 +243,17 @@ function wornTag(ch, it) {
 
 // ---------- 主題 ----------
 
-/** 主題按鈕的文字。 */
-const THEME_LABEL = { system: '主題：跟隨系統', light: '主題：淺色', dark: '主題：深色' };
+/** 主題按鈕的文字與圖示。 */
+const THEME_LABEL = { system: ['跟隨系統', 'system'], light: ['淺色', 'light'], dark: ['深色', 'dark'] };
 
 /** 套用目前主題設定。 */
 function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  const [label, icon] = THEME_LABEL[theme];
+  els.themeBtn.innerHTML = `${gi(icon)}${label}`;
+  els.themeBtn.setAttribute('aria-label', `切換主題，目前：${label}`);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */
@@ -417,16 +419,16 @@ function renderHome() {
   const pending = store.loadRewards().filter((r) => !app.claimed.includes(r.id)).length;
   $('home-gifts').hidden = !pending;
   $('home-gifts').innerHTML = pending
-    ? `<img src="${iconUrl('gift')}" alt=""><span><b>有 ${pending} 個獎勵禮包等你領取</b><small>${app.chars.size ? '選擇角色進入村莊，點上方 🎁 領取到該角色的背包' : '禮包會一直保留，建立角色後到村莊點上方 🎁 領取'}</small></span>`
+    ? `<img src="${iconUrl('gift')}" alt=""><span><b>有 ${pending} 個獎勵禮包等你領取</b><small>${app.chars.size ? '選擇角色進入村莊，點上方的寶箱領取到該角色的背包' : '禮包會一直保留，建立角色後到村莊點上方的寶箱領取'}</small></span>`
     : '';
   els.charList.innerHTML = CLASS_KEYS.map((cls) => {
     const ch = app.chars.get(cls);
     if (!ch) {
-      return `<button type="button" class="char-card empty" data-create="${cls}"><img src="${heroDataUrl(cls)}" alt="" class="char-img ghost"><span class="char-text"><b>建立${CLASSES[cls].name}</b><small>${classBlurb(cls)}</small></span></button>`;
+      return `<button type="button" class="char-card empty" data-create="${cls}"><span class="char-pic"><img src="${heroDataUrl(cls)}" alt="" class="ghost"></span><span class="char-text"><b>建立${CLASSES[cls].name}</b><small>${classBlurb(cls)}</small></span><i class="char-go" aria-hidden="true">＋</i></button>`;
     }
     const best = AREA_KEYS.filter((a) => village.areaUnlocked(ch, a)).pop();
     const busy = app.run && app.run.charId === cls ? '<em class="busy">探險中</em>' : '';
-    return `<button type="button" class="char-card" data-char="${cls}" data-cls="${cls}"><img src="${heroDataUrl(cls)}" alt="" class="char-img"><span class="char-text"><b>${esc(ch.name)} ${busy}</b><small>${village.classTitle(ch)}${ch.rebirth ? ` ${'★'.repeat(ch.rebirth)}` : ''}・Lv.${ch.level}・${AREAS[best].name} 深度 ${village.maxDepth(ch, best)}</small><small class="gold-text">${ch.gold}G</small></span></button>`;
+    return `<button type="button" class="char-card" data-char="${cls}" data-cls="${cls}"><span class="char-pic"><img src="${heroDataUrl(cls)}" alt=""></span><span class="char-text"><b>${esc(ch.name)} ${busy}</b><small>${village.classTitle(ch)}${ch.rebirth ? ` ${'★'.repeat(ch.rebirth)}` : ''}・Lv.${ch.level}<span class="gold-text">${ch.gold}G</span></small><small>${AREAS[best].name} 深度 ${village.maxDepth(ch, best)}</small></span><i class="char-go" aria-hidden="true">▶</i></button>`;
   }).join('');
 }
 
@@ -446,7 +448,7 @@ function classBlurb(cls) {
 async function createCharacter(cls) {
   const ok = await openModal({
     title: `建立${CLASSES[cls].name}`,
-    html: `<div class="create-head"><img src="${heroDataUrl(cls, 5)}" alt="" class="char-img"><p>${classBlurb(cls)}<br><small class="muted">初始 HP ${CLASSES[cls].base.hp}・攻擊 ${CLASSES[cls].base.atk}・防禦 ${CLASSES[cls].base.def}・速度 ${CLASSES[cls].base.spd}</small></p></div>
+    html: `<div class="create-head"><div class="doll-hero" aria-hidden="true"><img src="${heroDataUrl(cls, 8)}" alt=""></div><div><b>${classBlurb(cls)}</b><dl class="result-list">${[['HP', 'hp'], ['攻擊', 'atk'], ['防禦', 'def'], ['速度', 'spd']].map(([name, k]) => `<dt>初始${name}</dt><dd>${CLASSES[cls].base[k]}</dd>`).join('')}</dl></div></div>
       <label class="field">名稱（最多 8 字）<input id="name-input" type="text" maxlength="8" placeholder="${CLASSES[cls].name}" autocomplete="off"></label>`,
     actions: [
       { label: '取消', value: false },
@@ -480,7 +482,7 @@ async function selectCharacter(id) {
       html: `<p>${esc(other.name)} 還在${AREAS[app.run.snap.area].name}探險中。同時只能進行一趟探險。</p>`,
       menu: [
         { label: `繼續 ${esc(other.name)} 的探險`, value: 'continue' },
-        { label: '放棄那一趟（失去一半本趟金幣）', value: 'abandon', className: 'danger-text' },
+        { label: `<span>放棄那一趟<small>失去一半本趟金幣</small></span>${gi('grave')}`, value: 'abandon' },
         { label: `先保留，只進入 ${esc(app.chars.get(id).name)} 的村莊`, value: 'keep' },
       ],
       actions: [{ label: '取消', value: null }],
@@ -674,7 +676,7 @@ function gatePanel(ch) {
     const prev = AREA_KEYS[ai - 1];
     const sub = unlocked
       ? `<span class="area-progress"><i style="width:${((cleared / total) * 100).toFixed(1)}%"></i></span><small>已破關 ${cleared}／${total} 深度・開放到深度 ${open}・累計破關 ${clears} 次</small>`
-      : `<small class="area-lock">🔒 擊敗${AREAS[prev].name}的 Boss 後解鎖</small>`;
+      : `<small class="area-lock"><img class="gi inline" src="img/guild/i-lock.webp" alt=""> 擊敗${AREAS[prev].name}的 Boss 後解鎖</small>`;
     return `<button type="button" class="area-banner area-card-btn theme-${a.theme}${unlocked ? '' : ' locked'}" data-gate-area="${area}"${unlocked ? '' : ' aria-disabled="true"'}>
       <div class="area-top"><img class="area-boss" src="${monsterDataUrl(a.boss[0], 2)}" alt=""><div class="area-title"><b>${ai + 1}・${a.name}${area === current ? ' <em class="now-tag">進行中</em>' : ''}</b><small>${a.boss.length > 1 ? '隨機強化 Boss' : `Boss：${BOSSES[a.boss[0]].name}`}</small></div><span class="rec-chip">Lv.${a.recommend[0]}～${a.recommend[1]}</span>${unlocked ? '<span class="area-go">›</span>' : ''}</div>
       ${sub}${ticketNeed(ch, area)}</button>`;
@@ -769,7 +771,7 @@ function areaView(ch, area) {
     const clears = (ch.clears && ch.clears[`${area}-${n.depth}`]) || 0;
     if (open && !clears && !current) current = n;
     const cls = !open ? 'locked' : clears ? 'cleared' : 'open';
-    const evo = clears >= EVOLVE.clears ? '<i class="pin-evo" aria-hidden="true">🔥</i>' : '';
+    const evo = clears >= EVOLVE.clears ? '<i class="pin-evo" aria-hidden="true"><img class="gi inline" src="img/guild/i-flame.webp" alt=""></i>' : '';
     return `<button type="button" class="map-node ${cls}${current === n ? ' current' : ''}" style="${pct(n.x, n.y)}" data-map-node="${area}:${n.depth}" aria-label="深度 ${n.depth}${open ? (clears ? `，破關 ${clears} 次` : '，可挑戰') : '，尚未開放'}">
       <span class="pin">${open ? '' : '✝'}</span>${evo}<small class="pin-label">${ai + 1}-${n.depth}${clears ? `<i>✓${clears}</i>` : ''}</small></button>`;
   });
@@ -778,7 +780,7 @@ function areaView(ch, area) {
   const evoClears = (ch.clears && ch.clears[`${area}-evo`]) || 0;
   const evoNo = nodes.length + 1;
   const bossImg = `<button type="button" class="map-boss-btn${evoOpen ? '' : ' locked'}${evoOpen && !evoClears && !current ? ' current' : ''}" style="${pct(boss.x, boss.y)}" data-map-node="${area}:evo" aria-label="第 ${evoNo} 關：進化 Boss${evoOpen ? (evoClears ? `，打倒 ${evoClears} 次` : '，可挑戰') : '，尚未開放'}">
-      <img class="map-boss big${evoOpen ? '' : ' locked'}" src="${monsterDataUrl(a.boss[0], 3, evoOpen)}" alt="">${evoOpen ? '<i class="pin-evo" aria-hidden="true">🔥</i>' : '<i class="boss-lock" aria-hidden="true">🔒</i>'}
+      <img class="map-boss big${evoOpen ? '' : ' locked'}" src="${monsterDataUrl(a.boss[0], 3, evoOpen)}" alt="">${evoOpen ? '<i class="pin-evo" aria-hidden="true"><img class="gi inline" src="img/guild/i-flame.webp" alt=""></i>' : '<i class="boss-lock" aria-hidden="true"><img class="gi inline" src="img/guild/i-lock.webp" alt=""></i>'}
       <span class="map-boss-tag">${ai + 1}-${evoNo} 進化 Boss${evoClears ? ` ✓${evoClears}` : ''}</span></button>`;
   return `<div class="area-head-bar"><button type="button" class="link-btn" data-gate-back="1">‹ 所有區域</button></div>
     <div class="area-banner theme-${a.theme}"><div class="area-top"><img class="area-boss" src="${monsterDataUrl(a.boss[0], 2)}" alt=""><div class="area-title"><b>${ai + 1}・${a.name}</b><small>${a.boss.length > 1 ? '隨機強化 Boss' : `Boss：${BOSSES[a.boss[0]].name}`}・每趟 3 層＋Boss</small></div><span class="rec-chip">Lv.${a.recommend[0]}～${a.recommend[1]}</span></div>${ticketNeed(ch, area)}</div>
@@ -804,22 +806,22 @@ async function openMapNode(ch, key) {
   const evoLevel = Math.round(dungeonLevel(area, depth, FLOORS));
   const title = evoStage ? `${ai + 1}-${last + 1}　${a.name} 進化 Boss` : `${ai + 1}-${depth}　${a.name} 深度 ${depth}`;
   const boss = evoStage
-    ? `<div class="node-head"><img src="${monsterDataUrl(a.boss[0], 3, true)}" alt=""><div><b>🔥 進化${a.boss.length > 1 ? 'Boss（隨機）' : BOSSES[a.boss[0]].name}</b><small class="muted">地城 Lv.${evoLevel}・比深度 ${last} 的 Boss 更強</small></div></div>`
+    ? `<div class="node-head"><img src="${monsterDataUrl(a.boss[0], 3, true)}" alt=""><div><b><img class="gi inline" src="img/guild/i-flame.webp" alt=""> 進化${a.boss.length > 1 ? 'Boss（隨機）' : BOSSES[a.boss[0]].name}</b><small class="muted">地城 Lv.${evoLevel}・比深度 ${last} 的 Boss 更強</small></div></div>`
     : `<div class="node-head"><img src="${monsterDataUrl(a.boss[0], 3)}" alt=""><div><b>${bossName}</b><small class="muted">${village.depthLabel(area, depth)}・建議 Lv.${a.recommend[0]}～${a.recommend[1]}</small></div></div>`;
   if (evoStage && !village.evoUnlocked(ch, area)) {
-    await openModal({ title, html: `${boss}<p>🔒 打倒深度 ${last} 的 Boss 後開放。</p><p class="muted small">進去就直接在 Boss 房間挑戰進化 Boss（血量 ×${EVOLVE.hp}、攻擊 ×${EVOLVE.atk}、招式更快），沒有一般樓層。</p>`, actions: [{ label: '知道了', value: null, className: 'primary' }] });
+    await openModal({ title, html: `${boss}<p><img class="gi inline" src="img/guild/i-lock.webp" alt=""> 打倒深度 ${last} 的 Boss 後開放。</p><p class="muted small">進去就直接在 Boss 房間挑戰進化 Boss（血量 ×${EVOLVE.hp}、攻擊 ×${EVOLVE.atk}、招式更快），沒有一般樓層。</p>`, actions: [{ label: '知道了', value: null, className: 'primary' }] });
     return;
   }
   if (!evoStage && depth > max) {
     const prev = AREA_KEYS[ai - 1];
     const why = !village.areaUnlocked(ch, area) ? `擊敗${AREAS[prev].name}的 Boss 後解鎖。` : `擊敗深度 ${depth - 1} 的 Boss 後解鎖。`;
-    await openModal({ title, html: `${boss}<p>🔒 ${why}</p>`, actions: [{ label: '知道了', value: null, className: 'primary' }] });
+    await openModal({ title, html: `${boss}<p><img class="gi inline" src="img/guild/i-lock.webp" alt=""> ${why}</p>`, actions: [{ label: '知道了', value: null, className: 'primary' }] });
     return;
   }
   const clears = (ch.clears && ch.clears[`${area}-${evoStage ? 'evo' : depth}`]) || 0;
   const evo = evoStage
-    ? `<p class="evo-note">🔥 直接在 Boss 房間挑戰進化 Boss：血量 ×${EVOLVE.hp}、攻擊 ×${EVOLVE.atk}。打倒後必掉 ${EVOLVE.items} 件等級 +${EVOLVE.levelBonus} 的裝備、2 顆寶石和技能書，金幣 ×${EVOLVE.gold}、經驗 ×${EVOLVE.xp}。</p>`
-    : clears >= EVOLVE.clears ? `<p class="evo-note">🔥 打倒 Boss 時有 ${Math.round(EVOLVE.chance * 100)}% 機率復活成進化 Boss（獎勵更好）</p>` : `<p class="muted small">再破關 ${EVOLVE.clears - clears} 次後，Boss 有機會進化。</p>`;
+    ? `<p class="evo-note"><img class="gi inline" src="img/guild/i-flame.webp" alt=""> 直接在 Boss 房間挑戰進化 Boss：血量 ×${EVOLVE.hp}、攻擊 ×${EVOLVE.atk}。打倒後必掉 ${EVOLVE.items} 件等級 +${EVOLVE.levelBonus} 的裝備、2 顆寶石和技能書，金幣 ×${EVOLVE.gold}、經驗 ×${EVOLVE.xp}。</p>`
+    : clears >= EVOLVE.clears ? `<p class="evo-note"><img class="gi inline" src="img/guild/i-flame.webp" alt=""> 打倒 Boss 時有 ${Math.round(EVOLVE.chance * 100)}% 機率復活成進化 Boss（獎勵更好）</p>` : `<p class="muted small">再破關 ${EVOLVE.clears - clears} 次後，Boss 有機會進化。</p>`;
   // 入場卷：有就出發（用掉 1 張）；沒有但有高階的就用高階的抵（買得到時也可以改用買的）；都沒有但金幣夠時可以「購買並出發」；都沒有時提示到其他遊戲過關拿禮包（禮包一定有入場卷）。
   const tier = village.ticketTier(area);
   const use = village.usableTicket(ch, area);
@@ -828,7 +830,7 @@ async function openMapNode(ch, key) {
   const pending = store.loadRewards().filter((r) => !app.claimed.includes(r.id)).length;
   // 商店每種入場卷每天限購，今天賣完時不能「購買並出發」，改提示到學習遊戲拿禮包。
   const soldOut = village.ticketShopLeft(ch, tier) <= 0;
-  const hint = `<p class="ticket-hint">🎁 ${pending ? `你有 ${pending} 筆獲得紀錄還沒領取，裡面有入場卷！` : learnTicketHint()}</p>`;
+  const hint = `<p class="ticket-hint"><img class="gi inline" src="img/guild/i-chest.webp" alt=""> ${pending ? `你有 ${pending} 筆獲得紀錄還沒領取，裡面有入場卷！` : learnTicketHint()}</p>`;
   const ticketLine = have
     ? `<p class="ticket-line"><img src="${iconUrl(`ticket${use}`)}" alt="">${use > tier ? `沒有${TICKET.names[tier - 1]}，改用 1 張${TICKET.names[use - 1]}抵` : `出發時用掉 1 張${TICKET.names[tier - 1]}`}（持有 ${village.ticketCount(ch, use)} 張）</p>`
     : soldOut
@@ -900,7 +902,7 @@ function shopPanel(ch) {
     return `<div class="shop-row"><img src="${iconUrl(`ticket${k + 1}`)}" alt="" class="icon"><div class="item-main"><b>${TICKET.names[k]}</b><span class="item-stats">${Object.keys(TICKET.area).filter((a) => TICKET.area[a] === k + 1 && village.areaUnlocked(ch, a)).map((a) => AREAS[a].name).join('、')}・持有 ${village.ticketCount(ch, k + 1)} 張・今天剩 ${left}／${TICKET.shopDaily} 張</span></div><button type="button" class="buy-btn" data-buy-ticket="${k + 1}"${left ? '' : ' disabled'}>${left ? `${TICKET.price[k]}G` : '已賣完'}</button></div>`;
   }).join('');
   const anySold = Array.from({ length: village.progressTicketTier(ch) }, (_, k) => village.ticketShopLeft(ch, k + 1) <= 0).some(Boolean);
-  const ticketNote = anySold ? `<p class="ticket-hint">🎁 入場卷每天每種限購 ${TICKET.shopDaily} 張，明天再來補貨。${learnTicketHint()}</p>` : '';
+  const ticketNote = anySold ? `<p class="ticket-hint"><img class="gi inline" src="img/guild/i-chest.webp" alt=""> 入場卷每天每種限購 ${TICKET.shopDaily} 張，明天再來補貨。${learnTicketHint()}</p>` : '';
   const items = ch.shop.length
     ? ch.shop.map((e, i) => `<div class="shop-row">${itemHtml(e.item)}${compareHtml(ch, e.item)}<button type="button" class="buy-btn" data-buy-item="${i}">${e.price}G</button></div>`).join('')
     : '<p class="muted">今天的裝備都賣完了，下次回村莊時會進新貨。</p>';
@@ -1043,7 +1045,7 @@ function syncHomeLinks(ch) {
   const fresh = home.syncLinks(ch, store.loadLearnCards());
   if (!fresh.length) return '';
   store.saveProgress(ch);
-  return `🎓 學科連動解鎖：${fresh.map((k) => LINKS[k].name).join('、')}`;
+  return `學科連動解鎖：${fresh.map((k) => LINKS[k].name).join('、')}`;
 }
 
 /**
@@ -1073,20 +1075,20 @@ function homePanel(ch) {
   const land = LAND[h.level - 1];
   const ready = h.plots.filter((p) => home.cropStage(p) === 2).length;
   const animals = h.placed.filter((p) => ANIMALS[p.id]);
-  const status = [ready && `🌾 ${ready} 塊田可以收成`, animals.some((p) => p.stock) && '🥚 動物有產物可以收取', animals.some((p) => p.food <= 0) && '🌿 有動物肚子餓了'].filter(Boolean).join('・');
+  const status = [ready && `<img class="gi inline" src="img/guild/i-wheat.webp" alt=""> ${ready} 塊田可以收成`, animals.some((p) => p.stock) && '<img class="gi inline" src="img/guild/i-egg.webp" alt=""> 動物有產物可以收取', animals.some((p) => p.food <= 0) && '🌿 有動物肚子餓了'].filter(Boolean).join('・');
   const need = home.expandNeed(ch);
   const expand = need.max
     ? '<span class="muted small">已經是最大的土地了。</span>'
     : `<div class="home-expand"><b>擴建到等級 ${h.level + 1}</b><span class="muted small">房子 ${need.next.house.join('×')} 格・田地 ${need.next.plots} 塊・可養 ${need.next.animals} 隻動物</span>
-      <p class="home-needs">${Object.entries(need.next.mats).map(([m, n]) => `<span class="home-need${(h.mats[m] || 0) >= n ? '' : ' short'}"><img src="${homeSmallIcon(m)}" alt="">${home.homeMatName(m)} ${h.mats[m] || 0}／${n}</span>`).join('')}<span class="home-need${ch.gold >= need.next.price ? '' : ' short'}">💰 ${need.next.price}G</span></p>
+      <p class="home-needs">${Object.entries(need.next.mats).map(([m, n]) => `<span class="home-need${(h.mats[m] || 0) >= n ? '' : ' short'}"><img src="${homeSmallIcon(m)}" alt="">${home.homeMatName(m)} ${h.mats[m] || 0}／${n}</span>`).join('')}<span class="home-need${ch.gold >= need.next.price ? '' : ' short'}"><img class="gi inline" src="${iconUrl('coin')}" alt="金幣"> ${need.next.price}G</span></p>
       ${need.missing.length ? `<span class="muted small">${need.missing.join('、')}</span>` : ''}<button type="button" class="primary-btn" data-home-expand="1"${need.missing.length ? ' disabled' : ''}>擴建</button></div>`;
   return `${head}
-    <div class="home-card"><b>我的房子・土地等級 ${h.level}</b><span class="muted small">房子 ${land.house[0]}×${land.house[1]} 格・庭院田地 ${land.plots} 塊・動物 ${animals.length}／${land.animals} 隻・已擺放 ${h.placed.length} 件・庫存 ${Object.values(h.inventory).reduce((a, b) => a + b, 0)} 件</span>${status ? `<span class="small home-status">${status}</span>` : ''}<button type="button" class="primary-btn go-house" data-go-house="1">🏠 回家</button><span class="muted small">在家裡走到工作台製作家具、到藥草台做藥水和料理、點田地種植與收成、點動物餵牧草與收取產物；按「佈置」擺放家具。</span></div>
+    <div class="home-card"><b>我的房子・土地等級 ${h.level}</b><span class="muted small">房子 ${land.house[0]}×${land.house[1]} 格・庭院田地 ${land.plots} 塊・動物 ${animals.length}／${land.animals} 隻・已擺放 ${h.placed.length} 件・庫存 ${Object.values(h.inventory).reduce((a, b) => a + b, 0)} 件</span>${status ? `<span class="small home-status">${status}</span>` : ''}<button type="button" class="primary-btn go-house" data-go-house="1"><img class="gi inline" src="img/guild/i-garden.webp" alt=""> 回家</button><span class="muted small">在家裡走到工作台製作家具、到藥草台做藥水和料理、點田地種植與收成、點動物餵牧草與收取產物；按「佈置」擺放家具。</span></div>
     ${expand}
     <h3>家園材料 <small class="muted">（不佔背包・每種上限 999）</small></h3><div class="inv-grid home-grid">${mats}</div>
     <p class="muted small">每個地城會掉不同的材料：${HOME_MATS.filter((m) => m.area).map((m) => `${AREAS[m.area].name}→${m.name}`).join('、')}；深淵會掉各種材料。木材、石塊、布料也可以在商店買。</p>
     <h3>種子與肥料</h3><div class="inv-grid home-grid">${seeds}${fert}</div>
-    <p class="muted small">🎁 肥料只能從學習遊戲的獎勵禮包取得，可以讓作物立刻長大一階。</p>`;
+    <p class="muted small"><img class="gi inline" src="img/guild/i-chest.webp" alt=""> 肥料只能從學習遊戲的獎勵禮包取得，可以讓作物立刻長大一階。</p>`;
 }
 
 /**
@@ -1125,7 +1127,7 @@ function homeBookHtml(ch) {
  */
 function homeGoodsHtml(ch) {
   const h = home.homeOf(ch);
-  const meal = h.meal ? `<div class="home-card meal-now"><b>🍽 已吃：${MEALS[h.meal].name}</b><span class="small">下一趟探險 ${home.mealText(h.meal)}（出發時生效，探險結束就失效）</span></div>` : '<p class="muted small">還沒吃料理。吃一道料理，下一趟探險就有小幅加成（一次只能吃一種）。</p>';
+  const meal = h.meal ? `<div class="home-card meal-now"><b><img class="gi inline" src="img/guild/i-stew.webp" alt=""> 已吃：${MEALS[h.meal].name}</b><span class="small">下一趟探險 ${home.mealText(h.meal)}（出發時生效，探險結束就失效）</span></div>` : '<p class="muted small">還沒吃料理。吃一道料理，下一趟探險就有小幅加成（一次只能吃一種）。</p>';
   const meals = MEAL_KEYS.filter((k) => h.meals[k] > 0).map((k) => goodCell(k, MEALS[k].name, h.meals[k], `data-eat="${k}" aria-label="${MEALS[k].name}：${home.mealText(k)}"`)).join('');
   const goods = GOOD_KEYS.filter((k) => h.produce[k] > 0).map((k) => goodCell(k, GOODS[k].name, h.produce[k])).join('');
   return `${meal}<h3>料理 <small class="muted">（點了吃）</small></h3><div class="inv-grid home-grid">${meals || '<span class="muted small">還沒有料理：在家裡的藥草台製作。</span>'}</div>
@@ -1143,13 +1145,13 @@ function homeDiaryHtml(ch) {
   // 每個學科連動一列（已解鎖或解鎖方法）。
   const links = Object.entries(LINKS).map(([k, l]) => {
     const on = home.linkOn(ch, k);
-    return `<li class="link-row${on ? ' on' : ''}"><b>${on ? '✅' : '🔒'} ${l.name}</b><small class="muted">${on ? '已解鎖' : `到${l.hint}收集任一張知識卡`}</small></li>`;
+    return `<li class="link-row${on ? ' on' : ''}"><b>${on ? '<img class="gi inline" src="img/guild/i-study.webp" alt="">' : '<img class="gi inline" src="img/guild/i-lock.webp" alt="">'} ${l.name}</b><small class="muted">${on ? '已解鎖' : `到${l.hint}收集任一張知識卡`}</small></li>`;
   }).join('');
   // 每篇觀察日記一列（沒看過的顯示問號）。
   const entries = Object.entries(DIARY).map(([k, d]) => {
     const name = ANIMALS[k] ? HOME_ITEMS[k].name : CROPS[k].name;
     const seen = h.diary.includes(k);
-    return `<li class="diary-row${seen ? '' : ' locked'}"><img src="${homeSmallIcon(ANIMALS[k] ? ANIMALS[k].product : k)}" alt=""><div><b>${seen ? name : '？？？'}</b><p class="small">${seen ? `${d.text}<br><small class="muted">📚 想知道更多：${d.more}</small>` : `第一次${ANIMALS[k] ? '收取產物' : '收成'}時記錄`}</p></div></li>`;
+    return `<li class="diary-row${seen ? '' : ' locked'}"><img src="${homeSmallIcon(ANIMALS[k] ? ANIMALS[k].product : k)}" alt=""><div><b>${seen ? name : '？？？'}</b><p class="small">${seen ? `${d.text}<br><small class="muted"><img class="gi inline" src="img/guild/i-rules.webp" alt=""> 想知道更多：${d.more}</small>` : `第一次${ANIMALS[k] ? '收取產物' : '收成'}時記錄`}</p></div></li>`;
   }).join('');
   return `<p class="muted small">在自然探險與社會科學收集知識卡，家園就會解鎖新的動植物與內容。</p><ul class="link-list">${links}</ul>
     <h3>觀察日記 <small class="muted">${h.diary.length}／${Object.keys(DIARY).length}</small></h3><ul class="diary-list">${entries}</ul>`;
@@ -1161,7 +1163,7 @@ function homeDiaryHtml(ch) {
  * @returns {string} HTML。
  */
 function homeMarketHtml(ch) {
-  if (!home.linkOn(ch, 'market')) return `<div class="home-card"><b>🔒 村莊市集還沒開張</b><span class="small">到${LINKS.market.hint}收集任一張知識卡，就能在市集賣出多的作物與動物產物。</span></div>`;
+  if (!home.linkOn(ch, 'market')) return `<div class="home-card"><b><img class="gi inline" src="img/guild/i-lock.webp" alt=""> 村莊市集還沒開張</b><span class="small">到${LINKS.market.hint}收集任一張知識卡，就能在市集賣出多的作物與動物產物。</span></div>`;
   const h = home.homeOf(ch);
   const day = village.localDay();
   // 每種持有的物產一列（今天的價格與需求）。
@@ -1172,7 +1174,7 @@ function homeMarketHtml(ch) {
     const n = h.produce[k];
     return `<div class="shop-row"><img src="${homeSmallIcon(k)}" alt="" class="icon"><div class="item-main"><b>${GOODS[k].name}</b><span class="item-stats">今天 ${price}G／份・${tag}・持有 ${n}</span></div><button type="button" class="buy-btn" data-sell-good="${k}" data-n="1">賣 1</button>${n > 1 ? `<button type="button" class="buy-btn" data-sell-good="${k}" data-n="${n}">全部</button>` : ''}</div>`;
   }).join('');
-  return `<p class="muted small">📈 價格由「供給」和「需求」決定：今天想買某種東西的人多（需求高），價格就上漲；同一天賣出越多，市集上的貨越多（供給增加），價格就慢慢下降。隔天價格會重新變動。</p>${rows || '<p class="muted">沒有可以賣的物產。</p>'}`;
+  return `<p class="muted small"><img class="gi inline" src="img/guild/i-market.webp" alt=""> 價格由「供給」和「需求」決定：今天想買某種東西的人多（需求高），價格就上漲；同一天賣出越多，市集上的貨越多（供給增加），價格就慢慢下降。隔天價格會重新變動。</p>${rows || '<p class="muted">沒有可以賣的物產。</p>'}`;
 }
 
 /**
@@ -1192,13 +1194,13 @@ function homeShopHtml(ch) {
   const seeds = CROP_KEYS.filter((k) => !CROPS[k].special || home.linkOn(ch, CROPS[k].link)).map((k) => {
     const c = CROPS[k];
     const lock = !home.linkOn(ch, c.link);
-    return `<div class="shop-row${lock ? ' locked' : ''}"><img src="${homeSmallIcon('seed')}" alt="" class="icon"><div class="item-main"><b>${c.special ? '🇹🇼 ' : ''}${c.name}種子</b><span class="item-stats">${lock ? `🔒 到${LINKS[c.link].hint}收集知識卡就能種` : `${c.tree ? '果樹・可以重複收成' : '收成一次'}・約 ${c.hours} 小時成熟`}・持有 ${h.seeds[k] || 0}</span></div><button type="button" class="buy-btn" data-buy-seed="${k}"${lock ? ' disabled' : ''}>${c.seedPrice}G</button></div>`;
+    return `<div class="shop-row${lock ? ' locked' : ''}"><img src="${homeSmallIcon('seed')}" alt="" class="icon"><div class="item-main"><b>${c.special ? '🇹🇼 ' : ''}${c.name}種子</b><span class="item-stats">${lock ? `<img class="gi inline" src="img/guild/i-lock.webp" alt=""> 到${LINKS[c.link].hint}收集知識卡就能種` : `${c.tree ? '果樹・可以重複收成' : '收成一次'}・約 ${c.hours} 小時成熟`}・持有 ${h.seeds[k] || 0}</span></div><button type="button" class="buy-btn" data-buy-seed="${k}"${lock ? ' disabled' : ''}>${c.seedPrice}G</button></div>`;
   }).join('');
   const feed = `<div class="shop-row"><img src="${homeSmallIcon(RANCH.feed)}" alt="" class="icon"><div class="item-main"><b>牧草</b><span class="item-stats">動物的飼料，一份吃 ${RANCH.feedHours} 小時・持有 ${h.produce[RANCH.feed] || 0}</span></div><button type="button" class="buy-btn" data-buy-feed="1">${RANCH.feedPrice}G</button><button type="button" class="buy-btn" data-buy-feed="10">×10<small>${RANCH.feedPrice * 10}G</small></button></div>`;
   // 每種動物一列（未解鎖或土地等級不足時不能買）。
   const animals = Object.entries(ANIMALS).map(([k, a]) => {
     const lock = !home.linkOn(ch, a.link);
-    const why = lock ? `🔒 到${LINKS[a.link].hint}收集知識卡就能養` : h.level < a.land ? `需要土地等級 ${a.land}` : `每 ${a.hours} 小時產出${GOODS[a.product].name}（要餵牧草）`;
+    const why = lock ? `<img class="gi inline" src="img/guild/i-lock.webp" alt=""> 到${LINKS[a.link].hint}收集知識卡就能養` : h.level < a.land ? `需要土地等級 ${a.land}` : `每 ${a.hours} 小時產出${GOODS[a.product].name}（要餵牧草）`;
     return `<div class="shop-row${lock ? ' locked' : ''}"><img src="${homeIconUrl(k)}" alt="" class="icon"><div class="item-main"><b>${HOME_ITEMS[k].name}</b><span class="item-stats">${why}</span></div><button type="button" class="buy-btn" data-buy-animal="${k}"${lock || h.level < a.land ? ' disabled' : ''}>${a.price}G</button></div>`;
   }).join('');
   return `<h3>家園材料</h3>${mats}<h3>家具製作書 <small class="muted">（每天刷新）</small></h3>${recipes}<h3>種子</h3>${seeds}<h3>牧場 <small class="muted">（土地等級 ${h.level} 可養 ${LAND[h.level - 1].animals} 隻）</small></h3>${feed}${animals}`;
@@ -1224,7 +1226,7 @@ async function openHomeItem(ch, key) {
   const act = await openModal({
     title: known ? it.name : `${it.name}（尚未學會）`,
     html: `<div class="home-detail"><img src="${homeIconUrl(key, !known)}" alt=""><div><span class="rarity r${it.rarity}">${HOME_RARITY[it.rarity]}</span> ${it.type === 'furniture' ? '家具' : '裝飾'}・${it.size.join('×')} 格${it.yard ? '・庭院' : ''}<br><small class="muted">${place}<br>製作書來源：${src}</small></div></div>
-      <p class="home-needs">${mats}<span class="home-need${ch.gold >= it.gold ? '' : ' short'}">💰 ${it.gold}G</span></p>${h.inventory[key] ? `<p class="muted small">庫存 ${h.inventory[key]} 件</p>` : ''}${known && miss.length ? `<p class="muted small">${miss.join('、')}</p>` : ''}`,
+      <p class="home-needs">${mats}<span class="home-need${ch.gold >= it.gold ? '' : ' short'}"><img class="gi inline" src="${iconUrl('coin')}" alt="金幣"> ${it.gold}G</span></p>${h.inventory[key] ? `<p class="muted small">庫存 ${h.inventory[key]} 件</p>` : ''}${known && miss.length ? `<p class="muted small">${miss.join('、')}</p>` : ''}`,
     actions: [{ label: '關閉', value: null }, ...(known ? [{ label: '製作', value: 'craft', className: 'primary', disabled: miss.length > 0 }] : [])],
   });
   return act === 'craft' ? home.craftHomeItem(ch, key) : null;
@@ -1401,8 +1403,8 @@ async function showDiary(key) {
   if (!key) return;
   const name = ANIMALS[key] ? HOME_ITEMS[key].name : CROPS[key].name;
   await openModal({
-    title: `📔 觀察日記：${name}`,
-    html: `<div class="home-detail"><img src="${homeSmallIcon(ANIMALS[key] ? ANIMALS[key].product : key)}" alt=""><p>${DIARY[key].text}</p></div><p class="muted small">📚 想知道更多，到${DIARY[key].more}練習看看！</p>`,
+    title: `觀察日記：${name}`,
+    html: `<div class="home-detail"><img src="${homeSmallIcon(ANIMALS[key] ? ANIMALS[key].product : key)}" alt=""><p>${DIARY[key].text}</p></div><p class="muted small"><img class="gi inline" src="img/guild/i-rules.webp" alt=""> 想知道更多，到${DIARY[key].more}練習看看！</p>`,
     actions: [{ label: '記下來了', value: null, className: 'primary' }],
   });
 }
@@ -1708,8 +1710,8 @@ function renderHouseEditUI(ch) {
   if (id) {
     fl.innerHTML = `<button type="button" class="float-btn no" data-float="cancel" aria-label="取消">✕</button><button type="button" class="float-btn yes${pv && pv.ok ? '' : ' off'}" data-float="ok" aria-label="放在這裡">✓</button>`;
   } else {
-    const dye = ANIMALS[sel.id] ? '' : '<button type="button" class="float-btn act" data-float="dye"><i>🎨</i><small>染色</small></button>';
-    fl.innerHTML = `<button type="button" class="float-btn act" data-float="move"><i>✥</i><small>移動</small></button><button type="button" class="float-btn act" data-float="flip"><i>⇋</i><small>翻轉</small></button>${dye}<button type="button" class="float-btn act" data-float="store"><i>📦</i><small>收回</small></button><button type="button" class="float-btn no" data-float="done" aria-label="取消選取">✕</button>`;
+    const dye = ANIMALS[sel.id] ? '' : '<button type="button" class="float-btn act" data-float="dye"><i><img class="gi inline" src="img/guild/i-dye.webp" alt=""></i><small>染色</small></button>';
+    fl.innerHTML = `<button type="button" class="float-btn act" data-float="move"><i>✥</i><small>移動</small></button><button type="button" class="float-btn act" data-float="flip"><i>⇋</i><small>翻轉</small></button>${dye}<button type="button" class="float-btn act" data-float="store"><i><img class="gi inline" src="img/guild/i-crate.webp" alt=""></i><small>收回</small></button><button type="button" class="float-btn no" data-float="done" aria-label="取消選取">✕</button>`;
   }
 }
 
@@ -1761,7 +1763,7 @@ function renderHouseBar(ch) {
   $('house-edit-btn').classList.toggle('on', editing);
   $('house-edit-btn').textContent = editing ? '完成' : '佈置';
   $('house-back-btn').hidden = editing;
-  $('house-title').textContent = editing ? '🛠 佈置模式' : `${ch.name} 的家`;
+  $('house-title').textContent = editing ? '佈置模式' : `${ch.name} 的家`;
   renderHouseEditUI(ch);
   if (!editing) {
     bar.innerHTML = '<p class="muted small">點地板走過去；點工作台製作家具、藥草台做藥水與料理、田地種植與收成、動物餵牧草與收取產物。鍵盤：方向鍵或 WASD 移動，空白鍵與旁邊的物件互動。</p>';
@@ -1998,7 +2000,7 @@ function bagCells(ch, cat, ups) {
     ch.potions > 0 ? stackCell('potion', ch.potions, 'potion:', '', '回復藥水') : '',
     ch.cures > 0 ? stackCell('cure', ch.cures, 'cure:', '', '淨化藥水') : '',
     ch.scroll > 0 ? stackCell('key', ch.scroll, 'scroll:', '', '回城卷軸') : '',
-    ...TICKET.names.map((name, k) => (village.ticketCount(ch, k + 1) ? stackCell(`ticket${k + 1}`, village.ticketCount(ch, k + 1), `ticket:${k + 1}`, '', name) : '')),
+    ...TICKET.names.map((name, k) => (village.ticketCount(ch, k + 1) ? stackCell(`ticket${k + 1}`, village.ticketCount(ch, k + 1), `ticket:${k + 1}`, '', name, 'data-cell', name.replace('入場卷', '')) : '')),
     ch.bagExpand > 0 ? stackCell('pouch', ch.bagExpand, 'pouch:', '', '背包擴充袋') : '',
     ...stackCells({ gifts: ch.gifts }, ch, 'data-cell'),
   ].filter(Boolean);
@@ -2065,10 +2067,11 @@ function itemCell(it, key, attr = 'data-cell') {
  * @param {string} cls 額外的 class（材料以稀有度著色）。
  * @param {string} name 名稱（無障礙標籤）。
  * @param {string} [attr='data-cell'] 點擊代碼的屬性名稱。
+ * @param {string} [mark=''] 右上角的等級文字（禮包與入場卷，不只靠顏色分辨）。
  * @returns {string} HTML。
  */
-function stackCell(icon, n, key, cls, name, attr = 'data-cell') {
-  return `<button type="button" class="inv-cell stack ${cls}" ${attr}="${key}" aria-label="${name} ×${n}"><img src="${iconUrl(icon)}" alt=""><b class="cell-count">${n}</b></button>`;
+function stackCell(icon, n, key, cls, name, attr = 'data-cell', mark = '') {
+  return `<button type="button" class="inv-cell stack ${cls}" ${attr}="${key}" aria-label="${name} ×${n}"><img src="${iconUrl(icon)}" alt="">${mark ? `<b class="cell-tier">${mark}</b>` : ''}<b class="cell-count">${n}</b></button>`;
 }
 
 /**
@@ -2085,7 +2088,7 @@ function stackCells(src, ch, attr) {
   return [
     ...MATERIALS.filter((m) => has('mats', m.key)).map((m) => stackCell(m.key, src.mats[m.key], `mat:${m.key}`, `r${MATERIALS.indexOf(m)}`, m.name, attr)),
     ...CRAFT.books.filter((b) => has('books', b)).map((b) => stackCell('book', src.books[b], `book:${b}`, 'book', village.bookName(b), attr)),
-    ...Object.keys(src.gifts || {}).filter((t) => has('gifts', t)).sort().map((t) => stackCell('gift', src.gifts[t], `gift:${t}`, `gift-cell tier${t}`, `${GIFT.names[t - 1]}`, attr)),
+    ...Object.keys(src.gifts || {}).filter((t) => has('gifts', t)).sort().map((t) => stackCell('gift', src.gifts[t], `gift:${t}`, `gift-cell tier${t}`, GIFT.names[t - 1], attr, GIFT.names[t - 1].replace('禮包', ''))),
     ...Object.keys(src.shards || {}).filter((id) => has('shards', id)).map((id) => stackCell('shard', src.shards[id], `shard:${id}`, `sbook r${rar(id)}${src.shards[id] >= GIFT.shardNeed ? ' ready' : ''}`, `技能書碎片「${skills.SKILLS[id].name}」`, attr)),
     ...Object.keys(src.skillBooks || {}).filter((id) => has('skillBooks', id)).map((id) => stackCell('skillbook', src.skillBooks[id], `sbook:${id}`, `sbook r${rar(id)}${skills.learnedBooks(ch).includes(id) ? ' learned' : ''}`, `${RARITIES[rar(id)].name}技能書「${skills.SKILLS[id].name}」`, attr)),
   ];
@@ -2498,7 +2501,7 @@ function skillPanel(ch) {
   const trip = app.skillTrip ? skillTripHtml(ch) : '';
   // 技能欄：已裝備技能的圖示；尚未開放的格子上鎖。
   const slots = ch.skills.slots.map((id, n) => {
-    if (n >= count) return `<span class="skill-slot locked"><span class="skill-ico">🔒</span><small>技能 ${n + 1}</small><small class="muted">第 ${n + 1} 個技能</small></span>`;
+    if (n >= count) return `<span class="skill-slot locked"><span class="skill-ico"><img class="gi inline" src="img/guild/i-lock.webp" alt=""></span><small>技能 ${n + 1}</small><small class="muted">第 ${n + 1} 個技能</small></span>`;
     const sk = id && skills.SKILLS[id];
     return `<span class="skill-slot${sk ? '' : ' empty'}"><span class="skill-ico">${sk ? skillIcon(id, sk.kind) : ''}</span><small>技能 ${n + 1}</small><small class="muted">${sk ? sk.short : '未裝備'}</small></span>`;
   }).join('');
@@ -2550,7 +2553,7 @@ function skillPanel(ch) {
 function skillCell(icon, name, lvText, lockText, attrs, opt = {}) {
   const cls = ['skill-cell', opt.passive ? 'passive' : '', opt.rebirth ? 'rebirth' : '', opt.book ? `book r${opt.rarity || 0}` : '', lockText ? 'locked' : '', opt.dim ? 'dim' : ''].filter(Boolean).join(' ');
   return `<button type="button" class="${cls}" ${attrs} aria-label="${name}${lockText ? `（${lockText}）` : ''}">
-    <span class="skill-ico">${lockText ? '🔒' : icon}</span><small class="skill-name">${name}</small>
+    <span class="skill-ico">${lockText ? '<img class="gi inline" src="img/guild/i-lock.webp" alt="">' : icon}</span><small class="skill-name">${name}</small>
     ${lvText ? `<b class="skill-lv">${lvText}</b>` : ''}${opt.slot ? `<b class="skill-slot-no">${opt.slot}</b>` : ''}${opt.can ? '<i class="skill-up" aria-hidden="true">▲</i>' : ''}
     ${lockText ? `<small class="skill-lock">${lockText.replace('解鎖', '')}</small>` : ''}${opt.rebirth && !lockText ? `<i class="skill-star">${'★'.repeat(opt.rebirth)}</i>` : ''}${opt.off ? '<i class="skill-off">30%</i>' : ''}</button>`;
 }
@@ -3710,27 +3713,25 @@ async function finishRun(w, ch, result, { silent }) {
   await store.saveProgress(ch, null, app.codex);
   if (silent) return swept;
   const title = { victory: '探險成功！', dead: '倒下了…', recall: '使用回城卷軸', abandon: '放棄探險' }[result];
-  const items = r.items.length ? `<ul class="loot-list">${r.items.map((it) => `<li>${itemTitle(it)}</li>`).join('')}</ul>` : '<p class="muted">這趟沒有取得裝備。</p>';
+  const items = lootHtml(ch, r.items, r.gems);
   // 倒下時若還有技能沒用，在結算畫面最上方提醒（不另外跳視窗）；同樣內容的新手提示就不再出現。
   const hint = result === 'dead' ? skillHint(ch) : null;
   if (hint) {
     for (const [id, on] of [['skillpt', hint.points], ['newskill', hint.idle.length]]) if (on && !app.tipsSeen.includes(id)) app.tipsSeen.push(id);
     store.saveTips(app.tipsSeen);
   }
-  const html = `${hint ? skillHintHtml(hint) : ''}${newRecord ? '<span class="record-badge">最快擊敗紀錄！</span>' : ''}
-    ${swept ? `<p class="swept" id="swept">${esc(swept)}</p>` : ''}
-    <dl class="result-list">
-      <dt>地城</dt><dd>${AREAS[r.area].name} ${r.evo ? '進化 Boss 挑戰' : `深度 ${r.depth}`}${r.result === 'victory' ? `（第 ${r.clears} 次${r.evo ? '打倒' : `破關${r.evolved ? '・進化 Boss' : ''}`}）` : ''}</dd>
-      <dt>耗時</dt><dd>${formatTime(r.ms)}</dd>
-      <dt>擊倒數</dt><dd>${r.kills}</dd>
-      <dt>受到傷害</dt><dd>${r.damageTaken}</dd>
-      <dt>經驗值</dt><dd>+${r.xp}${r.levels ? `（升了 ${r.levels} 級）` : ''}</dd>
-      ${r.stones && (r.stones.enhance || r.stones.upgrade) ? `<dt>強化石／升級石</dt><dd>+${r.stones.enhance || 0}／+${r.stones.upgrade || 0}</dd>` : ''}
-      <dt>金幣</dt><dd>+${r.gold}G${r.goldLost ? `<small class="muted">（倒下失去 ${r.goldLost}G）</small>` : ''}</dd>
-    </dl>
-    ${r.unlocks.length ? `<p class="unlock">解鎖：${r.unlocks.join('、')}</p>` : ''}
-    <h3>取得的裝備</h3>${items}${r.gems.length ? `<h3>取得的寶石</h3><p>${gemSummary(r.gems)}</p>` : ''}${foundHtml(w)}${reviewHtml(w)}`;
-  const closed = openModal({ title, html, actions: [...(hint ? [{ label: '去看技能', value: 'skill' }] : []), { label: '回村莊', value: true, className: 'primary' }], dismissValue: true });
+  const won = result === 'victory';
+  /** 一格數字：名稱與內容。 */
+  const tile = (name, value) => `<span><small>${name}</small><b>${value}</b></span>`;
+  const place = `${AREAS[r.area].name} ${r.evo ? '進化 Boss 挑戰' : `深度 ${r.depth}`}`;
+  const clears = won ? `<small>第 ${r.clears} 次${r.evo ? '打倒' : `破關${r.evolved ? '・進化 Boss' : ''}`}</small>` : '';
+  const html = `${hint ? skillHintHtml(hint) : ''}<div class="end-head"><img src="img/guild/${won ? 'win' : 'rest'}.webp" alt=""><div><b>${place}</b>${clears}${newRecord ? '<span class="record-badge">最快擊敗紀錄！</span>' : ''}</div></div>
+    <div class="end-tiles">${tile('耗時', formatTime(r.ms))}${tile('擊倒數', r.kills)}${tile('受到傷害', r.damageTaken)}${tile('經驗值', `+${r.xp}`)}${tile('金幣', `+${r.gold}G`)}${r.stones && (r.stones.enhance || r.stones.upgrade) ? tile('強化／升級石', `+${r.stones.enhance || 0}／+${r.stones.upgrade || 0}`) : ''}</div>
+    ${r.levels ? `<p class="end-note good">升了 ${r.levels} 級！</p>` : ''}${r.goldLost ? `<p class="end-note">倒下失去 ${r.goldLost}G</p>` : ''}
+    ${r.unlocks.length ? `<p class="end-note good">解鎖：${r.unlocks.join('、')}</p>` : ''}
+    ${swept ? `<p class="end-note" id="swept">${esc(swept)}</p>` : ''}
+    ${items}${foundHtml(w)}${reviewHtml(w)}`;
+  const closed = openModal({ title, html, actions: [...(hint ? [{ label: '去看技能', value: 'skill' }] : []), { label: '回村莊', value: true, className: 'primary' }], dismissValue: true, className: won ? 'end win' : 'end' });
   if (swept) flySwept(w.swept);
   const act = await closed;
   app.ending = false;
@@ -3745,6 +3746,23 @@ async function finishRun(w, ch, result, { silent }) {
     return;
   }
   renderVillage();
+}
+
+/**
+ * 結算的掉落清單：每件裝備一列，點開看屬性與穿上後的變化；寶石同種合併。
+ * @param {object} ch 角色。
+ * @param {object[]} items 取得的裝備。
+ * @param {string[]} gems 取得的寶石。
+ * @returns {string} HTML。
+ */
+function lootHtml(ch, items, gems) {
+  const counts = new Map();
+  for (const g of gems) counts.set(g, (counts.get(g) || 0) + 1);
+  // 稀有的排前面，不用捲動就先看到最好的。
+  const rows = [...items].sort((a, b) => b.rarity - a.rarity).map((it) => `<details class="loot-row r${it.rarity}"><summary>${gearCell(it)}<span><b class="item-name r${it.rarity}">${esc(it.name)}${it.enhance ? ` +${it.enhance}` : ''}</b><small><span class="rarity r${it.rarity}">${RARITIES[it.rarity].name}</span> Lv.${it.level}</small></span></summary>
+    <p>${ITEM_SLOTS[it.slot]}・${describeStats(it)}${it.status ? `・${statusText(it.status)}` : ''}</p>${village.canWield(ch, it) ? diffHtml(ch, it, village.slotFor(ch, it)) : `<p class="muted">${village.weaponOwner(it)}用</p>`}</details>`);
+  const stones = [...counts].map(([g, n]) => `<span class="loot-chip">${gemIconImg(g)}${gemName(g)} ×${n}</span>`);
+  return `<h3>取得的裝備 <small class="muted">${items.length ? `${items.length} 件・點開看屬性` : ''}</small></h3>${rows.length ? `<div class="loot-rows">${rows.join('')}</div>` : '<p class="muted">這趟沒有取得裝備。</p>'}${stones.length ? `<h3>取得的寶石</h3><div class="loot-chips">${stones.join('')}</div>` : ''}`;
 }
 
 /**
@@ -3796,7 +3814,7 @@ function pauseGame() {
   resetInput();
   els.pauseCover.hidden = false;
   $('scroll-btn').disabled = app.world.player.scroll <= 0 || app.world.bossDefeated;
-  $('scroll-btn').textContent = app.world.player.scroll > 0 ? '使用回城卷軸' : '沒有回城卷軸';
+  $('scroll-btn').innerHTML = `<img class="gi" src="${iconUrl('key')}" alt="">${app.world.player.scroll > 0 ? '<span>使用回城卷軸<small>帶著全部所得回村</small></span>' : '沒有回城卷軸'}`;
   saveRun();
 }
 
@@ -4308,7 +4326,7 @@ const STAMPS = ['遇見', '觀察', '理解'];
 function codexBanner() {
   const met = CODEX_TYPES.filter((t) => app.codex.kills[t]).length;
   const news = codexNews(app.codex);
-  return `<button type="button" class="codex-banner${news ? ' has' : ''}" data-codex="1"><span aria-hidden="true">📖</span><span><b>怪物研究冊</b><small>遇見 ${met}／${CODEX_TYPES.length} 種・理解 ${app.codex.done.length} 種</small></span>${news ? `<em>${app.codex.quiz ? '有題目可以回答' : '有新的一頁'}</em>` : '<em>›</em>'}</button>`;
+  return `<button type="button" class="codex-banner${news ? ' has' : ''}" data-codex="1"><span aria-hidden="true"><img class="gi inline" src="img/guild/i-codex.webp" alt=""></span><span><b>怪物研究冊</b><small>遇見 ${met}／${CODEX_TYPES.length} 種・理解 ${app.codex.done.length} 種</small></span>${news ? `<em>${app.codex.quiz ? '有題目可以回答' : '有新的一頁'}</em>` : '<em>›</em>'}</button>`;
 }
 
 /**
@@ -4997,7 +5015,7 @@ async function openStats() {
     const avg = s.completed ? formatTime(s.totalMs / s.completed) : '—';
     return `<tr><td>${AREAS[a].name}</td><td>${s.started}</td><td>${s.completed}</td><td>${s.bestMs === null ? '—' : formatTime(s.bestMs)}</td><td>${avg}</td><td>${s.noHint}</td><td>${s.deaths}</td><td>${s.bestDepth || '—'}</td></tr>`;
   }).join('');
-  const html = `<div class="table-wrap"><table class="stats-table"><thead><tr><th>地城</th><th>進入</th><th>擊敗 Boss</th><th>最快</th><th>平均</th><th>不喝藥</th><th>倒下</th><th>最深</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const html = `<div class="table-wrap"><table class="stats-table"><thead><tr><th>地城</th><th>進入</th><th>擊敗<br>Boss</th><th>最快</th><th>平均</th><th>不喝<br>藥</th><th>倒下</th><th>最深</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="muted small">「不喝藥」為沒有使用藥水就擊敗 Boss 的次數；角色個別的統計在村莊的「角色」分頁。</p>`;
   const v = await openModal({ title: '統計', html, actions: [{ label: '重設統計', value: 'reset', className: 'danger' }, { label: '關閉', value: null, className: 'primary' }] });
   if (v === 'reset' && (await confirmDialog('重設統計', '確定要清除所有地城統計嗎？角色與裝備不受影響。', '重設'))) {
@@ -5017,7 +5035,7 @@ function openRules() {
       <li>地上出現<b>紅色範圍</b>或<b>虛線</b>時，代表怪物即將攻擊那裡，趕快閃避！</li>
       <li><b>看破與破綻</b>：在 Boss 的紅色範圍快打到時才閃開，血條下的寶石就會亮一顆；全部亮起時 Boss 會停下 3 秒，答對一題就使出重擊（每場最多 2 次）。不限時，可以跳過，答錯也不會受傷。</li>
       <li><b>求知祭壇</b>：第 1 層與第 3 層各有一座（小地圖上的青色菱形），走到旁邊按「翻開書本」。答一題就能選一個只在這趟有效的祝福：答對 3 選 1，答錯看完解說後 2 選 1。題目來自你在自然探險、社會科學做過的題目，沒有時出心算。不去也沒關係。</li>
-      <li><b>怪物研究冊</b>：前三個地城有 15 種怪物，打倒 1 隻蓋「遇見」章，打倒 ${CODEX.study} 隻蓋「觀察」章，可以讀真實世界的知識與攻略。讀過以後，探險回來會問你一題，答對蓋「理解」章，打那種怪物時傷害 +${CODEX.bonus * 100}%（Boss 層除外）。可以按「稍後」，答錯也沒關係。村莊上方的 📖 可以打開。</li>
+      <li><b>怪物研究冊</b>：前三個地城有 15 種怪物，打倒 1 隻蓋「遇見」章，打倒 ${CODEX.study} 隻蓋「觀察」章，可以讀真實世界的知識與攻略。讀過以後，探險回來會問你一題，答對蓋「理解」章，打那種怪物時傷害 +${CODEX.bonus * 100}%（Boss 層除外）。可以按「稍後」，答錯也沒關係。村莊上方有爪印的書可以打開。</li>
       <li>倒下時保留經驗值與裝備，但會失去一半本趟撿到的金幣。回城卷軸可以帶著全部所得回村。</li>
       <li>擊敗 Boss 後解鎖更深的深度與下一個地城。</li>
       <li>每個職業有 4 個基本技能，在 Lv.1、5、12、20 解鎖；每轉職一次再解鎖 2 個轉職技能。每升 1 級得到 1 技能點。技能欄 2 格，獲得第 3、第 4 個技能（升級或學會技能書）時開放第 3、第 4 格。另有<b>被動技能</b>（Lv.8、Lv.16 各 1 個，每轉職一次再 1 個），花技能點學習，學會後一直生效。</li>
@@ -5195,14 +5213,6 @@ function showHomeNotice(paragraphs) {
   els.homeNotice.hidden = paragraphs.length === 0;
 }
 
-/** 首頁橫幅的像素裝飾（劍、盾、金幣、鑰匙）。 */
-function buildHeroDeco() {
-  const deco = [
-    ['sword', 56, 10, 5], ['shield', 76, 8, 4], ['coin', 88, 48, 5], ['key', 64, 58, 4], ['coin', 72, 36, 3],
-  ];
-  $('hero-deco').innerHTML = deco.map(([n, l, t, s]) => `<img src="${iconUrl(n, s)}" alt="" style="left:${l}%;top:${t}%">`).join('');
-}
-
 /** 綁定所有事件。 */
 function bindEvents() {
   els.themeBtn.addEventListener('click', cycleTheme);
@@ -5335,7 +5345,6 @@ async function init() {
   applyTheme();
   // 圖資料（PNG 圖集）解碼完成後才能畫角色、怪物與道具圖。
   await spritesReady();
-  buildHeroDeco();
   fillIcons(document);
   bindEvents();
   if (history.state && history.state.screen) history.replaceState(null, '');

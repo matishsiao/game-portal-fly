@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>離線口袋地城</title>
   <meta name="description" content="可離線遊玩的單機復古像素動作 RPG：探索隨機地城、收集裝備、擊敗 Boss">
-  <meta name="theme-color" content="#3a1d4f">
+  <meta name="theme-color" content="#5a2f18">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,20 +26,20 @@
 
   <main id="home" class="screen home">
     <header class="home-header">
-      <div id="hero-deco" class="hero-deco" aria-hidden="true"></div>
+      <a id="portal-link" class="bar-btn" href="../" aria-label="回到大廳" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="theme-btn" class="tool-btn theme-btn"></button>
       <div class="hero-title">
         <h1>口袋地城</h1>
-        <p class="hero-sub">復古像素動作 RPG・一趟 5～10 分鐘</p>
+        <p class="hero-sub"><span>復古像素動作 RPG</span><span>一趟 5～10 分鐘</span></p>
       </div>
-      <button type="button" id="theme-btn" class="icon-btn" aria-label="切換主題"></button>
     </header>
 
     <p id="offline-status" class="offline-status" role="status"></p>
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續探險</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="gi" src="img/guild/i-camp.webp" alt="" width="32" height="32">
+      <span><b>繼續探險</b><small id="continue-detail"></small></span>
     </button>
 
     <p id="home-gifts" class="home-gifts" role="status" hidden></p>
@@ -48,10 +48,9 @@
     <div id="char-list" class="char-list"></div>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
-      <button type="button" id="settings-btn" class="link-btn">設定</button>
+      <button type="button" id="rules-btn" class="tool-btn"><img class="gi" src="img/guild/i-rules.webp" alt="" width="32" height="32">玩法</button>
+      <button type="button" id="stats-btn" class="tool-btn"><img class="gi" src="img/guild/i-stats.webp" alt="" width="32" height="32">統計</button>
+      <button type="button" id="settings-btn" class="tool-btn"><img class="gi" src="img/guild/i-settings.webp" alt="" width="32" height="32">設定</button>
     </nav>
   </main>
 
@@ -161,12 +160,13 @@
       </div>
       <div id="fade" class="fade"></div>
       <div id="pause-cover" class="pause-cover" hidden>
-        <p class="pause-title">已暫停</p>
-        <button type="button" id="resume-btn" class="primary-btn">繼續</button>
-        <div class="pause-actions">
-          <button type="button" id="scroll-btn" class="link-btn">使用回城卷軸</button>
-          <button type="button" id="abandon-btn" class="link-btn danger-text">放棄探險</button>
-          <button type="button" id="game-home-btn" class="link-btn">回首頁（保留進度）</button>
+        <div class="pause-card">
+          <h2>已暫停</h2>
+          <button type="button" id="resume-btn" class="primary-btn">繼續探險</button>
+          <button type="button" id="scroll-btn" class="tool-btn">使用回城卷軸</button>
+          <button type="button" id="game-home-btn" class="tool-btn"><img class="gi" src="img/guild/i-camp.webp" alt="" width="32" height="32"><span>回遊戲首頁<small>保留進度</small></span></button>
+          <a class="tool-btn portal" href="../" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"><span>回到大廳<small>保留進度</small></span></a>
+          <button type="button" id="abandon-btn" class="tool-btn abandon"><img class="gi" src="img/guild/i-grave.webp" alt="" width="32" height="32"><span>放棄探險<small>失去一半本趟金幣</small></span></button>
         </div>
       </div>
     </div>
