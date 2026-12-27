@@ -20,6 +20,21 @@ export const FLOWS = {
     move: "document.querySelector('#hint-btn').click()",
     subpages: [],
   },
+  crossmath: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  numberlink: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  codebreaker: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('.color-btn').click()",
+    subpages: [],
+  },
   roll: {
     start: ["document.querySelector('.chapter-card').click()", "document.querySelector('.level-btn').click()", "document.querySelector('.modal-actions .primary')?.click()"],
     move: "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))",

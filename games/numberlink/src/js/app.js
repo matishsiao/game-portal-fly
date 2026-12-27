@@ -9,7 +9,7 @@ import {
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, themeButton } from './ui.js';
+import { pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -957,7 +957,7 @@ function onKeyDown(e) {
   }
   if (app.screen !== 'game' || !els.loading.hidden) return;
   if (app.paused) {
-    if ((e.key === 'Enter' && !e.target.closest('.lobby-btn')) || e.key === ' ') {
+    if ((e.key === 'Enter' && !e.target.closest('.lobby-home')) || e.key === ' ') {
       e.preventDefault();
       resumeGame();
     }
@@ -966,7 +966,7 @@ function onKeyDown(e) {
   if (!canPlay()) return;
   const key = e.key;
   // 焦點在小房子上時，Enter 是開啟連結，不當成遊戲按鍵。
-  if (key === 'Enter' && e.target.closest('.lobby-btn')) return;
+  if (key === 'Enter' && e.target.closest('.lobby-home')) return;
   let handled = true;
   if ((e.ctrlKey || e.metaKey) && key.toLowerCase() === 'z') onUndo();
   else if (e.ctrlKey || e.metaKey || e.altKey) handled = false;
@@ -1004,7 +1004,7 @@ async function openGameMenu() {
       { label: '開始新局…', value: 'new', icon: 'puzzle' },
       { label: '重開本局', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
-      { label: '回遊戲首頁', value: 'home', icon: 'flag' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1341,7 +1341,6 @@ function bindEvents() {
   });
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
-  document.querySelectorAll('.lobby-btn').forEach((a) => a.addEventListener('click', leaveForLobby));
   els.menuBtn.addEventListener('click', openGameMenu);
   els.board.addEventListener('pointerdown', onPointerDown);
   els.board.addEventListener('pointermove', onPointerMove);
@@ -1378,28 +1377,6 @@ function bindEvents() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-/**
- * 左上角小房子的網址：大廳會在 localStorage 記錄自己的路徑；沒有紀錄或格式不符時為上一層目錄。
- */
-function setupLobbyLinks() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時使用上一層目錄。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  document.querySelectorAll('.lobby-btn').forEach((a) => {
-    a.href = path;
-  });
-}
-
-/** 按下小房子：離開前先暫停並存檔，大廳的「接著玩」才接得回來；換頁由連結本身處理。 */
-function leaveForLobby() {
-  if (app.screen === 'game') pauseGame();
-  persist();
-}
-
 /** 啟動程式。 */
 function init() {
   // 遊玩歷程與帳號凍結（與大廳共用，見 playlog.js）。
@@ -1423,7 +1400,7 @@ function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupLobbyLinks();
+  setupLobbyHome(persist);
   showHome();
   setupServiceWorker();
 }

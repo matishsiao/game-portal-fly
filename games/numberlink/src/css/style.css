@@ -102,27 +102,15 @@
   fill: #5a3c00;
 }
 
-/* ---------- 左上角的小房子：回到大廳，首頁與遊戲中位置相同 ---------- */
-
-.hero .lobby-btn {
-  position: absolute;
-  left: max(10px, env(safe-area-inset-left));
-  top: max(12px, env(safe-area-inset-top));
+/* 深色模式：右上角主題按鈕的底色與左上角小房子相同（套件目前固定為白底）。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .icon-btn {
+    background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  }
 }
 
-/* 主圖的主角比較高，上方多留一點空間給標題。 */
-.hero {
-  --clear: 64px;
-}
-
-/* 標題讓到小房子右邊，副標題回到左緣。 */
-.hero-title {
-  left: calc(max(10px, env(safe-area-inset-left)) + 60px);
-  top: max(12px, env(safe-area-inset-top));
-}
-
-.hero-sub {
-  margin-left: -52px;
+:root[data-theme="dark"] .icon-btn {
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
 }
 
 /* ---------- 盤面 ---------- */
@@ -387,7 +375,6 @@
 /* 手機橫向：上下留白縮小，把高度留給盤面。 */
 @media (orientation: landscape) and (max-height: 430px) {
   .game {
-    padding-top: max(8px, env(safe-area-inset-top));
     padding-bottom: max(8px, env(safe-area-inset-bottom));
     gap: 6px;
   }
