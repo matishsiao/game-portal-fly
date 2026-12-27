@@ -70,13 +70,9 @@
   color: #a9e6f7;
 }
 
-/* 主圖方塊上的字母：以向量線條畫成，不受各瀏覽器字型與基線差異影響。 */
-.hero-word {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke: #1f5fe0;
-  stroke-width: 15;
+/* 主圖方塊上的字母：npm run art:text 產生的向量路徑，不受各瀏覽器字型與基線差異影響。 */
+.hero-chars {
+  fill: #1f5fe0;
 }
 
 /* 左上角「回到大廳」與右上角主題按鈕同一列，標題在兩個按鈕中間。 */
