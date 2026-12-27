@@ -84,7 +84,7 @@ export function rebirthBase(cls, rebirth = 0) {
 }
 
 /**
- * 戰力：HP ÷ 4 ＋ 攻擊 × 3 ＋ 防禦 × 2 ＋ 速度 ÷ 2（角色分頁與「比較好的裝備」判斷共用）。
+ * 四項屬性的總和：HP ÷ 4 ＋ 攻擊 × 3 ＋ 防禦 × 2 ＋ 速度 ÷ 2。戰力的基礎值（見 gear.js 的 gearPower），也用來避免一次賣出屬性較高的裝備；不用來推薦裝備。
  * @param {{hp: number, atk: number, def: number, spd: number}} s 屬性。
  * @returns {number} 戰力。
  */

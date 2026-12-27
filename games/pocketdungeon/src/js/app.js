@@ -4,11 +4,12 @@ import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
 import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, CODEX, ELEMENTS, MONSTERS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
-import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, powerScore, variantOf } from './pd/rules.js';
+import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
 import { heroDataUrl, monsterDataUrl, itemArt, itemIconName, pickupIconName, SLOT_ICONS } from './pd/sprites.js';
 import * as village from './pd/village.js';
+import { gearAdvisor, gearPower, gearReason, wearing } from './pd/gear.js';
 import * as skills from './pd/skills.js';
 import * as home from './pd/home.js';
 import {
@@ -559,7 +560,7 @@ function renderVillage() {
   $('codex-count').textContent = news || '';
   for (const b of els.villageTabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.tab === app.tab));
   // 倉庫裡有比目前穿的更好的裝備時，「倉庫」分頁加上提醒點。
-  els.villageTabs.querySelector('[data-tab="bag"]').classList.toggle('has-up', ch.bag.some((it) => village.isUpgrade(ch, it)));
+  els.villageTabs.querySelector('[data-tab="bag"]').classList.toggle('has-up', village.upgradesIn(ch).size > 0);
   // 有技能點或沒裝備的技能時，「技能」分頁也加上提醒點。
   els.villageTabs.querySelector('[data-tab="skill"]').classList.toggle('has-up', !!skillHint(ch));
   // 家園學科連動：學習遊戲收集到新的知識卡時解鎖並提示。
@@ -958,9 +959,7 @@ function compareHtml(ch, item) {
  */
 function statChange(ch, item, slot) {
   const now = characterStats(ch.cls, ch.level, Object.values(ch.equipped), ch.rebirth || 0, skills.passiveBonus(ch));
-  const eq = { ...ch.equipped, [slot]: item };
-  // 雙手武器會卸下副手；裝備副手時若拿著雙手武器則無法比較。
-  if (weaponHands(item) === 2) eq.offhand = null;
+  const eq = wearing(ch.equipped, item, slot);
   const next = characterStats(ch.cls, ch.level, Object.values(eq), ch.rebirth || 0, skills.passiveBonus({ ...ch, equipped: eq }));
   return [['atk', '攻擊'], ['def', '防禦'], ['hp', 'HP'], ['spd', '速度']].filter(([k]) => next[k] !== now[k]).map(([k, name]) => [name, now[k], next[k]]);
 }
@@ -2001,7 +2000,7 @@ const BAG_CAT_OF = { item: 'gear', potion: 'item', cure: 'item', scroll: 'item',
  * 背包某個分類的所有格子。
  * @param {object} ch 角色。
  * @param {string} cat 分類（見 BAG_CATS）。
- * @param {Set<object>} ups 比目前穿的更好的裝備。
+ * @param {Map<object, string>} ups 比目前穿的更好的裝備（與最適合的欄位）。
  * @returns {string[]} 格子的 HTML。
  */
 function bagCells(ch, cat, ups) {
@@ -2029,7 +2028,7 @@ function bagPanel(ch) {
   if (app.bagTab === 'shared') return `${tabs}${sharedHtml(ch)}`;
   const limit = village.bagLimit(ch);
   const used = village.bagUsed(ch);
-  const ups = new Set(ch.bag.filter((it) => village.isUpgrade(ch, it)));
+  const ups = village.upgradesIn(ch);
   const cat = BAG_CATS.find((c) => c.key === app.bagCat);
   const cells = bagCells(ch, cat.key, ups);
   // 空格：顯示剩下的容量（擴充背包時看得到成長）。
@@ -2051,7 +2050,7 @@ function bagPanel(ch) {
   const act = cat.go
     ? `<button type="button" class="tool-btn" data-goto="${cat.go[0]}">${gi(cat.go[2])}${cat.go[1]}</button>`
     : `<button type="button" class="tool-btn" data-bulk="1"${ch.bag.length ? '' : ' disabled'}>${gi('market')}一次賣出／分解</button>`;
-  return `${tabs}${paperDoll(ch)}
+  return `${tabs}${paperDoll(ch, ups)}
     <section class="bag-win" aria-label="背包">
       <div class="bag-cats"><div role="tablist" aria-label="背包分類">${cats}</div>${expand}</div>
       <p class="bag-note"><b>背包 ${used}／${limit} 格</b>${hint}</p>
@@ -2410,14 +2409,15 @@ function goSmith(id) {
 /**
  * 裝備視窗：上方一行角色資訊，中間是站在石台上的角色，七個裝備格排在左右與下方，再加上主要能力與「詳細能力」。
  * @param {object} ch 角色。
+ * @param {Map<object, string>} ups 背包中比目前穿的更好的裝備與最適合的欄位。
  * @returns {string} HTML。
  */
-function paperDoll(ch) {
+function paperDoll(ch, ups) {
   const s = characterStats(ch.cls, ch.level, Object.values(ch.equipped), ch.rebirth || 0, skills.passiveBonus(ch));
   const twoHand = weaponHands(ch.equipped.weapon) === 2;
-  /** 這一格在背包裡有沒有更好的（飾品算在分數較低、會先被換掉的那一格）。 */
-  const better = (key) => ch.bag.some((it) => village.slotFor(ch, it) === key && village.isUpgrade(ch, it));
-  const slots = EQUIP_SLOTS.map(({ key }) => dollSlot(key, ch.equipped[key], { up: better(key), blocked: key === 'offhand' && twoHand, fresh: app.freshSlot === key }, SLOT_ICONS)).join('');
+  /** 背包裡有更好裝備的欄位（飾品算在換掉比較划算的那一格）。 */
+  const better = new Set(ups.values());
+  const slots = EQUIP_SLOTS.map(({ key }) => dollSlot(key, ch.equipped[key], { up: better.has(key), blocked: key === 'offhand' && twoHand, fresh: app.freshSlot === key }, SLOT_ICONS)).join('');
   app.freshSlot = null;
   /** 一項資訊：小標籤與內容。 */
   const cell = (name, value, cls = '') => `<span class="${cls}"><small>${name}</small><b>${value}</b></span>`;
@@ -2428,7 +2428,7 @@ function paperDoll(ch) {
       <div class="doll-stats left">${cell('攻擊', s.atk)}${cell('防禦', s.def)}</div>
       <div class="doll-stats right">${cell('HP', s.hp)}${cell('速度', s.spd)}</div>
     </div>
-    <div class="equip-foot">${cell('戰力', powerOf(s), 'power-sum')}<button type="button" class="tool-btn" data-ability="1">${gi('stats')}詳細能力</button></div>
+    <div class="equip-foot">${cell('戰力', gearPower(ch), 'power-sum')}<button type="button" class="tool-btn" data-ability="1">${gi('stats')}詳細能力</button></div>
   </section>`;
 }
 
@@ -2469,18 +2469,23 @@ function gearCard(it, tag, extra = '') {
 }
 
 /**
- * 穿上後的能力變化：每項一列，寫出現在與之後的數值；上升為綠色 ▲、下降為紅色 ▼。
+ * 穿上後的能力變化：先用一句話說明建不建議換與理由，再每項一列，寫出現在與之後的數值；上升為綠色 ▲、下降為紅色 ▼。
  * @param {object} ch 角色。
  * @param {object} it 裝備。
  * @param {string} key 裝備欄位。
  * @returns {string} HTML。
  */
 function diffHtml(ch, it, key) {
+  const advice = gearAdvisor(ch)(it, key);
+  const why = gearReason(ch, it, key, advice);
+  const tip = `<p class="gear-tip tip-${why.tone}"><b>${why.tone === 'up' ? '▲ ' : ''}${why.title}</b>${why.text ? `<span>${esc(why.text)}</span>` : ''}</p>`;
+  // 拿著雙手武器時不能拿副手，不列出不會發生的變化。
+  if (advice.block) return tip;
   const rows = statChange(ch, it, key).map(([name, from, to]) => {
     const d = to - from;
     return `<li><span>${name}</span><span class="from">${from} → ${to}</span><b class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(d)}</b></li>`;
   });
-  return rows.length ? `<ul class="gear-diff" aria-label="穿上後的變化">${rows.join('')}</ul>` : '<p class="gear-diff same">穿上後能力不變</p>';
+  return `${tip}${rows.length ? `<ul class="gear-diff" aria-label="穿上後的變化">${rows.join('')}</ul>` : '<p class="gear-diff same">穿上後能力不變</p>'}`;
 }
 
 /**
@@ -2507,6 +2512,7 @@ async function openDollSlot(ch, key) {
   const def = EQUIP_SLOTS.find((e) => e.key === key);
   const it = ch.equipped[key];
   const others = ch.bag.filter((o) => o.slot === def.slot && village.canWield(ch, o));
+  const advise = gearAdvisor(ch);
   const twoHand = !it && key === 'offhand' && weaponHands(ch.equipped.weapon) === 2;
   const tip = twoHand
     ? `${esc(ch.equipped.weapon.name)}是雙手武器，佔用兩隻手；換成單手武器（${CLASSES[ch.cls].weapon.filter((t) => weaponHands({ slot: 'weapon', type: t }) === 1).join('、')}）才能裝備副手。`
@@ -2514,7 +2520,7 @@ async function openDollSlot(ch, key) {
   const act = await openModal({
     title: def.name,
     html: `${it ? `<div class="gear-vs one">${gearCard(it, '裝備中')}</div>` : `<p>${tip}</p>`}${others.length ? '<h3>背包裡同部位的裝備</h3>' : ''}`,
-    menu: others.map((o) => ({ label: gearFace(o, village.isUpgrade(ch, o)), value: `bag:${o.id}`, className: `inv-cell r${o.rarity}`, aria: gearLabel(o) })),
+    menu: others.map((o) => ({ label: gearFace(o, advise(o, key).better), value: `bag:${o.id}`, className: `inv-cell r${o.rarity}`, aria: gearLabel(o) })),
     menuClass: 'inv-grid pick-grid',
     actions: [{ label: '關閉', value: null }, ...(it ? [{ label: '強化', value: 'smith' }, { label: '卸下', value: 'unequip', className: 'primary' }] : [])],
     className: 'sheet gear',
@@ -2770,7 +2776,7 @@ function heroPanel(ch) {
         <span class="lv-line"><b class="lv-chip">Lv.${ch.level}${max ? ' MAX' : ''}</b><small class="muted">上限 Lv.${cap}</small></span>
         <span class="xp-track" aria-label="經驗值"><i style="width:${max ? 100 : Math.min(100, (ch.xp / need) * 100).toFixed(1)}%"></i></span>
         <small class="muted">${max ? '經驗值已滿' : `經驗 ${ch.xp}／${need}`}</small>
-        <span class="power">戰力 <b>${powerOf(s)}</b></span>
+        <span class="power">戰力 <b>${gearPower(ch)}</b></span>
       </div>
     </div>`;
   // 屬性方塊：點了顯示組成（基礎、裝備、寶石、被動）。
@@ -2784,15 +2790,6 @@ function heroPanel(ch) {
     ${effectsHtml(ch)}
     <h3>角色統計</h3><div class="mini-tiles">${statTiles}</div>
     <div class="hero-actions"><button type="button" class="link-btn danger-text" data-delete="${ch.id}">刪除角色</button></div>`;
-}
-
-/**
- * 戰力：屬性的綜合指標（只用來比較強弱，不影響戰鬥）。
- * @param {{hp: number, atk: number, def: number, spd: number}} s 屬性。
- * @returns {number} 戰力。
- */
-function powerOf(s) {
-  return powerScore(s);
 }
 
 /**
@@ -3807,7 +3804,7 @@ function lootHtml(ch, items, gems) {
   for (const g of gems) counts.set(g, (counts.get(g) || 0) + 1);
   // 稀有的排前面，不用捲動就先看到最好的。
   const rows = [...items].sort((a, b) => b.rarity - a.rarity).map((it) => `<details class="loot-row r${it.rarity}"><summary>${gearCell(it)}<span><b class="item-name r${it.rarity}">${esc(it.name)}${it.enhance ? ` +${it.enhance}` : ''}</b><small><span class="rarity r${it.rarity}">${RARITIES[it.rarity].name}</span> Lv.${it.level}</small></span></summary>
-    <p>${ITEM_SLOTS[it.slot]}・${describeStats(it)}${it.status ? `・${statusText(it.status)}` : ''}</p>${village.canWield(ch, it) ? diffHtml(ch, it, village.slotFor(ch, it)) : `<p class="muted">${village.weaponOwner(it)}用</p>`}</details>`);
+    <p>${ITEM_SLOTS[it.slot]}・${describeStats(it)}${it.status ? `・${statusText(it.status)}` : ''}</p>${village.canWield(ch, it) ? diffHtml(ch, it, gearAdvisor(ch)(it).slot) : `<p class="muted">${village.weaponOwner(it)}用</p>`}</details>`);
   const stones = [...counts].map(([g, n]) => `<span class="loot-chip">${gemIconImg(g)}${gemName(g)} ×${n}</span>`);
   return `<h3>取得的裝備 <small class="muted">${items.length ? `${items.length} 件・點開看屬性` : ''}</small></h3>${rows.length ? `<div class="loot-rows">${rows.join('')}</div>` : '<p class="muted">這趟沒有取得裝備。</p>'}${stones.length ? `<h3>取得的寶石</h3><div class="loot-chips">${stones.join('')}</div>` : ''}`;
 }
