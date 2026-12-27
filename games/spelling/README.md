@@ -24,8 +24,10 @@
 games/spelling/
 ├── data/        詞庫來源（ceec/）、整理後的清單、撰寫批次、初稿、定稿、審閱紀錄與撰寫規範
 ├── scripts/     建置、本機伺服器、圖示、清單整理、詞庫驗證與合併、批次驗收
-├── src/         index.html、sw.js、manifest、icons/、css/、data/（建置產生的詞庫）、js/
+├── src/         index.html、sw.js、manifest、icons/、css/、img/（主圖、背景、角色）、data/（建置產生的詞庫）、js/
 │   └── js/      app.js（畫面）、game.js（拼字規則）、deck.js（出題）、lexicon.js（詞庫載入）、storage.js、speech.js、playlog.js
+│                css/ui.css、js/ui.js、img/ui/ 為共用介面套件的複本，不得直接修改
+├── design/      主圖、背景與角色的設計圖（npm run art:ui -- spelling 轉成 src/img/）
 ├── tests/       node:test 單元測試
 └── spec.md      遊戲規格
 ```

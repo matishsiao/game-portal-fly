@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>英文單字拼圖</title>
   <meta name="description" content="可離線遊玩的英文單字拼字遊戲：看中文意思，用字母方塊拼出英文單字">
-  <meta name="theme-color" content="#7c5cf0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1b1430" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#bd97f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#221838" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="單字拼圖">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
@@ -23,17 +24,13 @@
   </div>
 
   <main id="home" class="screen home">
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
     <header class="hero">
-      <div class="hero-deco" aria-hidden="true">
-        <span style="left:56%;top:14%;font-size:30px">S</span>
-        <span style="left:74%;top:6%;font-size:22px">p</span>
-        <span style="left:88%;top:38%;font-size:26px">E</span>
-        <span style="left:68%;top:56%;font-size:20px">L</span>
-        <span style="left:84%;top:72%;font-size:18px">l</span>
-      </div>
+      <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
+      <svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g class="hero-chars"><path data-at="735 671" d="M734.5 633.7L721.9 683Q721.8 683.6 722.1 683.9Q722.6 684.4 723.1 684.4L746.2 684.4Q746.7 684.4 747.2 683.9Q747.6 683.6 747.4 683L734.8 633.7Q734.8 633.5 734.7 633.5Q734.5 633.5 734.5 633.7ZM688.6 733.8Q684.9 733.8 682.9 730.9Q680.6 727.9 681.9 724.5L716.6 617.5Q718 613.4 721.4 610.8Q725 608.2 729.3 608.2L740.7 608.2Q745.1 608.2 748.8 610.8Q752.4 613.4 753.6 617.5L788.1 724.5Q789.4 727.9 787.1 730.9Q785.1 733.8 781.4 733.8L769.9 733.8Q765.6 733.8 762.2 731Q758.7 728.4 757.7 724.3L753.6 708Q753.4 706.6 751.9 706.6L717.5 706.6Q716.1 706.6 715.7 708L711.6 724.3Q710.6 728.4 707.1 731Q703.7 733.8 699.4 733.8Z" class="a"/><path data-at="961 671" d="M944.7 680.5L944.7 710.7Q944.7 712.3 946.2 712.6Q949.8 713.3 955 713.3Q967.2 713.3 972.9 708.7Q978.5 704.2 978.5 694.7Q978.5 678.9 952.7 678.9L946 678.9Q944.7 678.9 944.7 680.5ZM944.7 631.3L944.7 656.6Q944.7 657.9 946 657.9L950.3 657.9Q975.4 657.9 975.4 643Q975.4 628.7 954.5 628.7Q949.5 628.7 946 629.4Q944.7 629.7 944.7 631.3ZM925.6 734.1Q921.4 733.8 918.7 730.5Q915.9 727.2 915.9 723.1L915.9 618.9Q915.9 614.6 918.7 611.3Q921.6 608.2 925.7 607.9Q939.2 606.5 952.1 606.5Q1001.9 606.5 1001.9 638.7Q1001.9 649.5 995.1 657.1Q988 664.6 976.3 666.7Q976.1 666.7 976.1 667Q976.1 667.2 976.5 667.2Q990.1 669.1 998.2 677.5Q1006.1 686 1006.1 697.7Q1006.1 716.8 993.3 726.2Q980.8 735.5 953.8 735.5Q940.2 735.5 925.6 734.1Z" class="b"/><path data-at="1185 670" d="M1198.8 734.5Q1170.6 734.5 1154.4 717.8Q1138.2 701.1 1138.2 670Q1138.2 639.4 1153.9 622.4Q1169.5 605.5 1197.6 605.5Q1211 605.5 1220.9 607.4Q1225.1 608.1 1227.7 611.5Q1230.2 615 1230.2 619.3L1230.2 624.8Q1230.2 628.4 1227.3 630.4Q1224.4 632.5 1220.9 631.6Q1211.1 629.1 1201 629.1Q1185.5 629.1 1176.9 639.6Q1168.1 650 1168.1 670Q1168.1 689.6 1177.4 700.4Q1186.7 711.3 1202.2 711.3Q1212.5 711.3 1222.3 708.7Q1225.8 707.8 1228.9 709.9Q1231.8 712 1231.8 715.6L1231.8 720.7Q1231.8 725 1229.2 728.5Q1226.5 731.9 1222.3 732.6Q1212.2 734.5 1198.8 734.5Z" class="c"/></g></svg>
       <div class="hero-title">
         <h1>英文單字拼圖</h1>
-        <p class="hero-sub">看中文拼英文・6,000 字</p>
+        <p class="hero-sub"><span>看中文拼英文・</span><span>6,000 字</span></p>
       </div>
       <button type="button" id="theme-btn" class="icon-btn" aria-label="切換主題"></button>
     </header>
@@ -42,70 +39,75 @@
     <div id="home-notice" class="notice" role="alert" hidden></div>
 
     <button type="button" id="continue-btn" class="continue-btn" hidden>
-      <span class="continue-title">繼續遊戲</span>
-      <span id="continue-detail" class="continue-detail"></span>
+      <img class="ico" src="img/ui/play.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">繼續遊戲</span>
+      <span id="continue-detail" class="continue-detail"></span></span>
     </button>
 
-    <section class="progress-card">
+    <section class="card progress-card">
       <div>
         <p class="progress-label">已學會</p>
         <p class="progress-value"><span id="learned-count">0</span><small> / <span id="total-count">0</span></small></p>
       </div>
       <div class="quick">
-        <button type="button" id="review-btn" class="quick-btn"><span aria-hidden="true">🔁</span>待複習<span id="review-count" class="quick-badge">0</span></button>
+        <button type="button" id="review-btn" class="btn quick-btn"><img class="ico" src="img/ui/restart.webp" alt="" width="96" height="96" draggable="false">待複習<span id="review-count" class="quick-badge">0</span></button>
       </div>
     </section>
 
-    <h2 class="group-title">選擇 Level</h2>
+    <h2 class="section-title">選擇 Level</h2>
     <div id="level-grid" class="level-grid"></div>
     <p class="source-note">單字清單取自大考中心「高中英文參考詞彙表」（111 學年度起適用），依該表的 Level 分級。</p>
 
     <nav class="home-links">
-      <a id="portal-link" class="link-btn" href="../" hidden>‹ 所有遊戲</a>
-      <button type="button" id="book-btn" class="link-btn">單字本</button>
-      <button type="button" id="stats-btn" class="link-btn">統計</button>
-      <button type="button" id="rules-btn" class="link-btn">玩法</button>
-      <button type="button" id="settings-btn" class="link-btn">設定</button>
+      <button type="button" id="book-btn" class="link-btn"><img class="ico" src="img/ui/book.webp" alt="" width="96" height="96" draggable="false">單字本</button>
+      <button type="button" id="stats-btn" class="link-btn"><img class="ico" src="img/ui/stats.webp" alt="" width="96" height="96" draggable="false">統計</button>
+      <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
+      <button type="button" id="settings-btn" class="link-btn"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false">設定</button>
     </nav>
   </main>
 
   <main id="game" class="screen game" hidden>
     <header class="game-bar">
-      <button type="button" id="home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
       <div class="game-info">
         <span id="game-title" class="game-title"></span>
-        <span class="info-line"><span id="word-progress"></span><span class="dot">·</span><span id="timer">00:00</span><span class="dot">·</span><span id="mistakes">錯誤 0</span></span>
+        <span class="info-line"><span id="word-progress"></span><span class="dot" aria-hidden="true">·</span><span id="timer" aria-label="耗時">00:00</span><span class="dot" aria-hidden="true">·</span><span id="mistakes">錯誤 0</span></span>
       </div>
-      <button type="button" id="menu-btn" class="bar-btn">選單</button>
+      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false"></button>
     </header>
 
-    <div class="board-wrap">
-      <section class="clue">
-        <div class="clue-head">
-          <span id="clue-zh" class="clue-zh"></span>
-          <span id="clue-pos" class="clue-pos"></span>
-          <button type="button" id="clue-speak" class="speak-btn clue-speak" aria-label="唸出這個單字" hidden>🔊</button>
+    <div class="play-area split">
+      <div class="board-area">
+        <div class="board-wrap">
+          <section class="clue">
+            <div class="clue-head">
+              <span id="clue-zh" class="clue-zh"></span>
+              <span id="clue-pos" class="clue-pos"></span>
+              <button type="button" id="clue-speak" class="speak-btn clue-speak" aria-label="唸出這個單字" hidden><svg class="speaker" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M16.2 8.6a5 5 0 0 1 0 6.8M18.9 5.9a8.8 8.8 0 0 1 0 12.2"/></svg></button>
+            </div>
+            <p id="clue-example" class="clue-example"></p>
+          </section>
+          <div id="slots" class="slots" aria-label="答案"></div>
+          <div id="tiles" class="tiles" aria-label="字母方塊"></div>
+          <div id="solved-card" class="solved-card" hidden></div>
         </div>
-        <p id="clue-example" class="clue-example"></p>
-      </section>
-      <div id="slots" class="slots" aria-label="答案"></div>
-      <div id="tiles" class="tiles" aria-label="字母方塊"></div>
-      <div id="solved-card" class="solved-card" hidden></div>
-      <div id="pause-cover" class="pause-cover" hidden>
-        <p>已暫停</p>
-        <button type="button" id="resume-btn" class="primary-btn">繼續</button>
+        <div id="pause-cover" class="pause-cover" hidden>
+          <img class="pause-art" src="img/rest.webp" alt="" width="336" height="336">
+          <p>已暫停</p>
+          <button type="button" id="resume-btn" class="primary-btn">繼續</button>
+        </div>
       </div>
-    </div>
 
-    <div class="controls">
-      <p id="game-message" class="game-message" aria-live="polite"></p>
-      <div id="tools" class="tools">
-        <button type="button" id="back-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⌫</span>退格</button>
-        <button type="button" id="clear-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">↺</span>清除</button>
-        <button type="button" id="hint-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">💡</span>提示<span id="hint-count" class="tool-badge">0</span></button>
-        <button type="button" id="pause-btn" class="tool-btn"><span class="tool-icon" aria-hidden="true">⏸</span>暫停</button>
+      <div class="controls">
+        <p id="game-message" class="game-message" aria-live="polite"></p>
+        <div id="tools" class="tools">
+          <button type="button" id="back-btn" class="tool-btn"><img class="tool-icon" src="img/ui/undo.webp" alt="" width="96" height="96" draggable="false">退格</button>
+          <button type="button" id="clear-btn" class="tool-btn"><img class="tool-icon" src="img/ui/erase.webp" alt="" width="96" height="96" draggable="false">清除</button>
+          <button type="button" id="hint-btn" class="tool-btn"><img class="tool-icon" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">提示<span id="hint-count" class="tool-badge">0</span></button>
+          <button type="button" id="pause-btn" class="tool-btn"><img class="tool-icon" src="img/ui/pause.webp" alt="" width="96" height="96" draggable="false">暫停</button>
+        </div>
+        <button type="button" id="next-btn" class="primary-btn next-btn" hidden>下一個</button>
       </div>
-      <button type="button" id="next-btn" class="primary-btn next-btn" hidden>下一個</button>
     </div>
   </main>
 
