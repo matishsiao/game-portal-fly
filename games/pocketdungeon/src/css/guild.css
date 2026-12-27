@@ -3911,7 +3911,7 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
 }
 
 .quiz-card .quiz-note {
-  margin-top: 6px;
+  margin: 6px -8px 0;
   color: var(--text-muted);
   font-size: 15px;
   line-height: 1.45;
