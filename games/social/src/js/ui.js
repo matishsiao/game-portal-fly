@@ -1,5 +1,5 @@
 // 共用介面套件的畫面片段（正本 shared/ui/ui.js；各遊戲的 src/js/ui.js 為逐字相同的複本，不得直接修改）。
-// 只產生 HTML 字串與更新主題按鈕，不碰遊戲狀態與儲存資料；用法見 games/ui-guide.md。
+// 只產生 HTML 字串、更新主題按鈕與設定回大廳的小房子，不碰遊戲狀態，也不寫入儲存資料；用法見 games/ui-guide.md。
 
 /**
  * 介面圖示；純裝飾，旁邊須有文字或 aria-label。
@@ -48,4 +48,26 @@ export function themeButton(button, theme) {
   button.innerHTML = icon;
   button.setAttribute('aria-label', `切換主題，目前為${name}`);
   button.title = `主題：${name}`;
+}
+
+/**
+ * 設定每個畫面左上角的小房子（`a.lobby-home`，回到大廳）。大廳會在 localStorage 的 games.portal 記錄自己的路徑；
+ * 沒有值或格式不符（單獨開啟遊戲網址）時保持隱藏。按下後先存檔再離開，離線時由大廳的 Service Worker 開啟。
+ * @param {() => (boolean | void)} beforeLeave 離開前的存檔；只有會遺失內容、而使用者選擇留下時才回傳 false。
+ */
+export function setupLobbyHome(beforeLeave) {
+  let path = null;
+  try {
+    path = localStorage.getItem('games.portal');
+  } catch {
+    // 忽略：無法讀取時不顯示。
+  }
+  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
+  for (const link of document.querySelectorAll('a.lobby-home')) {
+    link.href = path;
+    link.hidden = false;
+    link.addEventListener('click', (e) => {
+      if (beforeLeave() === false) e.preventDefault();
+    });
+  }
 }

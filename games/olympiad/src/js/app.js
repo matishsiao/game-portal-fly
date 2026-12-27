@@ -10,7 +10,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
+import { emptyState, pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 3000;
@@ -38,7 +38,6 @@ const els = {
   statsBtn: $('stats-btn'),
   restBtn: $('rest-btn'),
   restLabel: $('rest-label'),
-  portalLinks: document.querySelectorAll('.portal-link'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   progress: $('progress'),
@@ -378,7 +377,7 @@ function showHome() {
   renderHome();
 }
 
-/** 按下「回到大廳」：離開前先存好進度，由連結本身換頁。 */
+/** 按下左上角的小房子：離開前先暫停並存好進度，由連結本身換頁。 */
 function onLeave() {
   pauseGame();
   persist();
@@ -617,7 +616,7 @@ async function openGameMenu() {
       { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
       { label: '玩法', value: 'rules', icon: 'rules' },
-      { label: '回遊戲首頁', value: 'home', icon: 'undo' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -926,7 +925,6 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
   els.restBtn.addEventListener('click', toggleRest);
-  els.portalLinks.forEach((link) => link.addEventListener('click', onLeave));
   els.menuBtn.addEventListener('click', openGameMenu);
   els.choices.addEventListener('click', (e) => {
     const b = e.target.closest('.choice');
@@ -963,23 +961,6 @@ function bindEvents() {
 }
 
 /**
- * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示首頁與遊戲中左上角的「回到大廳」。
- */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  els.portalLinks.forEach((link) => {
-    link.href = path;
-    link.hidden = false;
-  });
-}
-
-/**
  * 載入固定題庫（隨 Service Worker 離線快取）。
  * @returns {Promise<boolean>} 是否載入成功。
  */
@@ -1003,7 +984,7 @@ async function init() {
   buildDifficultyButtons();
   bindEvents();
   if (history.state && history.state.screen === 'game') history.replaceState(null, '');
-  setupPortalLink();
+  setupLobbyHome(onLeave);
   setupServiceWorker();
   const notices = [];
   if (!store.storageAvailable()) notices.push('此瀏覽器無法儲存資料（可能是私密瀏覽模式），關閉後進度會遺失。');
