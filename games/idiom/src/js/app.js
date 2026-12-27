@@ -12,7 +12,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
+import { emptyState, pips, setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -57,7 +57,6 @@ const els = {
   rulesBtn: $('rules-btn'),
   statsBtn: $('stats-btn'),
   sourceBtn: $('source-btn'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   timer: $('timer'),
@@ -696,7 +695,7 @@ async function showResults() {
       </dl>
       <div class="result-words">${list}</div>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -801,7 +800,7 @@ function openBook() {
 function renderBook() {
   const { items } = store.loadBook();
   const known = Object.entries(items).filter(([id]) => app.index.byId.has(id));
-  els.bookSummary.textContent = `已學會 ${known.length} / ${app.index.idioms.length}`;
+  els.bookSummary.innerHTML = `<span class="count-label">已學會 </span>${known.length} / ${app.index.idioms.length}`;
   document.querySelectorAll('.book-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === app.bookTab)));
   const level = Number(els.bookLevel.value);
   const q = els.bookSearch.value.trim();
@@ -1138,7 +1137,7 @@ async function openGameMenu() {
       { label: '重開本局（換新題目）', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
       { label: '資料來源', value: 'source', icon: 'source' },
-      { label: '回首頁', value: 'home', icon: 'home' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1551,7 +1550,6 @@ function bindEvents() {
   els.rulesBtn.addEventListener('click', openRules);
   els.statsBtn.addEventListener('click', openStats);
   els.sourceBtn.addEventListener('click', openSources);
-  els.homeBtn.addEventListener('click', goHome);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.board.addEventListener('click', (e) => {
     const cell = e.target.closest('.cell.char');
@@ -1616,22 +1614,6 @@ function bindEvents() {
   });
 }
 
-/**
- * 與遊戲大廳部署在同一網域時（大廳會在 localStorage 記錄自己的路徑），顯示返回大廳的連結。
- */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
-}
-
 /** 啟動程式：先顯示首頁，詞庫載入完成後才能開始遊戲。 */
 async function init() {
   // 遊玩歷程與帳號凍結（與大廳共用，見 playlog.js）。
@@ -1647,7 +1629,7 @@ async function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupPortalLink();
+  setupLobbyHome(persist);
   showHome();
   setupServiceWorker();
   try {

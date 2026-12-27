@@ -39,7 +39,7 @@ jobs:
 
   # Safari 的引擎只有 macOS 內建；iPhone 上的瀏覽器都使用這個引擎。
   webkit:
-    name: WebKit 插圖疊字
+    name: WebKit 插圖疊字與回到大廳
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

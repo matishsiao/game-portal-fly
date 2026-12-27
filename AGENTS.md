@@ -87,7 +87,7 @@ game-portal/
 ### 6. 驗證
 
 - 根目錄執行 `npm test`、`npm run test:update`、`npm run test:webkit`（macOS）與 `npm run check:puzzles`，全部通過。
-- 執行 `npm run preview`，在 `http://localhost:5180/` 依 `games/spec.md`「上架驗證與發布」逐項確認（卡片、離線可玩、繼續遊戲、戰績、「‹ 所有遊戲」、口袋地城獎勵禮包（學習遊戲）、離線開新局）。
+- 執行 `npm run preview`，在 `http://localhost:5180/` 依 `games/spec.md`「上架驗證與發布」逐項確認（卡片、離線可玩、繼續遊戲、戰績、左上角小房子、口袋地城獎勵禮包（學習遊戲）、離線開新局）。
 - 預覽結束後停止本機伺服器。
 - 回報時清楚區分「本機自動化測試已通過」與「需要實機（手機、飛航模式）確認」的項目，不得把未實測的項目寫成已驗證。
 
