@@ -364,7 +364,10 @@ summary:focus-visible {
   background: var(--surface-2);
 }
 
+/* 圖片以絕對定位貼齊內框：有外框時，WebKit 會把 height: 100% 算成含外框的高度，圖片因此變形、圖上的字偏掉。 */
 .thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
@@ -374,9 +377,6 @@ summary:focus-visible {
   inset: 0;
   width: 100%;
   height: 100%;
-  font-weight: 900;
-  text-anchor: middle;
-  dominant-baseline: central;
 }
 
 /* ---------- 接著玩 ---------- */

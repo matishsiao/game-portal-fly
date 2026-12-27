@@ -3,19 +3,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
 import { adopted } from '../scripts/sync-ui.mjs';
 import { findChrome, launch } from './cdp.mjs';
+import { serveSource } from './server.mjs';
 
-const ROOT = new URL('../', import.meta.url);
 /** 檢查的畫面大小（CSS px）：小手機、一般手機、平板、桌面與手機橫向；第三個數字是上方安全區（瀏海）。 */
 const SIZES = [[320, 568], [320, 700], [360, 740], [375, 667], [375, 812], [430, 932], [768, 1024], [1280, 800], [568, 320], [667, 375], [844, 390], [375, 812, 47], [320, 568, 20]];
 /** 主角與標題、副標題、主題按鈕之間至少保留的距離（CSS px）；標題含描邊與陰影。 */
 const GAP = { 標題: 8, 副標題: 4, 主題按鈕: 2 };
-/** 本機伺服器的檔案類型。 */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 /** 在頁面中執行：回傳有重疊的項目與按鈕資料。 */
 const CHECK = `(async () => {
@@ -49,27 +44,15 @@ const CHECK = `(async () => {
 })()`;
 
 test('首頁主視覺', { skip: findChrome() ? false : '找不到 Chrome' }, async (t) => {
-  const server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    const [, dir, rest] = path.match(/^\/([a-z]+)\/(.*)$/) || [];
-    try {
-      const file = rest || 'index.html';
-      const body = await readFile(new URL(`games/${dir}/src/${file}`, ROOT));
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise((resolve) => server.listen(0, resolve));
+  const server = await serveSource();
   const browser = await launch(findChrome());
   t.after(async () => {
     await browser.close();
-    server.closeAllConnections();
-    server.close();
+    server.stop();
   });
   for (const dir of adopted()) {
     await t.test(`${dir}：標題、主題按鈕與主角不重疊`, async () => {
-      const page = await browser.open(`http://localhost:${server.address().port}/${dir}/`);
+      const page = await browser.open(`${server.url}${dir}/`);
       await page.until("document.querySelector('#theme-btn img') && document.querySelector('img.hero-art').complete", `${dir} 首頁`);
       for (const [width, height, top = 0] of SIZES) {
         await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 });
