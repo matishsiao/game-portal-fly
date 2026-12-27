@@ -20,6 +20,16 @@ export const FLOWS = {
     move: "document.querySelector('#hint-btn').click()",
     subpages: [],
   },
+  crossmath: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  codebreaker: {
+    start: ["document.querySelector('[data-difficulty=easy]').click()"],
+    move: "document.querySelector('.color-btn').click()",
+    subpages: [],
+  },
   words: {
     start: ["document.querySelector('.category-card').click()", "document.querySelector('.difficulty-btn').click()"],
     move: "document.querySelector('#hint-btn').click()",
