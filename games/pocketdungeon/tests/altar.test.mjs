@@ -317,6 +317,6 @@ test('和看破與破綻同時存在：祝福不影響破綻的重擊比例，�
   r.brk.asking = false;
   r.brk.strike = true;
   r.update(DT, IDLE);
-  assert.equal(m.hp, m.maxHp - Math.round(m.maxHp * BREAK.pct));
+  assert.equal(m.hp, m.maxHp - Math.ceil(m.maxHp * BREAK.pct));
   assert.ok(LIMITS.potions > 0);
 });

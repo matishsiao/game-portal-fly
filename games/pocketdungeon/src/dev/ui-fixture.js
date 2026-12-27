@@ -10,6 +10,8 @@ import { QUIZ_LEVELS, makeQuestion } from '../js/pd/quiz.js';
 import { pickStudy } from '../js/pd/study.js';
 import { homeOf, placeItem } from '../js/pd/home.js';
 import { ANIMALS, CROP_KEYS, DYE_KEYS, GOOD_KEYS, HOME_ITEMS, HOME_ITEM_KEYS, HOME_MATS, LINKS, MEAL_KEYS } from '../js/pd/homeData.js';
+import { openBook, closeBook } from '../js/pd/books.js';
+import { BOOKS } from '../js/pd/booksData.js';
 import { TIPS } from '../js/pd/tips.js';
 import { CODEX_TYPES, newCodex } from '../js/pd/codex.js';
 import { CODEX_PAGES } from '../js/pd/codexData.js';
@@ -143,7 +145,7 @@ export function placeFor(ch, func) {
 }
 
 /**
- * 正在顯示題目卡的探險存檔：`break-*` 破綻、`altar-*` 求知祭壇、`elem-*` 元素機關房。
+ * 正在顯示題目卡的探險存檔：`break-*` 破綻、`altar-*` 求知祭壇、`book-*` 樓層的書、`bar-*` Boss 的三條血、`elem-*` 元素機關房。
  * @param {object} ch 角色。
  * @param {string} card 卡片代碼。
  * @returns {Promise<object>} 探險快照。
@@ -151,6 +153,26 @@ export function placeFor(ch, func) {
 async function cardRun(ch, card) {
   const [kind, phase] = card.split('-');
   const level = QUIZ_LEVELS[0].id;
+  if (kind === 'book') {
+    // 翻開的書：long 為字數最多的一篇（檢查捲動），其他為第一篇。
+    const w = new World(ch, { area: AREA_KEYS[0], depth: 3, seed: 77, floor: 0, potions: 6, scroll: 1, cures: 3 }, rng);
+    Object.assign(w.player, { x: w.floor.book.x + (w.floor.tiles[Math.floor(w.floor.book.y) * w.floor.w + Math.floor(w.floor.book.x) - 1] === 1 ? -1.3 : 1.3), y: w.floor.book.y, hp: Math.round(w.player.maxHp * 0.6) });
+    w.monsters = [];
+    openBook(w, []);
+    const size = (b) => b.text.length + b.asks[0].prompt.length + b.asks[0].options.join('').length + b.asks[0].explain.length;
+    w.books.floors[0].id = (phase === 'long' ? [...BOOKS].sort((a, b) => size(b) - size(a))[0] : BOOKS[0]).id;
+    if (phase === 'near') closeBook(w);
+    return w.snapshot();
+  }
+  if (kind === 'bar') {
+    // Boss 打到第幾條血（bar-1 ~ bar-3），角色站在旁邊。
+    const snap = new World(ch, { area: AREA_KEYS[Number(new URLSearchParams(location.search).get('area') || 6)], depth: 3, seed: 77, floor: 3, potions: 6, scroll: 1, cures: 3 }, rng).snapshot();
+    const boss = snap.monsters.find((m) => m.boss);
+    boss.hp = Math.round((boss.maxHp * (3.6 - Number(phase))) / 3);
+    snap.player.x = boss.x;
+    snap.player.y = boss.y + 4;
+    return snap;
+  }
   if (kind === 'break') {
     const snap = new World(ch, { area: AREA_KEYS[6], depth: 3, seed: 77, floor: 3, potions: 6, scroll: 1, cures: 3 }, rng).snapshot();
 const word = { kind: 'word', level: 0, key: 'remember', prompt: 'remember', options: ['圖書館', '記得、想起來', '節日、假日'], answer: 1 };
@@ -186,7 +208,7 @@ export async function seed({ run, state, tips, theme, card }) {
   localStorage.setItem('games.portal', '/');
   localStorage.setItem('pocketdungeon.settings', JSON.stringify({ ...store.loadSettings(), theme }));
   if (state === 'new') return;
-  if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', ...(card === 'elem-tip' ? [] : ['elem']), 'read', 'break']));
+  if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', ...(card === 'elem-tip' ? [] : ['elem']), 'break-read', 'break-open']));
   if (card && !card.endsWith('level')) localStorage.setItem('pocketdungeon.settings', JSON.stringify({ ...store.loadSettings(), quizLevel: QUIZ_LEVELS[0].id, theme }));
   localStorage.setItem('games.rewards', JSON.stringify([['idiom', '中等 第一次過關', 2], ['science', '困難 第一次全對', 4], ['olympiad', '簡單 第一次過關', 1]].map(([game, label, tier], i) => ({ id: `${game}:demo${i}:clear`, game, type: 'clear', tier, label, at: 1798300000000 }))));
   // 研究冊：各種印章數都有，並留一題還沒回答。

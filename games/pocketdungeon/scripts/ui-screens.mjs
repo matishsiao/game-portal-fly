@@ -15,6 +15,15 @@ const card = (more = '') => `await tap('#continue-btn'); await until(() => app.w
 /** 等防誤觸時間過去，再點第幾個選項：對的或錯的。 */
 const answer = (right) => `await until(() => performance.now() > app.quiz.ready); const q = app.quiz.question || app.world.altar.question; await tap('#quiz-options button:nth-child(' + ((${right} ? q.answer : (q.answer + 1) % q.options.length) + 1) + ')');`;
 
+/** 接續探險，留在地圖上（不推進時間，畫面才會固定）。 */
+const field = (more = '') => `await tap('#continue-btn'); await until(() => app.world); await tap('#resume-btn'); ${more} await new Promise((r) => setTimeout(r, 120)); app.running = false;`;
+
+/** 從書的短文換到題目。 */
+const toAsk = "await until(() => performance.now() > app.quiz.ready); await tap('#quiz-next'); await until(() => app.quiz.phase === 'ask');";
+
+/** 書的題目：等防誤觸時間過去，再點對的或錯的選項。 */
+const bookAnswer = (right) => `await until(() => performance.now() > app.quiz.ready); { const s = app.world.books.floors[app.world.floorIndex]; await tap('#quiz-options button:nth-child(' + (s.order.indexOf(${right ? 0 : 1}) + 1) + ')'); }`;
+
 /** 所有畫面：名稱對應 query（ui-check.html 的參數）與 run（在頁面執行的步驟）。 */
 export const SCREENS = {
   home: {},
@@ -151,11 +160,21 @@ export const SCREENS = {
   'altar-fix': { query: 'card=altar-ask', run: card(answer(false)) },
   'altar-math': { query: 'card=altar-math', run: card() },
   'altar-pick': { query: 'card=altar-pick', run: card() },
+  'book-near': { query: 'card=book-near', run: field("await until(() => !$('#book-btn').hidden);") },
+  'book-read': { query: 'card=book-read', run: card() },
+  'book-long': { query: 'card=book-long', run: card() },
+  'book-ask': { query: 'card=book-long', run: card(toAsk) },
+  'book-right': { query: 'card=book-long', run: card(toAsk + bookAnswer(true)) },
+  'book-wrong': { query: 'card=book-long', run: card(toAsk + bookAnswer(false)) },
+  'book-last': { query: 'card=book-read', run: card(toAsk + bookAnswer(true) + "await until(() => performance.now() > app.quiz.ready); await tap('#quiz-next'); " + bookAnswer(false)) },
+  'bar-1': { query: 'card=bar-1', run: field() },
+  'bar-2': { query: 'card=bar-2', run: field() },
+  'bar-3': { query: 'card=bar-3', run: field() },
   'elem-ask': { query: 'card=elem-ask', run: card("await until(() => performance.now() > app.quiz.ready); await tap('#quiz-options button:nth-child(2)');") },
   'elem-tip': { query: 'card=elem-tip', run: "await tap('#continue-btn'); await until(() => app.world); await tap('#resume-btn'); await until(() => app.quiz);" },
 };
 
-/** 檢查水平捲動、超出畫面、小於 44 的觸控區、被截斷或溢出按鈕的文字，以及最小字級。 */
+/** 戰鬥中的 HUD 與操作鈕（.hud、.pad）不檢查觸控區與字級，尺寸依共用規格另外規定。檢查水平捲動、超出畫面、小於 44 的觸控區、被截斷或溢出按鈕的文字，以及最小字級。 */
 export const CHECK = `(() => {
   const root = document.querySelector('#modal').hidden ? document.querySelector('#quiz:not([hidden])') || document.querySelector('#pause-cover:not([hidden])') || document.querySelector('main:not([hidden])') : document.querySelector('#modal');
   const seen = [...root.querySelectorAll('button, a, input')].filter((e) => e.getClientRects().length);
@@ -164,10 +183,10 @@ export const CHECK = `(() => {
   return {
     overflow: document.documentElement.scrollWidth - innerWidth,
     outside: seen.filter((e) => { const r = e.getBoundingClientRect(); return (r.left < -1 || r.right > innerWidth + 1) && !e.closest('.scroll-x, .palette, .house-stage'); }).map(name),
-    small: seen.map((e) => [name(e), e.getBoundingClientRect(), e]).filter(([, r, e]) => !e.matches('.static, .menu-sep, [tabindex="-1"], input[type=checkbox]') && (r.width < 43.5 || r.height < 43.5)).map(([n, r]) => n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)),
+    small: seen.map((e) => [name(e), e.getBoundingClientRect(), e]).filter(([, r, e]) => !e.closest('.hud, .pad') && !e.matches('.static, .menu-sep, [tabindex="-1"], input[type=checkbox]') && (r.width < 43.5 || r.height < 43.5)).map(([n, r]) => n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)),
     cut: [...root.querySelectorAll('*')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && !scrolls(e) && !e.closest('.may-cut')).map((e) => e.className + ':' + e.textContent.trim().slice(0, 12)),
     spill: seen.flatMap((e) => { const b = e.getBoundingClientRect(); return [...e.querySelectorAll('b, small, span'), e].filter((t) => { if (![...t.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) return false; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1 || r.top < b.top - 1); }).map((t) => t.textContent.trim().slice(0, 14)); }),
-    minFont: Math.min(...[...root.querySelectorAll('*')].filter((e) => e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    minFont: Math.min(99, ...[...root.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.hud, .pad') && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
   };
 })()`;
 

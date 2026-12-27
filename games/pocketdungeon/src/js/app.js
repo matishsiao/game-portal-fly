@@ -20,6 +20,8 @@ import { HouseView, HOUSE_HD } from './houseView.js';
 import { LEARN_REWARD, DAILY_TICKET_MAX } from './learnReward.js';
 import { TUTORIAL_ID, TUTORIAL_STEPS, isFirstRun, needTutorial, createTutorial, updateTutorial } from './pd/tutorial.js';
 import { answerBreak } from './pd/break.js';
+import { nearBook, openBook, bookView, startAsk, answerBook, nextAsk, closeBook, floorBook, reviewTitles } from './pd/books.js';
+import { BOOK_SUBJECTS } from './pd/booksData.js';
 import { makeQuestion, QUIZ_LEVELS } from './pd/quiz.js';
 import { answerElement, inElementRoom } from './pd/elements.js';
 import { nearAltar, openAltar, setAltarQuestion, answerAltar, chooseBlessing, altarRng } from './pd/altar.js';
@@ -148,7 +150,7 @@ const app = {
   toastTimer: 0,
   /** 新手提示類短訊息顯示到什麼時候（performance.now()）。 */
   hintUntil: 0,
-  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard；elem 為 true 時是元素機關房，見 openElementCard）。 */
+  /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard；book 為 true 時是樓層的書，見 openBookCard；elem 為 true 時是元素機關房，見 openElementCard）。 */
   quiz: null,
   hudCache: {},
   registration: null,
@@ -3513,6 +3515,8 @@ function enterWorld(world, ch, paused) {
   if (world.brk && world.brk.asking) openQuiz();
   // 翻開祭壇的書後離開：接著同一題或同一組祝福。
   if (world.altar.open >= 0) openAltarCard();
+  // 書讀到一半離開：接著同一本、同一個階段。
+  if (world.books.open) openBookCard();
   // 機關房的預測還沒回答：接著同一題。
   if (world.elem && world.elem.ask) openElementCard('ask');
   loadStudyBank();
@@ -3662,6 +3666,9 @@ function handleEvents() {
       app.renderer.shake(3, 0.3);
       buzz(30);
       openQuiz();
+    } else if (e.type === 'boss-bar') {
+      app.renderer.shake(2, 0.25);
+      buzz(25);
     } else if (e.type === 'break-strike') {
       app.renderer.shake(5, 0.4);
       buzz(50);
@@ -3987,7 +3994,7 @@ function renderQuiz() {
   const right = phase === 'result' && picked === q.answer;
   const title = phase === 'level' ? '選擇題目等級' : phase === 'ask' ? '破綻！答對就能重擊' : right ? '答對了！弱點重擊！' : picked < 0 ? '跳過了，看看答案' : '差一點！看看答案';
   $('quiz-title').textContent = title;
-  $('quiz-note').textContent = tip && phase !== 'result' ? BREAK_TIPS.open.text : phase === 'ask' && picked === LEVEL_PICKED ? '題目等級之後可以在首頁的「設定」更改' : phase === 'ask' && q.kind === 'word' ? '這個英文單字是什麼意思？' : '';
+  $('quiz-note').textContent = tip && phase !== 'result' ? BREAK_TIPS.open.text : phase === 'ask' && picked === LEVEL_PICKED ? '題目等級之後可以在首頁的「設定」更改' : phase === 'ask' ? `第 ${app.world.brk.bar + 1} 條血的題目${q.kind === 'word' ? '：這個英文單字是什麼意思？' : ''}` : '';
   $('quiz-prompt').textContent = phase === 'level' ? '' : phase === 'result' && q.kind === 'math' ? q.prompt.replace('？', q.options[q.answer]) : q.prompt;
   const box = $('quiz-options');
   box.innerHTML = '';
@@ -4040,6 +4047,7 @@ function pickQuiz(k) {
   const z = app.quiz;
   if (!z || performance.now() < z.ready) return;
   if (z.altar) pickAltar(k);
+  else if (z.book) pickBookAnswer(k);
   else if (z.elem) pickElement(k);
   else if (z.phase === 'level') {
     app.settings.quizLevel = QUIZ_LEVELS[k].id;
@@ -4075,6 +4083,7 @@ function nextQuiz() {
   const z = app.quiz;
   if (!z || performance.now() < z.ready || $('quiz-next').hidden) return;
   if (z.elem) finishElement(null);
+  else if (z.book) nextBook();
   else if (z.phase === 'result') closeQuiz();
   else finishQuiz(-1);
 }
@@ -4237,9 +4246,132 @@ function pickAltar(k) {
  * @returns {string} HTML。
  */
 function reviewHtml(w) {
-  const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]);
-  if (!list.length) return '';
-  return `<h3>可以回去複習</h3><ul class="review-list">${list.map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`).join('')}</ul>`;
+  const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]).map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`);
+  const review = list.length ? `<h3>可以回去複習</h3><ul class="review-list">${list.join('')}</ul>` : '';
+  const { asked, right } = w.books;
+  if (!asked) return review;
+  const titles = reviewTitles(w).map((t) => `「${esc(t)}」`).join('、');
+  return `<h3>地城裡的書</h3><p class="end-note">讀書答對 ${right}／${asked} 題${titles ? `；下次再遇到 ${titles}，可以再想一想` : '，全部答對！'}</p>${review}`;
+}
+
+// ---------- 樓層的書 ----------
+
+/** 按下「讀這本書」：世界停住並打開書本；第一次翻開時記為讀過，之後優先出沒讀過的書。 */
+function pressBook() {
+  const w = app.world;
+  if (!app.running || app.transition || app.quiz || !openBook(w, store.loadBooksRead())) return;
+  buzz(15);
+  openBookCard();
+  store.addBookRead(floorBook(w).id);
+}
+
+/** 打開書本的卡片，接續目前的階段（讀短文、作答、看解說），並立即存檔。 */
+function openBookCard() {
+  resetInput();
+  $('book-btn').hidden = true;
+  app.quiz = { book: true, phase: '', ready: 0, peek: false, healed: 0 };
+  $('quiz').hidden = false;
+  $('quiz').classList.add('book');
+  app.hintUntil = 0;
+  els.toast.className = 'toast';
+  saveRun();
+  renderBook();
+}
+
+/**
+ * 顯示書本目前的階段（read 讀短文、ask 作答、result 看結果與短文裡的依據），並重新開始防誤觸計時。
+ * 作答時可以回去看短文（z.peek），不影響進度。
+ */
+function renderBook() {
+  const z = app.quiz;
+  const v = bookView(app.world);
+  const { book, ask } = v;
+  z.phase = v.phase;
+  z.ready = performance.now() + QUIZ_GUARD_MS;
+  const reading = v.phase === 'read' || z.peek;
+  const done = v.phase === 'result';
+  const right = done && v.picked === v.answer;
+  $('quiz-title').textContent = reading ? book.title : done ? (right ? '答對了！' : '差一點！看看解說') : `第 ${v.n + 1} 題`;
+  $('quiz-note').textContent = reading ? `${BOOK_SUBJECTS[book.subject]}短文` : done ? (z.healed ? `回復 ${z.healed} HP` : '') : `《${book.title}》・答案在短文裡找得到`;
+  const prompt = $('quiz-prompt');
+  prompt.classList.add('study');
+  prompt.textContent = reading ? book.text : ask.prompt;
+  const box = $('quiz-options');
+  box.innerHTML = '';
+  box.className = 'quiz-options study';
+  if (!reading) {
+    v.options.forEach((label, k) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (done) {
+        b.disabled = true;
+        b.className = k === v.answer ? 'right' : k === v.picked ? 'wrong' : '';
+      }
+      b.addEventListener('click', () => pickQuiz(k));
+      box.appendChild(b);
+    });
+  }
+  $('quiz-result').textContent = '';
+  $('quiz-explain').textContent = done ? ask.explain : '';
+  // 結果頁附上短文，並標出找得到答案的那一句（底線加底色，不只靠顏色）。
+  const [before, after] = book.text.split(ask.cite);
+  $('quiz-text').innerHTML = done ? `<small>短文裡的線索</small>${esc(before)}<mark>${esc(ask.cite)}</mark>${esc(after)}` : '';
+  const next = $('quiz-next');
+  next.hidden = v.phase === 'ask' && !z.peek;
+  next.textContent = z.peek ? '回到題目' : v.phase === 'read' ? '讀完了，看題目' : v.more ? '再挑戰 1 題' : '收起書本';
+  next.className = 'quiz-next primary';
+  const alt = $('quiz-alt');
+  alt.hidden = z.peek || (done && !v.more);
+  alt.textContent = v.phase === 'read' ? '先不讀' : done ? '收起書本' : '再看一次短文';
+  enterCard();
+}
+
+/** 按下書本卡片的主要按鈕：看題目、回到題目、再挑戰 1 題或收起書本。 */
+function nextBook() {
+  const z = app.quiz;
+  const w = app.world;
+  if (z.peek) z.peek = false;
+  else if (!startAsk(w) && !nextAsk(w)) {
+    shutBook();
+    return;
+  }
+  z.healed = 0;
+  saveRun();
+  renderBook();
+}
+
+/** 按下書本卡片的次要按鈕：作答中回去看短文，其他階段收起書本。 */
+function altBook() {
+  const z = app.quiz;
+  if (!z || !z.book || performance.now() < z.ready) return;
+  if (z.phase === 'ask') {
+    z.peek = true;
+    renderBook();
+  } else shutBook();
+}
+
+/**
+ * 作答：先交給世界並存檔（重新整理不能再答一次），再顯示結果。
+ * @param {number} k 選項位置。
+ */
+function pickBookAnswer(k) {
+  const z = app.quiz;
+  const res = z.peek ? null : answerBook(app.world, k);
+  if (!res) return;
+  z.healed = res.healed;
+  buzz(res.right ? 30 : 15);
+  saveRun();
+  renderBook();
+}
+
+/** 收起書本並讓探險繼續（清掉閱讀期間的按鍵，要重新按才會攻擊或移動）。 */
+function shutBook() {
+  closeBook(app.world);
+  saveRun();
+  hideQuiz();
+  resetInput();
+  app.acc = 0;
 }
 
 // ---------- 元素機關房 ----------
@@ -4496,7 +4628,9 @@ function foundHtml(w) {
 function hideQuiz() {
   app.quiz = null;
   $('quiz').hidden = true;
-  $('quiz').classList.remove('elem-ask');
+  $('quiz').classList.remove('elem-ask', 'book');
+  $('quiz-alt').hidden = true;
+  $('quiz-text').textContent = '';
   if (app.renderer) app.renderer.quizView = false;
 }
 
@@ -4586,6 +4720,10 @@ function updateHud(force) {
   const near = nearAltar(w) && !app.quiz && !app.transition;
   set('altar', near, () => {
     $('altar-btn').hidden = !near;
+  });
+  const byBook = nearBook(w) && !app.quiz && !app.transition;
+  set('book', byBook, () => {
+    $('book-btn').hidden = !byBook;
   });
   for (const n of [0, 1]) {
     const kind = p.actives[n];
@@ -4758,8 +4896,10 @@ function onKeyDown(e) {
     return;
   }
   if (e.code === 'KeyK' || e.key === 'Shift') app.input.dodge = true;
-  else if (e.code === 'KeyE') pressAltar();
-  else if (e.code === 'KeyL') app.input.potion = true;
+  else if (e.code === 'KeyE') {
+    pressAltar();
+    pressBook();
+  } else if (e.code === 'KeyL') app.input.potion = true;
   else if (e.code === 'KeyH') pressCure();
   else if (e.code === 'KeyU') pressSkill(0);
   else if (e.code === 'KeyI') pressSkill(1);
@@ -5014,6 +5154,12 @@ function bindButtons() {
     pressAltar();
   });
   $('altar-btn').addEventListener('click', pressAltar);
+  $('book-btn').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pressBook();
+  });
+  $('book-btn').addEventListener('click', pressBook);
+  $('quiz-alt').addEventListener('click', altBook);
   $('dodge-btn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
     app.input.dodge = true;

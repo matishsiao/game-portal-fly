@@ -1,4 +1,4 @@
-// 看破與破綻（純邏輯）：看準 Boss 的預警再閃開算一次看破，累積後 Boss 露出破綻並出一題，答對使出重擊。
+// Boss 的三條血與破綻（純邏輯）：每一條血有一次破綻題。看準預警再閃開可以提早打出破綻，沒有閃也會在這條血快見底時自動露出；答對使出重擊。
 // 題目由 app.js 以 quiz.js 產生；這裡只管判定、暫停等待作答、重擊與中途存檔。
 
 import { AREA_KEYS, BREAK } from './data.js';
@@ -26,21 +26,65 @@ export function breakHp(area) {
 }
 
 /**
- * 建立一趟探險的看破進度。
- * @returns {{gauge: number, count: number, at: number, down: number, asking: boolean, strike: boolean, question: object | null, used: string[], dash: object | null}}
- *   目前的看破次數、已打出的破綻次數、上次看破的時間、破綻剩餘秒數、是否等待作答、是否要使出重擊、目前的題目、這趟出過的題目、正在判定的衝撞。
+ * Boss 目前打到第幾條血（總血量平均分成 BREAK.bars 條）。
+ * @param {{hp: number, maxHp: number}} m Boss。
+ * @returns {number} 0 起算；0 為第一條（綠）、1 為第二條（橙）、2 為第三條（紅）。
  */
-export function newBreak() {
-  return { gauge: 0, count: 0, at: -9, down: 0, asking: false, strike: false, question: null, used: [], dash: null };
+export function barIndex(m) {
+  const left = Math.ceil((Math.max(0, m.hp) / m.maxHp) * BREAK.bars - 1e-9);
+  return Math.min(BREAK.bars - 1, BREAK.bars - Math.max(1, left));
 }
 
 /**
- * 是否還能累積看破（這一場的破綻還沒用完）。
+ * 下一次破綻觸發前，Boss 的血量最低只能降到這裡：這條血剩 BREAK.near 的位置。
+ * @param {object} w 探險。
+ * @param {{maxHp: number}} m Boss。
+ * @returns {number} HP；三次破綻都用完（或關閉破綻）時為 0。
+ */
+function barGate(w, m) {
+  if (!w.brk || w.brk.count >= BREAK.bars) return 0;
+  return Math.max(1, Math.floor((m.maxHp * (BREAK.bars - 1 - w.brk.count + BREAK.near)) / BREAK.bars));
+}
+
+/**
+ * 扣怪物的 HP。Boss 的血量不會越過這條血的底部，直到這條的破綻題出過，傷害再高也不會少掉題目；
+ * 擋下的傷害仍算進「打斷回復」需要的傷害。
+ * @param {object} w 探險。
+ * @param {object} m 怪物（會被修改）。
+ * @param {number} dmg 傷害。
+ */
+export function drainHp(w, m, dmg) {
+  const floor = m.boss ? Math.min(m.hp, barGate(w, m)) : -Infinity;
+  const hp = Math.max(floor, m.hp - dmg);
+  if (m.boss && m.state === 'healing') m.healFrom += hp - (m.hp - dmg);
+  m.hp = hp;
+}
+
+/**
+ * 換了一個新的 Boss（復活成進化 Boss）：新的三條血各有一次破綻，出過的題目照樣不重複。
+ * @param {object} w 探險（會被修改）。
+ */
+export function resetBreak(w) {
+  if (w.brk) Object.assign(w.brk, newBreak(), { used: w.brk.used, total: w.brk.total });
+}
+
+/**
+ * 建立一趟探險的看破進度。
+ * @returns {{gauge: number, count: number, bar: number, total: number, at: number, down: number, asking: boolean, strike: boolean, question: object | null, used: string[], dash: object | null}}
+ *   目前的看破次數、目前的 Boss 已打出的破綻次數、最近顯示的是第幾條血、這一趟的破綻總次數、上次看破的時間、破綻剩餘秒數、是否等待作答、是否要使出重擊、目前的題目、這趟出過的題目、正在判定的衝撞。
+ */
+export function newBreak() {
+  return { gauge: 0, count: 0, bar: 0, total: 0, at: -9, down: 0, asking: false, strike: false, question: null, used: [], dash: null };
+}
+
+/**
+ * 是否還能累積看破（目前這條血的破綻還沒打出來）。
  * @param {object} w 探險。
  * @returns {boolean} 可以時為 true。
  */
 export function canRead(w) {
-  return !!w.brk && w.brk.count < BREAK.max;
+  const m = w.brk && w.boss();
+  return !!m && w.brk.count <= barIndex(m);
 }
 
 /**
@@ -111,7 +155,7 @@ function stepDash(w, m) {
 }
 
 /**
- * 每個時間步結束時：倒數破綻時間、使出答對的重擊、判定衝撞，看破集滿時打出破綻。
+ * 每個時間步結束時：倒數破綻時間、使出答對的重擊、判定衝撞、換下一條血；看破集滿，或這條血快見底時打出破綻。
  * Boss 消失或正在回復時先不打出破綻，等牠現身或回復結束。
  * @param {object} w 探險（會被修改）。
  * @param {number} dt 秒。
@@ -129,14 +173,21 @@ export function stepBreak(w, dt) {
   if (b.strike) {
     b.strike = false;
     heavyStrike(w, m);
+    if (m.hp > 0) showBar(w, m);
     return;
   }
+  showBar(w, m);
   if (b.dash) stepDash(w, m);
-  if (!canRead(w) || b.gauge < breakNeed(w.area) || m.intangible || m.state === 'healing' || w.player.hp <= 0) return;
+  // 這條血快見底還沒打出破綻時自動露出，不太會閃的玩家也練習得到。
+  const read = canRead(w) && b.gauge >= breakNeed(w.area);
+  const auto = b.count < BREAK.bars && m.hp <= barGate(w, m);
+  if ((!read && !auto) || m.intangible || m.state === 'healing' || w.player.hp <= 0) return;
   // 打出破綻：Boss 停下目前的招式，牠放出的預警與投射物一起消失。
   b.gauge = 0;
   b.count++;
-  b.down = BREAK.stun;
+  b.total++;
+  // 自己看破的停得比較久，鼓勵玩家學會閃避。
+  b.down = read ? BREAK.stun : BREAK.autoStun;
   b.asking = true;
   b.question = null;
   b.dash = null;
@@ -145,7 +196,7 @@ export function stepBreak(w, dt) {
   m.spiral = 0;
   m.volleys = 0;
   m.windUntil = 0;
-  m.stun = Math.max(m.stun || 0, BREAK.stun);
+  m.stun = Math.max(m.stun || 0, b.down);
   w.telegraphs = w.telegraphs.filter((t) => !t.boss);
   w.projectiles = w.projectiles.filter((pr) => pr.team === 'p' || !pr.boss);
   w.effect('levelup', m.x, m.y - m.r, { text: '破綻！' });
@@ -153,13 +204,30 @@ export function stepBreak(w, dt) {
 }
 
 /**
- * 弱點重擊：固定扣 Boss 最大 HP 的 8%（不受防禦、爆擊與被動技能影響，也不觸發吸血）。
+ * Boss 打到下一條血時提醒玩家（回血回到上一條時只更新，不提醒）。
+ * @param {object} w 探險（會被修改）。
+ * @param {object} m Boss。
+ */
+function showBar(w, m) {
+  const bar = barIndex(m);
+  if (bar === w.brk.bar) return;
+  const next = bar > w.brk.bar;
+  w.brk.bar = bar;
+  if (!next) return;
+  const left = BREAK.bars - bar;
+  w.effect('text', m.x, m.y + 0.6, { text: `剩 ${left} 條！`, color: '#ffffff', big: true, life: 1.4 });
+  w.events.push({ type: 'boss-bar', name: m.name, left });
+}
+
+/**
+ * 弱點重擊：固定扣 Boss 最大 HP 的一定比例（不受防禦、爆擊與被動技能影響，也不觸發吸血）。
  * @param {object} w 探險。
  * @param {object} m Boss（會被修改）。
  */
 function heavyStrike(w, m) {
-  const dmg = Math.round(m.maxHp * BREAK.pct);
-  m.hp -= dmg;
+  // 無條件進位：這條血快見底時答對，剛好打掉整條。
+  const dmg = Math.ceil(m.maxHp * BREAK.pct);
+  drainHp(w, m, dmg);
   m.hurt = 0.3;
   w.effect('blast', m.x, m.y, { shape: 'circle', r: m.r + 0.8, friendly: true });
   w.effect('text', m.x, m.y - m.r - 1.5, { text: `重擊 ${dmg}！`, color: '#ffb02e', big: true, life: 1.2 });
@@ -191,7 +259,15 @@ export function answerBreak(w, correct) {
  */
 export function packBreak(w) {
   const b = w.brk;
-  return { gauge: b.gauge, count: b.count, down: b.down, asking: b.asking, strike: b.strike, question: b.question, used: b.used, safe: b.down > 0 ? Math.max(0, w.player.invuln) : 0 };
+  return { bars: BREAK.bars, gauge: b.gauge, count: b.count, total: b.total, down: b.down, asking: b.asking, strike: b.strike, question: b.question, used: b.used, safe: b.down > 0 ? Math.max(0, w.player.invuln) : 0 };
+}
+
+/**
+ * 已經打完的血條不再補出題：破綻次數至少等於打完的條數（存檔中 Boss 打到一半時使用）。
+ * @param {object} w 探險（會被修改）。
+ */
+function fitBar(w) {
+  w.brk.count = Math.max(w.brk.count, w.brk.bar);
 }
 
 /**
@@ -200,19 +276,32 @@ export function packBreak(w) {
  * @param {any} data packBreak() 的結果。
  */
 export function restoreBreak(w, data) {
-  if (!w.brk || !data || typeof data !== 'object') return;
+  if (!w.brk) return;
+  if (!data || typeof data !== 'object') {
+    if (!w.boss()) return;
+    w.brk.bar = barIndex(w.boss());
+    fitBar(w);
+    return;
+  }
   const b = w.brk;
   // 限制在合理範圍內的數字，不是數字時為 0。
   const num = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0);
   b.gauge = Math.floor(num(data.gauge, breakNeed(w.area)));
-  b.count = Math.floor(num(data.count, BREAK.max));
+  b.count = Math.floor(num(data.count, BREAK.bars));
+  b.total = Math.max(b.count, Math.floor(num(data.total, 99)));
   if (Array.isArray(data.used)) b.used = data.used.filter((k) => typeof k === 'string');
   const m = w.boss();
   if (!m) return;
+  b.bar = barIndex(m);
   b.down = num(data.down, BREAK.stun);
   b.asking = data.asking === true;
   b.strike = data.strike === true && !b.asking;
   b.question = b.asking && isValidQuestion(data.question) ? data.question : null;
+  // 只有兩次破綻時的存檔（沒有 bars）：對應到目前這條血。題目開著或剛答完，就是這條的題目；
+  // 用過的次數比打掉的血條多時，後面的血條照樣各有一題。
+  if (data.bars !== BREAK.bars) b.count = Math.min(b.count, b.bar + 1);
+  if (data.bars !== BREAK.bars && (b.asking || b.strike)) b.count = b.bar + 1;
+  fitBar(w);
   if (b.down > 0) m.stun = b.down;
   w.player.invuln = Math.max(w.player.invuln, num(data.safe, BREAK.grace));
 }

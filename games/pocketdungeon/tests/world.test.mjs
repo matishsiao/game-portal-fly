@@ -6,7 +6,7 @@ import { World } from '../src/js/pd/world.js';
 import { walkable } from '../src/js/pd/dungeon.js';
 import { seededRng, rarityWeights, damage, defenceBase } from '../src/js/pd/rules.js';
 import { newCharacter } from '../src/js/storage.js';
-import { LIMITS, MONSTERS, BOSSES, BOSS_BASIC, BOSS_HEAL, AREAS, AREA_KEYS, FLOORS, MONSTER_POWER } from '../src/js/pd/data.js';
+import { BREAK, LIMITS, MONSTERS, BOSSES, BOSS_BASIC, BOSS_HEAL, AREAS, AREA_KEYS, FLOORS, MONSTER_POWER } from '../src/js/pd/data.js';
 
 const IDLE = { mx: 0, my: 0, attack: false, dodge: false, potion: false };
 const DT = 1 / 60;
@@ -42,6 +42,15 @@ function empty(cls, floor = 0) {
  */
 function run(w, sec, input = IDLE) {
   for (let t = 0; t < sec; t += DT) w.update(DT, input);
+}
+
+/**
+ * 打倒 Boss：先當作三條血的破綻題都答過了，傷害才不會停在這條血的底部（破綻的規則見 break.test.mjs）。
+ * @param {World} w 探險。
+ */
+function slay(w) {
+  w.brk.count = BREAK.bars;
+  w.hitMonster(w.boss(), 1e8);
 }
 
 test('玩家不會穿牆', () => {
@@ -185,13 +194,14 @@ test('Boss 層：HP 50% 以下進入第二階段，擊敗後開啟傳送點', ()
     const w = new World(hero('warrior', 20), { area, depth: 1, seed: 3, floor: 3 }, seededRng(2));
     const b = w.boss();
     assert.equal(b.ai, ai);
+    w.brk.count = BREAK.bars;
     w.hitMonster(b, Math.ceil(b.maxHp / 2) + 1);
     run(w, 0.1);
     assert.ok(b.phase2);
     assert.ok(w.events.some((e) => e.type === 'phase2'));
     if (ai === 'lich') assert.equal(w.monsters.filter((m) => m.type === 'wraith').length, 2);
     if (ai === 'golem') assert.ok(w.hazards.some((h) => h.kind === 'edge'));
-    w.hitMonster(b, 1e6);
+    slay(w);
     assert.ok(w.portalOpen);
     assert.equal(w.monsters.length, 0);
     w.player.x = w.floor.portal.x;
@@ -327,16 +337,16 @@ test('Boss 進化：破關未滿 5 次不會進化；滿 5 次後打倒 Boss 有
   ch.clears = { 'easy-1': 4 };
   let w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, () => 0);
   assert.equal(w.boss().evolved, false, '一開始一定是原本的 Boss');
-  w.hitMonster(w.boss(), 1e7);
+  slay(w);
   assert.ok(w.bossDefeated && !w.boss(), '未滿 5 次：直接打倒');
   ch.clears['easy-1'] = 5;
   w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, () => 0.99);
-  w.hitMonster(w.boss(), 1e7);
+  slay(w);
   assert.ok(w.bossDefeated && !w.boss(), '沒擲中機率');
   w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, () => 0);
   const normal = w.boss();
   assert.equal(normal.evolved, false);
-  w.hitMonster(normal, 1e7);
+  slay(w);
   const b = w.boss();
   assert.ok(b && b.evolved, '復活成進化 Boss');
   assert.match(b.name, /^進化・/);
@@ -347,7 +357,7 @@ test('Boss 進化：破關未滿 5 次不會進化；滿 5 次後打倒 Boss 有
   assert.ok(w.events.some((e) => e.type === 'boss-evolved'));
   assert.ok(Math.abs(b.maxHp / normal.maxHp - 1.6) < 0.02);
   assert.ok(b.atk > normal.atk);
-  w.hitMonster(b, 1e8);
+  slay(w);
   assert.ok(w.bossDefeated && w.portalOpen && w.evolvedDefeated, '進化 Boss 打倒後才開傳送點');
   assert.equal(ch.evolved, undefined, '不永久記錄');
   assert.equal(new World(ch, { area: 'easy', depth: 1, seed: 9, floor: 3 }, () => 0).boss().evolved, false, '下一趟又是原本的 Boss');
@@ -358,7 +368,7 @@ test('進化 Boss 掉 2 件稀有以上、等級 +3 的裝備', () => {
   const w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, seededRng(7));
   w.monsters = [];
   const b = w.spawnMonster('treant', w.player.x + 3, w.player.y, { boss: true, evolved: true });
-  w.hitMonster(b, 1e7);
+  slay(w);
   const items = w.pickups.filter((it) => it.kind === 'item').map((it) => it.item);
   assert.equal(items.length, 2);
   assert.ok(items.every((i) => i.rarity >= 2 && i.level === Math.round(w.level + 3)));
@@ -368,7 +378,7 @@ test('讀檔還原進化 Boss：仍是進化版並保留 HP', () => {
   const ch = hero('warrior', 20);
   ch.clears = { 'easy-1': 5 };
   const w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, () => 0);
-  w.hitMonster(w.boss(), 1e7);
+  slay(w);
   w.boss().hp = 1234;
   const snap = JSON.parse(JSON.stringify(w.snapshot()));
   const r = World.restore(ch, snap, () => 0.99);

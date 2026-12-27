@@ -620,6 +620,14 @@ button:focus-visible {
   font-weight: 600;
 }
 
+/* 樓層的書：皮革色，和祭壇的青色分開。 */
+.altar-btn.book {
+  border-color: #ffd98a;
+  background: linear-gradient(180deg, #9a4a24, #6a2c16);
+}
+
+.altar-btn.book small { color: #ffeccb; }
+
 .minimap-frame {
   border-radius: 10px;
   padding: 2px;
