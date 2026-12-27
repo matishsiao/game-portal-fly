@@ -98,6 +98,11 @@
   max-width: 40vw;
 }
 
+/* 主題按鈕和小房子同一種底色，深色模式才會一致。 */
+.home .icon-btn {
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+}
+
 /* 只在「・」換行。 */
 .hero-sub span {
   display: inline-block;
@@ -504,7 +509,7 @@
 .word-zh {
   margin-left: auto;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--ok);
 }
 
@@ -708,13 +713,14 @@
   color: var(--text-muted);
 }
 
+/* 作答後才出現的中文最多用 700，避免瀏覽器重新找字型而停頓。 */
 .word-mark {
   padding: 0 9px;
   border-radius: 999px;
   background: var(--warn-bg);
   color: var(--warn);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .modal-body .word-example,
@@ -733,7 +739,7 @@
 
 .modal-body .section-note {
   margin: 14px 0 8px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .modal-body .tabs {
