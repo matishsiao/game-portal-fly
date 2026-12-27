@@ -3,7 +3,7 @@
 import { evaluate, press, display } from './calc.js';
 import { loadHistory, saveHistory, HISTORY_LIMIT } from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
-import { setupShell } from './shell.js';
+import { ask, closeDialogs, setupShell } from './shell.js';
 
 /**
  * 以 id 取得元素。
@@ -27,6 +27,8 @@ function render(error = '') {
   const result = $('result');
   expr.textContent = display(state.expr) || '0';
   expr.classList.toggle('done', state.done);
+  // 只看得到右邊；左邊還有內容時淡出，避免把截斷的數字看成完整的。
+  expr.classList.toggle('more', expr.scrollWidth > expr.clientWidth);
   expr.scrollLeft = expr.scrollWidth;
   result.classList.toggle('error', !!error);
   if (error) {
@@ -85,7 +87,14 @@ function renderHistory() {
 /** 啟動程式。 */
 function init() {
   const play = trackPlay('calc');
-  guardFreeze({ onLock: play.flush, onUnlock: play.resume });
+  guardFreeze({
+    /** 凍結時記下使用時間並關閉對話框。 */
+    onLock: () => {
+      play.flush();
+      closeDialogs();
+    },
+    onUnlock: play.resume,
+  });
   setupShell('calc');
   $('keys').addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -106,8 +115,8 @@ function init() {
     dialog.showModal();
   });
   $('history-close').addEventListener('click', () => dialog.close());
-  $('history-clear').addEventListener('click', () => {
-    if (!window.confirm('確定清除全部計算紀錄？')) return;
+  $('history-clear').addEventListener('click', async () => {
+    if ((await ask({ title: '確定清除全部計算紀錄？', ok: '清除全部', danger: true })) === null) return;
     entries = [];
     saveHistory(entries);
     renderHistory();

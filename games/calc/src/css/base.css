@@ -1,39 +1,85 @@
-/* 工具共用樣式：色彩、頂部列、按鈕與更新橫幅。計算機與錄音程式各有一份逐字相同的複本。 */
+/* 工具共用樣式：色彩、亮面按鈕、頂部列、卡片、對話框與更新橫幅。計算機與錄音程式各有一份逐字相同的複本。
+   外觀與數值取自共用介面套件 shared/ui/ui.css；工具沒有首頁主圖與場景背景，所以不載入整個套件。
+   各工具在 style.css 以 --t-* 設定主題色（深色模式加 -dark）。 */
+
 :root {
-  --bg: #eef0f4;
+  --bg: var(--t-bg);
   --surface: #ffffff;
-  --surface-2: #e2e6ed;
-  --text: #1d2330;
-  --muted: #59627a;
-  --line: #cbd1dc;
-  --danger: #b3261e;
-  --shadow: 0 1px 3px rgba(20, 28, 45, 0.14);
+  --surface-2: var(--t-surface-2);
+  --face-1: #ffffff;
+  --face-2: var(--t-face-2);
+  --lip: var(--t-lip);
+  --text: var(--t-text);
+  --muted: var(--t-text-muted);
+  --line: var(--t-line);
+  --accent: var(--t-accent);
+  --ready: #17713a;
+  --danger: #b8263f;
+  --danger-bg: #ffe3e6;
+  --gold-bg: #fff3cf;
+  --gold-lip: #f0c867;
+  --gold-text: #5c3a00;
+  --gloss: rgba(255, 255, 255, 0.65);
+  --shadow: 0 4px 10px rgba(40, 60, 120, 0.16);
+  /* 主色：標題膠囊、選取中的分頁與主色按鈕；3 是底部厚度。 */
+  --c1: var(--t-c1);
+  --c2: var(--t-c2);
+  --c3: var(--t-c3);
+  /* 橘色主要按鈕；文字用深棕色，對比 4.5：1 以上。 */
+  --go-1: #ffa94a;
+  --go-2: #ff7a1c;
+  --go-3: #d9560a;
+  --go-text: #4a1a00;
+  /* 紅色：錄音與會清除資料的操作。 */
+  --danger-1: #dc4761;
+  --danger-2: #bd2a45;
+  --danger-3: #8f1c33;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #12151c;
-    --surface: #1c212b;
-    --surface-2: #2a303d;
-    --text: #e7eaf1;
-    --muted: #a2abbe;
-    --line: #3a4252;
-    --danger: #ff8f87;
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --bg: var(--t-bg-dark);
+    --surface: var(--t-surface-dark);
+    --surface-2: var(--t-surface-2-dark);
+    --face-1: var(--t-face-1-dark);
+    --face-2: var(--t-face-2-dark);
+    --lip: var(--t-lip-dark);
+    --text: #f2f6ff;
+    --muted: var(--t-text-muted-dark);
+    --line: var(--t-line-dark);
+    --accent: var(--t-accent-dark);
+    --ready: #8fe39f;
+    --danger: #ffb0a8;
+    --danger-bg: #5a2b3c;
+    --gold-bg: #4a4260;
+    --gold-lip: #2a2340;
+    --gold-text: #ffe2a0;
+    --gloss: rgba(255, 255, 255, 0.16);
+    --shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: #12151c;
-  --surface: #1c212b;
-  --surface-2: #2a303d;
-  --text: #e7eaf1;
-  --muted: #a2abbe;
-  --line: #3a4252;
-  --danger: #ff8f87;
-  --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --bg: var(--t-bg-dark);
+  --surface: var(--t-surface-dark);
+  --surface-2: var(--t-surface-2-dark);
+  --face-1: var(--t-face-1-dark);
+  --face-2: var(--t-face-2-dark);
+  --lip: var(--t-lip-dark);
+  --text: #f2f6ff;
+  --muted: var(--t-text-muted-dark);
+  --line: var(--t-line-dark);
+  --accent: var(--t-accent-dark);
+  --ready: #8fe39f;
+  --danger: #ffb0a8;
+  --danger-bg: #5a2b3c;
+  --gold-bg: #4a4260;
+  --gold-lip: #2a2340;
+  --gold-text: #ffe2a0;
+  --gloss: rgba(255, 255, 255, 0.16);
+  --shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
   color-scheme: dark;
 }
 
@@ -52,101 +98,317 @@ body {
   overscroll-behavior: none;
 }
 
+html {
+  background: var(--bg);
+}
+
 body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font: 16px/1.5 ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
 }
 
-button {
+img {
+  display: block;
+  flex: none;
+}
+
+/* ---------- 亮面按鈕：上緣高光、底部厚邊，按下時下沉 ----------
+   所有按鈕預設為白色；加 .go（橘，主要動作）、.main（主色）、.danger（紅）換色。
+   加 .ico 並以 --icon 指定圖片，文字左邊會有圖示；文字可以隨時更換，不影響圖示。 */
+
+button,
+.link-btn {
+  --edge: var(--lip);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
   border: 0;
-  border-radius: 12px;
-  background: var(--surface-2);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
   color: var(--text);
   font: inherit;
-  font-weight: 600;
+  font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
 }
 
+button.go {
+  --edge: var(--go-3);
+  --gloss: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(180deg, var(--go-1), var(--go-2));
+  color: var(--go-text);
+}
+
+button.main {
+  --edge: var(--c3);
+  --gloss: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  color: #fff;
+}
+
+button.danger {
+  --edge: var(--danger-3);
+  --gloss: rgba(255, 255, 255, 0.4);
+  background: linear-gradient(180deg, var(--danger-1), var(--danger-2));
+  color: #fff;
+}
+
+button:active:not(:disabled),
+.link-btn:active {
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  transform: translateY(3px);
+}
+
+/* 停用：變灰但文字仍看得清楚，按下不會下沉。 */
 button:disabled {
-  opacity: 0.45;
+  filter: grayscale(0.75);
+  opacity: 0.55;
   cursor: default;
 }
 
-button:active:not(:disabled) {
-  filter: brightness(0.92);
+.ico::before {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background: var(--icon) center / contain no-repeat;
+  content: "";
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent-ring);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- 頂部列 ---------- */
 
 .bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-  background: linear-gradient(135deg, var(--main-1), var(--main-2));
-  color: #fff;
+  width: 100%;
+  margin: 0 auto;
+  padding: calc(8px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left));
 }
 
 .bar h1 {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 46px;
   margin: 0;
-  font-size: 19px;
+  padding: 0 6px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 var(--c3), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 900;
   white-space: nowrap;
 }
 
-.bar a,
+.bar h1 img {
+  width: 28px;
+  height: 28px;
+}
+
+.bar .link-btn,
 .bar button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  flex: none;
+  min-height: 46px;
+  padding: 0 10px;
   font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
   white-space: nowrap;
 }
+
+/* 左上角固定是回到大廳的小房子；它和右上角的主題按鈕只有圖示，名稱寫在 aria-label。 */
+.bar :is(#portal-link, #theme-btn) {
+  width: 46px;
+  padding: 0;
+}
+
+:is(#portal-link, #theme-btn) img {
+  width: 28px;
+  height: 28px;
+}
+
+/* ---------- 更新橫幅與離線狀態 ---------- */
 
 .banner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
-  padding: 8px 16px;
-  background: #ffe9b8;
-  color: #4a3500;
+  padding: max(8px, env(safe-area-inset-top)) 16px 12px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .banner button {
-  background: #4a3500;
-  color: #fff;
+  --edge: var(--c3);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--c3);
 }
 
 .offline {
   margin: 0;
   padding: 4px 16px calc(8px + env(safe-area-inset-bottom));
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
+}
+
+.offline.ready {
+  color: var(--ready);
+}
+
+/* ---------- 卡片與空白狀態 ---------- */
+
+.card {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px 12px;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.empty img {
+  width: 120px;
+  height: 120px;
+}
+
+/* ---------- 對話框：標題與按鈕固定，內容在中間捲動 ---------- */
+
+dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 6px 0 var(--lip), 0 18px 36px rgba(10, 30, 80, 0.4);
+  color: var(--text);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog::backdrop {
+  background: rgba(16, 34, 70, 0.55);
+}
+
+dialog h2 {
+  margin: 0;
+  padding: 18px 18px 10px;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.dialog-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 4px 18px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.dialog-body p {
+  margin: 0 0 8px;
+}
+
+.ask p {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.dialog-actions {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  padding: 10px 18px 20px;
+}
+
+.dialog-actions button {
+  flex: 1;
+  min-height: 50px;
+}
+
+/* ---------- 輸入欄位 ---------- */
+
+select,
+input[type="number"],
+input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 10px;
+  border: 2px solid var(--lip);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* 選單的箭頭自己畫，各瀏覽器的高度與外觀才會相同。 */
+select {
+  padding-right: 28px;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position: right 17px center, right 11px center;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
 }
 
 @media (prefers-reduced-motion: reduce) {
   * {
+    animation: none !important;
     transition: none !important;
+  }
+
+  button:active:not(:disabled),
+  .link-btn:active {
+    transform: none;
   }
 }

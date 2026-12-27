@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>計算機</title>
   <meta name="description" content="可離線使用的計算機：四則運算、括號、百分比與計算紀錄">
-  <meta name="theme-color" content="#3f64a0">
+  <meta name="theme-color" content="#e4edfb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131d38" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="計算機">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -23,9 +24,9 @@
     <button type="button" id="update-btn">重新整理以更新</button>
   </div>
   <header class="bar">
-    <a id="portal-link" href="../" hidden>‹ 所有遊戲</a>
-    <h1>計算機</h1>
-    <button type="button" id="history-btn">紀錄</button>
+    <a id="portal-link" class="link-btn" href="../" aria-label="回到大廳" title="回到大廳" hidden><img src="img/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <h1><img src="img/tool.webp" alt="" width="96" height="96" draggable="false">計算機</h1>
+    <button type="button" id="history-btn" class="ico">紀錄</button>
     <button type="button" id="theme-btn"></button>
   </header>
   <main>
@@ -62,11 +63,13 @@
 
   <dialog id="history-dialog" aria-labelledby="history-title">
     <h2 id="history-title">計算紀錄</h2>
-    <p id="history-empty">還沒有紀錄。</p>
-    <ol id="history-list" class="history"></ol>
+    <div class="dialog-body">
+      <p id="history-empty" class="empty"><img src="img/empty.webp" alt="" width="336" height="336" loading="lazy">還沒有紀錄。</p>
+      <ol id="history-list" class="history"></ol>
+    </div>
     <div class="dialog-actions">
-      <button type="button" id="history-clear">清除全部</button>
-      <button type="button" id="history-close">關閉</button>
+      <button type="button" id="history-clear" class="danger">清除全部</button>
+      <button type="button" id="history-close" class="go">關閉</button>
     </div>
   </dialog>
 </body>

@@ -4,6 +4,8 @@ import { watchUpdates } from './updater.js';
 
 /** 主題的顯示名稱。 */
 const THEME_LABEL = { system: '跟隨系統', light: '淺色', dark: '深色' };
+/** 主題按鈕的圖示。 */
+const THEME_ICON = { system: 'img/theme.webp', light: 'img/sun.webp', dark: 'img/moon.webp' };
 
 /**
  * 設定主題按鈕：跟隨系統 → 淺色 → 深色，並記住選擇。
@@ -19,12 +21,13 @@ function setupTheme(dir) {
   } catch {
     // 忽略：使用預設主題。
   }
-  /** 套用主題並更新按鈕文字。 */
+  /** 套用主題並更新按鈕圖示；名稱與狀態給螢幕閱讀器與滑鼠提示使用。 */
   const apply = () => {
     if (theme === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.dataset.theme = theme;
-    btn.textContent = THEME_LABEL[theme];
+    btn.innerHTML = `<img src="${THEME_ICON[theme]}" alt="" width="96" height="96" draggable="false">`;
     btn.setAttribute('aria-label', `主題：${THEME_LABEL[theme]}，點按切換`);
+    btn.title = `主題：${THEME_LABEL[theme]}`;
   };
   btn.addEventListener('click', () => {
     const order = Object.keys(THEME_LABEL);
@@ -39,7 +42,7 @@ function setupTheme(dir) {
   apply();
 }
 
-/** 大廳記錄過自己的路徑時，顯示返回大廳的連結。 */
+/** 大廳記錄過自己的路徑時，在左上角顯示回到大廳的小房子。 */
 function setupPortalLink() {
   let path = null;
   try {
@@ -98,6 +101,7 @@ async function setupWorker(canReload) {
       return;
     }
     const r = await checkCache(reg.active);
+    status.classList.toggle('ready', r.ok);
     status.textContent = r.ok ? `✓ 已可離線使用・版本 ${r.label}` : '離線資源不完整，請連網後重新開啟';
   };
   watchUpdates(reg, {
@@ -107,6 +111,51 @@ async function setupWorker(canReload) {
     onChange: refresh,
   });
   refresh();
+}
+
+/**
+ * 顯示確認或輸入對話框，取代瀏覽器內建的樣式；預設焦點在「取消」或輸入欄，避免誤按 Enter 就清除資料。
+ * @param {object} options 內容。
+ * @param {string} options.title 標題。
+ * @param {string} [options.text] 說明。
+ * @param {string} options.ok 確定按鈕的文字。
+ * @param {boolean} [options.danger] 是否為會清除資料的操作（紅色按鈕）。
+ * @param {{label: string, value: string, max: number}} [options.input] 需要輸入文字時的欄位名稱、預設內容與字數上限。
+ * @returns {Promise<string | null>} 確定時為輸入的文字（沒有欄位時為空字串）；取消、關閉或被凍結時為 null。
+ */
+export function ask({ title, text = '', ok, danger = false, input }) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'ask';
+    dialog.setAttribute('aria-labelledby', 'ask-title');
+    dialog.innerHTML = `<form method="dialog"><h2 id="ask-title"></h2><div class="dialog-body"><p></p>${input ? '<input type="text" autocomplete="off">' : ''}</div>
+      <div class="dialog-actions"><button type="button">取消</button><button type="submit" value="ok" class="${danger ? 'danger' : 'go'}"></button></div></form>`;
+    const [cancel, submit] = dialog.querySelectorAll('button');
+    const field = dialog.querySelector('input');
+    dialog.querySelector('h2').textContent = title;
+    dialog.querySelector('p').textContent = text;
+    dialog.querySelector('p').hidden = !text;
+    submit.textContent = ok;
+    if (field) {
+      field.value = input.value;
+      field.maxLength = input.max;
+      field.setAttribute('aria-label', input.label);
+    }
+    cancel.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'ok' ? (field ? field.value : '') : null);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    (field || cancel).focus();
+    if (field) field.select();
+  });
+}
+
+/** 關閉所有對話框（等同取消）；帳號被凍結時使用，避免對話框蓋在凍結畫面上。 */
+export function closeDialogs() {
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
 }
 
 /**
