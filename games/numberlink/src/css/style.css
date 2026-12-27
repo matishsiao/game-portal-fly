@@ -93,17 +93,13 @@
   --p12: #ffb3d3;
 }
 
-/* 主圖上的數字與符號：圓頭線條畫成的路徑，不用字型，各瀏覽器位置相同。 */
+/* 主圖上的數字與符號：npm run art:text 產生的向量路徑，不用字型，各瀏覽器位置相同。 */
 .hero-glyphs {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 6.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: #ffffff;
 }
 
 .hero-glyphs .dark {
-  stroke: #5a3c00;
+  fill: #5a3c00;
 }
 
 /* ---------- 左上角的小房子：回到大廳，首頁與遊戲中位置相同 ---------- */
