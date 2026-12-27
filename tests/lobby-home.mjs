@@ -30,6 +30,31 @@ export const FLOWS = {
     move: "document.querySelector('.color-btn').click()",
     subpages: [],
   },
+  words: {
+    start: ["document.querySelector('.category-card').click()", "document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  spelling: {
+    start: ["document.querySelector('.level-card').click()", "document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('.tile:not(.used)').click()",
+    subpages: [],
+  },
+  olympiad: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  social: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  writing: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
   roll: {
     start: ["document.querySelector('.chapter-card').click()", "document.querySelector('.level-btn').click()", "document.querySelector('.modal-actions .primary')?.click()"],
     move: "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))",
@@ -72,7 +97,7 @@ export async function checkLobbyHome(page, go, base, dir, at, { top = 0, left = 
   /** 開啟遊戲並等首頁可以操作。 */
   const open = async () => {
     await go(`${base}${dir}/`);
-    await page.until("document.querySelector('#home .lobby-home') && !document.querySelector('#home .lobby-home').hidden && document.querySelector('.difficulty-btn, .unit-btn, .chapter-card')", `${at} 首頁`);
+    await page.until("document.querySelector('#home .lobby-home') && !document.querySelector('#home .lobby-home').hidden && document.querySelector('.difficulty-btn, .unit-btn, .chapter-card, .category-card, .level-card')", `${at} 首頁`);
   };
   /** 確認目前畫面的小房子並回傳位置。 */
   const house = async (where) => {
