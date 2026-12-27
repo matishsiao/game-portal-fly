@@ -124,7 +124,7 @@ main {
 }
 
 .keys {
-  flex: 2 1 380px;
+  flex: 2 1 383px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-auto-rows: minmax(48px, 1fr);
