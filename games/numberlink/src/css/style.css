@@ -1,17 +1,17 @@
 /* 數字連線：主題色、主圖上的編號、盤面、線與端點。其餘畫面由共用介面套件 ui.css 提供。 */
 
 :root {
-  --t-bg: #e2f5f4;
-  --t-surface-2: #d9eeed;
-  --t-face-2: #e9f7f6;
-  --t-lip: #97cfca;
+  --t-bg: #eaf6f3;
+  --t-surface-2: #e0f0ed;
+  --t-face-2: #eef8f6;
+  --t-lip: #a9d0c9;
   --t-text: #0f3b3c;
   --t-text-muted: #3d6666;
-  --t-accent: #16746e;
-  --t-c1: #1f8f88;
-  --t-c2: #16746e;
-  --t-c3: #0e534e;
-  --t-hero-text: #0e534e;
+  --t-accent: #2c7770;
+  --t-c1: #3d9189;
+  --t-c2: #2c7770;
+  --t-c3: #1e5852;
+  --t-hero-text: #1e5852;
   --t-bg-dark: #0f3234;
   --t-surface-dark: #1b494b;
   --t-surface-2-dark: #275d5f;
@@ -23,11 +23,11 @@
   --t-night: #12393b;
   /* 盤面：框與底色只用中性色和青綠，不使用任何一種編號的顏色。 */
   --board: #ffffff;
-  --line: #d4e1e2;
-  --frame: #3f8883;
-  --frame-lip: #286762;
+  --line: #dbe7e6;
+  --frame: #6fa8a2;
+  --frame-lip: #4b857f;
   --pick: #0d2236;
-  --tint: 9%;
+  --tint: 14%;
   --unfilled: #fdeef0;
   --unfilled-line: #cf6a7c;
   /* 端點數字、線頭與提示標記的深色，在 12 種顏色上的對比度都在 4.5：1 以上。 */
@@ -37,19 +37,19 @@
   --square: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Cpath d=%22M30 30h60v60H30z%22 stroke=%22%23000%22 stroke-width=%2226%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E");
   --diamond: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Cpath d=%22M60 17.500 102.500 60 60 102.500 17.500 60z%22 stroke=%22%23000%22 stroke-width=%2226%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E");
   --hex: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Cpath d=%22M21.500 60 40.700 26.700h38.600L98.500 60 79.300 93.300H40.700z%22 stroke=%22%23000%22 stroke-width=%2226%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E");
-  /* 12 組編號顏色（清爽玩具色）：明度與彩度相近、色相平均分布，淺色與深色主題共用。色弱時容易混淆的顏色，端點形狀不同。 */
-  --p1: #ff8fb4;
-  --p2: #4699fe;
-  --p3: #e76250;
-  --p4: #48ceea;
-  --p5: #f3ba25;
-  --p6: #d462b2;
-  --p7: #85cd75;
-  --p8: #a67ad6;
-  --p9: #a9a5ff;
-  --p10: #31c0ad;
-  --p11: #f3821d;
-  --p12: #02ad72;
+  /* 12 組編號顏色（柔和糖果色）：明度與彩度相近、色相平均分布，淺色與深色主題共用。色弱時容易混淆的顏色，端點形狀不同。 */
+  --p1: #f18a7e;
+  --p2: #81e1fe;
+  --p3: #f5e378;
+  --p4: #a696f0;
+  --p5: #5cb5bb;
+  --p6: #a9f1c4;
+  --p7: #f5ad64;
+  --p8: #f9b9d7;
+  --p9: #97bbff;
+  --p10: #58d3b2;
+  --p11: #da9edc;
+  --p12: #b1d890;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -142,17 +142,17 @@
 
 /* 編號 → 顏色與端點形狀。 */
 [data-color="1"] { --pc: var(--p1); --shape: var(--circle); }
-[data-color="2"] { --pc: var(--p2); --shape: var(--square); }
+[data-color="2"] { --pc: var(--p2); --shape: var(--circle); }
 [data-color="3"] { --pc: var(--p3); --shape: var(--square); }
 [data-color="4"] { --pc: var(--p4); --shape: var(--diamond); }
-[data-color="5"] { --pc: var(--p5); --shape: var(--diamond); }
-[data-color="6"] { --pc: var(--p6); --shape: var(--diamond); }
+[data-color="5"] { --pc: var(--p5); --shape: var(--hex); }
+[data-color="6"] { --pc: var(--p6); --shape: var(--hex); }
 [data-color="7"] { --pc: var(--p7); --shape: var(--square); }
-[data-color="8"] { --pc: var(--p8); --shape: var(--circle); }
+[data-color="8"] { --pc: var(--p8); --shape: var(--diamond); }
 [data-color="9"] { --pc: var(--p9); --shape: var(--hex); }
-[data-color="10"] { --pc: var(--p10); --shape: var(--hex); }
-[data-color="11"] { --pc: var(--p11); --shape: var(--hex); }
-[data-color="12"] { --pc: var(--p12); --shape: var(--circle); }
+[data-color="10"] { --pc: var(--p10); --shape: var(--square); }
+[data-color="11"] { --pc: var(--p11); --shape: var(--circle); }
+[data-color="12"] { --pc: var(--p12); --shape: var(--diamond); }
 
 /* 線經過的格子只加一點點同色淡底，看得出已填滿，又不搶過線。 */
 .cell.filled {
