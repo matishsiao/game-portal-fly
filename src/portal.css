@@ -1,99 +1,58 @@
+/* 大廳版面與外觀。按鈕、膠囊標題與配色沿用滾滾解謎（games/roll/src/css/style.css）的數值；圖片在 img/，由 scripts/make-art.mjs 產生。 */
+
 :root {
-  --bg: #eef1f8;
-  --bg-glow-1: rgba(47, 109, 181, 0.16);
-  --bg-glow-2: rgba(232, 116, 44, 0.14);
+  --bg: #e6f5ff;
   --surface: #ffffff;
-  --surface-2: #e3e8f2;
-  --text: #1d2130;
-  --text-muted: #5d6478;
-  --accent: #2f6db5;
-  --accent-text: #ffffff;
-  --ready: #23803a;
-  --ready-bg: #dcf3e2;
-  --warn: #9a5800;
-  --warn-bg: #fdecd2;
-  --shadow: 0 2px 8px rgba(29, 33, 48, 0.08);
-  --shadow-lg: 0 10px 28px rgba(29, 33, 48, 0.18);
-  --sudoku-1: #3b7fd0;
-  --sudoku-2: #1f4f8f;
-  --crossmath-1: #e8742c;
-  --crossmath-2: #b84a17;
-  --numberlink-1: #18a39b;
-  --numberlink-2: #0e6a7e;
-  --idiom-1: #2f7a5c;
-  --idiom-2: #174433;
-  --roll-1: #3f93f5;
-  --roll-2: #e0407c;
-  --words-1: #3aa7e0;
-  --words-2: #22b39a;
-  --spelling-1: #7c5cf0;
-  --spelling-2: #d9468f;
-  --olympiad-1: #5f6aa0;
-  --olympiad-2: #4a527f;
-  --science-1: #5f7a52;
-  --science-2: #4b6440;
-  --writing-1: #527b70;
-  --writing-2: #365d55;
-  --calc-1: #3f64a0;
-  --calc-2: #263d68;
-  --recorder-1: #a8457f;
-  --recorder-2: #5e2555;
-  --social-1: #8f6a50;
-  --social-2: #6f5240;
-  --codebreaker-1: #4b5058;
-  --codebreaker-2: #1f2226;
-  --pocketdungeon-1: #9e2a3a;
-  --pocketdungeon-2: #3a1d4f;
+  --surface-2: #e8f2ff;
+  --face-1: #ffffff;
+  --face-2: #edf6ff;
+  --lip: #a9cdf2;
+  --text: #1c3a6e;
+  --text-muted: #4f6a98;
+  --accent: #1f5fe0;
+  --ready: #17713a;
+  --ready-bg: #d9f6e0;
+  --warn: #c22f4a;
+  --gold-bg: #fff3cf;
+  --gold-lip: #f0c867;
+  --gloss: rgba(255, 255, 255, 0.65);
+  --shadow: 0 4px 10px rgba(40, 90, 170, 0.18);
+  --shadow-lg: 0 8px 22px rgba(40, 90, 170, 0.28);
+  /* 藍色標題膠囊與選取中的分頁；3 是底部厚度。 */
+  --c1: #4a8dfa;
+  --c2: #2161e4;
+  --c3: #1747b0;
+  /* 橘色主要按鈕；文字用深棕色，對比 4.5：1 以上。 */
+  --go-1: #ffa94a;
+  --go-2: #ff7a1c;
+  --go-3: #d9560a;
+  --go-text: #4a1a00;
+  /* 粉色「繼續玩」。 */
+  --pink-1: #f2558d;
+  --pink-2: #d62a69;
+  --pink-3: #a81d52;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #11131a;
-    --bg-glow-1: rgba(59, 127, 208, 0.22);
-    --bg-glow-2: rgba(232, 116, 44, 0.16);
-    --surface: #1c1f29;
-    --surface-2: #272b38;
-    --text: #e8eaf1;
-    --text-muted: #a2a8b8;
-    --accent: #5b9be6;
-    --accent-text: #0d1016;
-    --ready: #7bd88f;
-    --ready-bg: rgba(123, 216, 143, 0.14);
-    --warn: #f0b45a;
-    --warn-bg: rgba(240, 180, 90, 0.14);
-    --shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 10px 28px rgba(0, 0, 0, 0.55);
-    --sudoku-1: #3a78c4;
-    --sudoku-2: #1a3f72;
-    --crossmath-1: #d8692a;
-    --crossmath-2: #93391a;
-    --numberlink-1: #16928b;
-    --numberlink-2: #0b5566;
-    --idiom-1: #2a6d52;
-    --idiom-2: #123628;
-    --roll-1: #1f4f9e;
-    --roll-2: #9c2a58;
-    --words-1: #1d5f86;
-    --words-2: #157564;
-    --spelling-1: #4e36a8;
-    --spelling-2: #93285e;
-    --olympiad-1: #56608f;
-    --olympiad-2: #3d4466;
-    --science-1: #55704a;
-    --science-2: #3e5035;
-    --writing-1: #527b70;
-    --writing-2: #365d55;
-    --calc-1: #385a90;
-    --calc-2: #1f3358;
-    --recorder-1: #953c70;
-    --recorder-2: #4d1d46;
-    --social-1: #7f5f48;
-    --social-2: #5a4334;
-    --codebreaker-1: #454a52;
-    --codebreaker-2: #17191c;
-    --pocketdungeon-1: #8a2433;
-    --pocketdungeon-2: #2c1540;
+    --bg: #13233f;
+    --surface: #24395f;
+    --surface-2: #30497a;
+    --face-1: #35507f;
+    --face-2: #294169;
+    --lip: #0c1830;
+    --text: #f2f6ff;
+    --text-muted: #b9c9e6;
+    --accent: #8fc2ff;
+    --ready: #8fe39f;
+    --ready-bg: #1d4a45;
+    --warn: #ffa39a;
+    --gold-bg: #4a4260;
+    --gold-lip: #2a2340;
+    --gloss: rgba(255, 255, 255, 0.16);
+    --shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 10px 26px rgba(0, 0, 0, 0.45);
     color-scheme: dark;
   }
 }
@@ -110,13 +69,9 @@ body {
 }
 
 body {
-  background:
-    radial-gradient(circle at 0% 0%, var(--bg-glow-1), transparent 45%),
-    radial-gradient(circle at 100% 30%, var(--bg-glow-2), transparent 40%),
-    var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   font-size: 16px;
   line-height: 1.5;
   touch-action: manipulation;
@@ -131,29 +86,41 @@ body {
   display: none !important;
 }
 
+img {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
 a {
   color: inherit;
   text-decoration: none;
+}
+
+button {
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .lobby {
-  max-width: 820px;
+  --side: 16px;
+  max-width: 900px;
   margin: 0 auto;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: 0 max(var(--side), env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(var(--side), env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
-
-/* ---------- 圖示 ---------- */
 
 .i {
   width: 1.15em;
@@ -161,117 +128,379 @@ summary:focus-visible {
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
   vertical-align: -0.2em;
 }
 
-/* ---------- 頂部橫幅 ---------- */
+/* ---------- 積木按鈕：亮面、上緣高光、底部厚邊，按下時下沉 ---------- */
 
-.hero {
+.play-btn,
+.download-btn,
+.install-btn,
+.portal-update,
+.freeze-submit,
+.tab,
+.history-more,
+.history-close,
+.freeze-btn,
+.freeze-cancel {
+  --edge: var(--lip);
   position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 24px;
-  background: linear-gradient(135deg, #3b4fd0 0%, #6a3fc4 55%, #c2459a 100%);
-  color: #fff;
-  box-shadow: var(--shadow-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
+  font-size: 16px;
+  font-weight: 800;
 }
 
-/* 背景點綴的數字與運算符號（靜態）。 */
-.hero-deco span {
+.play-btn,
+.download-btn,
+.install-btn,
+.portal-update,
+.freeze-submit {
+  --edge: var(--go-3);
+  --gloss: rgba(255, 255, 255, 0.65);
+  background: linear-gradient(180deg, var(--go-1), var(--go-2));
+  color: var(--go-text);
+  font-weight: 900;
+}
+
+/* 彩色積木上緣的亮面。 */
+.play-btn::before,
+.download-btn::before,
+.install-btn::before,
+.portal-update::before,
+.freeze-submit::before,
+.resume-card::before,
+.section-title::before,
+.tab[aria-selected="true"]::before {
+  content: "";
   position: absolute;
-  font-weight: 800;
-  opacity: 0.18;
-  line-height: 1;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 32%;
+  border-radius: 14px;
+  background: linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.06));
   pointer-events: none;
 }
 
-.hero-top {
-  position: relative;
-  display: flex;
-  justify-content: flex-end;
+.tab:active,
+.history-more:active,
+.history-close:active,
+.freeze-btn:active,
+.freeze-cancel:active,
+.freeze-submit:active,
+.download-btn:active,
+.install-btn:active,
+.game-card:active .play-btn {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 
-.brand {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
+.portal-update:active {
+  transform: translate(-50%, 3px);
+  box-shadow: 0 1px 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
 
-.brand-icon {
-  border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-  flex: none;
+/* ---------- 主視覺 ---------- */
+
+.hero {
+  position: relative;
+  height: min(64vw, 400px);
+  min-height: 222px;
+  margin: 0 calc(-1 * max(var(--side), env(safe-area-inset-right))) 0 calc(-1 * max(var(--side), env(safe-area-inset-left)));
+  overflow: hidden;
+  border-radius: 0 0 26px 26px;
+  background: linear-gradient(#59bdf8, #c9efff 62%, #9fe06a 63%);
+  box-shadow: var(--shadow-lg);
+}
+
+.hero-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+}
+
+.hero-text {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  top: calc(max(10px, env(safe-area-inset-top)) + 2px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hero h1 {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: clamp(46px, 14.4vw, 96px);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  color: #fff;
+  -webkit-text-stroke: 7px #1f62dc;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 #1747b0) drop-shadow(0 6px 8px rgba(20, 60, 140, 0.35));
+}
+
+.hero h1 span + span {
+  margin-left: 0.36em;
 }
 
 .greeting {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 14px;
-  opacity: 0.9;
-}
-
-.hero h1 {
-  margin: 0;
-  font-size: 28px;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
-}
-
-.hero-sub {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
+  gap: 5px;
+  margin: 10px 0 7px;
   font-size: 13px;
+  font-weight: 800;
+  color: #123d86;
+  text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 2px #fff;
+}
+
+.greeting img {
+  width: 22px;
+  height: 22px;
 }
 
 .chip {
-  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 0 rgba(40, 110, 60, 0.35);
+  color: #8a4b00;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.9);
-  color: #9a5800;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip:empty {
+  visibility: hidden;
 }
 
 .chip.ready {
-  color: #1f6b32;
+  color: #17713a;
 }
+
+.hero-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: -14px 0 -10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* ---------- 區塊標題 ---------- */
 
 .section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .section-title {
+  position: relative;
+  align-self: flex-start;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 15px;
+  gap: 7px;
+  margin: 0 0 3px;
+  padding: 4px 18px 4px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 var(--c3), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  text-shadow: 0 1px 2px var(--c3);
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+
+.section-title img {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* 白色劍身需要淺藍底才看得清楚。 */
+.section-title img[src$="sword.webp"] {
+  background: #bfdcff;
+}
+
+/* ---------- 縮圖 ---------- */
+
+.thumb {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 52px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--surface-2);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+}
+
+.art-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-weight: 900;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* ---------- 接著玩 ---------- */
+
+.resume-card {
+  --edge: var(--pink-3);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--pink-1), var(--pink-2));
+  box-shadow: 0 5px 0 var(--edge), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+  color: #fff;
+  text-shadow: 0 1px 2px var(--pink-3);
+}
+
+.resume-card .thumb {
+  width: 84px;
+  border: 3px solid #fff;
+  border-radius: 20px;
+}
+
+.resume-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.resume-label {
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--pink-3);
+  text-shadow: none;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.resume-title {
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.resume-detail {
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--pink-3);
+  text-shadow: none;
+  font-size: 13px;
   font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.play-dot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #edf6ff);
+  box-shadow: 0 4px 0 #a9cdf2;
+}
+
+.play-dot img {
+  margin-left: 3px;
+}
+
+.resume-card .play-dot {
+  box-shadow: 0 4px 0 var(--pink-3);
+}
+
+.resume-card:active,
+.continue-card:active,
+.recent-card:active,
+.reward-tip:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--edge);
+}
+
+.recent-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recent-card {
+  --edge: var(--lip);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+  padding: 5px 5px 6px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
+}
+
+.recent-card .thumb {
+  width: 100%;
+  max-width: 96px;
+  border-radius: 14px;
+}
+
+.recent-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
 }
 
 /* ---------- 遊戲分頁 ---------- */
@@ -279,177 +508,157 @@ summary:focus-visible {
 .tabs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--surface-2);
+  gap: 9px;
 }
 
 .tab {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 6px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  min-height: 74px;
+  padding: 7px 2px;
+  font-size: 14px;
+  line-height: 1.35;
   white-space: nowrap;
-  cursor: pointer;
+}
+
+.tab-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
 }
 
 .tab[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
+  --edge: var(--c3);
+  background: linear-gradient(180deg, var(--c1), var(--c2) 78%);
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  text-shadow: 0 1px 2px var(--c3);
 }
 
-.tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+.tab[aria-selected="true"] .tab-icon {
+  background: #fff;
+}
+
+.tab[aria-selected="true"] .tab-icon img {
+  width: 26px;
+  height: 26px;
 }
 
 .tab-count {
-  min-width: 20px;
-  padding: 1px 6px;
+  position: absolute;
+  top: -8px;
+  right: -3px;
+  min-width: 25px;
+  padding: 0 5px;
+  border: 2px solid #fff;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 18px;
+  background: #d62a69;
+  color: #fff;
+  text-shadow: none;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 20px;
   text-align: center;
 }
 
 .tab-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+  margin-top: 4px;
 }
 
-.tab-panel[hidden] {
-  display: none;
+.section-note {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-muted);
 }
 
 .tab-empty {
-  margin: 4px 0 0;
+  padding: 18px 16px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
 }
 
-/* 手機直向放四個分頁：不顯示圖示，數量標在右上角。 */
-@media (max-width: 520px) {
-  .tab {
-    padding: 0 2px;
-    font-size: 14px;
-  }
-
-  .tab .i {
-    display: none;
-  }
-
-  .tab-count {
-    position: absolute;
-    top: -4px;
-    right: 0;
-  }
-}
-
-/* ---------- 繼續遊戲 ---------- */
-
-.continue-list {
-  display: grid;
-  gap: 10px;
-}
-
-/* 作答獎勵提示：在主打遊戲與遊戲列表之間，點了開啟口袋地城。 */
+/* 作答獎勵提示：點了開啟口袋地城。 */
 .reward-tip {
+  --edge: var(--gold-lip);
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(240, 184, 64, 0.22), rgba(158, 42, 58, 0.14));
-  border: 1px solid rgba(232, 168, 48, 0.55);
-  box-shadow: var(--shadow);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.reward-tip-ico {
-  flex: none;
-  font-size: 28px;
-  line-height: 1;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--gold-bg);
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
 }
 
 .reward-tip-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .reward-tip-text b {
   font-size: 15px;
+  font-weight: 900;
 }
 
 .reward-tip-text small {
   font-size: 13px;
   line-height: 1.45;
-  color: var(--text-muted);
 }
 
 .reward-tip-text em {
   font-style: normal;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.section-note {
-  margin: -4px 0 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.reward-chip {
   font-weight: 800;
 }
 
 .reward-daily {
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .reward-daily.done {
   color: var(--ready);
 }
 
+/* ---------- 繼續遊戲 ---------- */
+
+.continue-list {
+  display: grid;
+  gap: 14px;
+}
+
 .continue-card {
+  --edge: var(--lip);
   display: flex;
   align-items: center;
   gap: 14px;
   min-height: 72px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transition: transform 0.12s ease;
+  padding: 9px 14px 9px 9px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 4px 0 var(--edge), var(--shadow), inset 0 2px 0 var(--gloss);
 }
 
-.continue-card:active,
-.game-card:active {
-  transform: scale(0.98);
+.continue-card .thumb {
+  width: 62px;
 }
 
-.continue-card img {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  flex: none;
+.continue-card .play-dot {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(180deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 0 var(--c3), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font-size: 22px;
 }
 
 .continue-text {
@@ -460,34 +669,18 @@ summary:focus-visible {
 }
 
 .continue-title {
-  font-weight: 700;
-  font-size: 17px;
+  font-weight: 900;
+  font-size: 18px;
 }
 
 .continue-detail {
   font-size: 14px;
+  font-weight: 700;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.continue-detail .i {
-  margin-right: 2px;
-}
-
-.play-dot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-size: 18px;
-}
-
-/* ---------- 遊戲卡片 ---------- */
+/* ---------- 遊戲卡片：左邊文字、右邊插圖，插圖左側淡出接到卡片底色 ---------- */
 
 .games {
   list-style: none;
@@ -495,243 +688,252 @@ summary:focus-visible {
   padding: 0;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 14px;
+  gap: 18px;
+}
+
+.games > li {
+  display: grid;
 }
 
 .game-card {
+  --tint: var(--lip);
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: 210px;
-  padding: 18px;
-  border-radius: 22px;
   overflow: hidden;
-  color: #fff;
-  box-shadow: var(--shadow-lg);
-  transition: transform 0.12s ease;
+  border-radius: 24px;
+  background: var(--surface);
+  border-bottom: 5px solid var(--tint);
+  box-shadow: var(--shadow);
 }
 
-.game-card[data-theme="sudoku"] {
-  background: linear-gradient(135deg, var(--sudoku-1), var(--sudoku-2));
+.game-card:active {
+  transform: translateY(2px);
 }
 
-.game-card[data-theme="crossmath"] {
-  background: linear-gradient(135deg, var(--crossmath-1), var(--crossmath-2));
+.card-main {
+  position: relative;
+  flex: 1;
+  display: flex;
 }
 
-.game-card[data-theme="numberlink"] {
-  background: linear-gradient(135deg, var(--numberlink-1), var(--numberlink-2));
-}
-
-.game-card[data-theme="idiom"] {
-  background: linear-gradient(135deg, var(--idiom-1), var(--idiom-2));
-}
-
-/* 英文單字連線：天藍到湖水綠。 */
-.game-card[data-theme="words"] {
-  background: linear-gradient(135deg, var(--words-1), var(--words-2));
-}
-
-/* 英文單字拼圖：葡萄紫到桃紅。 */
-.game-card[data-theme="spelling"] {
-  background: linear-gradient(135deg, var(--spelling-1), var(--spelling-2));
-}
-
-/* 滾滾解謎：上方天空藍、下方草地綠。 */
-.game-card[data-theme="roll"] {
-  background: linear-gradient(180deg, var(--roll-1) 0%, var(--roll-1) 45%, var(--roll-2) 100%);
-}
-
-/* 奧數挑戰：低彩度的霧藍紫（護眼配色）。 */
-.game-card[data-theme="olympiad"] {
-  background: linear-gradient(135deg, var(--olympiad-1), var(--olympiad-2));
-}
-
-/* 自然探險：低彩度的苔綠（護眼配色）。 */
-.game-card[data-theme="science"] {
-  background: linear-gradient(135deg, var(--science-1), var(--science-2));
-}
-
-/* 社會科學：低彩度的陶土棕（護眼配色）。 */
-.game-card[data-theme="social"] {
-  background: linear-gradient(135deg, var(--social-1), var(--social-2));
-}
-
-/* 計算機：深藍。 */
-.game-card[data-theme="calc"] {
-  background: linear-gradient(135deg, var(--calc-1), var(--calc-2));
-}
-
-/* 錄音程式：紫紅。 */
-.game-card[data-theme="recorder"] {
-  background: linear-gradient(135deg, var(--recorder-1), var(--recorder-2));
-}
-
-/* 密碼偵探：保險箱的深灰金屬（細條紋表現拉絲質感）與黃銅細邊。 */
-.game-card[data-theme="codebreaker"] {
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
-    linear-gradient(135deg, var(--codebreaker-1), var(--codebreaker-2));
-  box-shadow: inset 0 0 0 1px rgba(200, 162, 74, 0.6);
-}
-
-/* 口袋地城：酒紅到深紫的地城漸層、像素掃描線與金幣金細邊。 */
-.game-card[data-theme="pocketdungeon"] {
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 4px),
-    linear-gradient(135deg, var(--pocketdungeon-1), var(--pocketdungeon-2));
-  box-shadow: inset 0 0 0 1px rgba(232, 184, 74, 0.6);
-}
-
-/* 主打遊戲：放在最上方、單欄、卡片與圖示放大。 */
-.games.featured {
-  grid-template-columns: 1fr;
-}
-
-.game-card.featured {
-  min-height: 240px;
-  padding: 22px;
-}
-
-.game-card.featured .card-top img {
-  width: 76px;
-  height: 76px;
-  border-radius: 18px;
-}
-
-.game-card.featured .game-title {
-  font-size: 30px;
-}
-
-.game-card.featured .game-desc {
-  font-size: 15px;
-}
-
-.game-card.featured .watermark {
-  width: 220px;
-  height: 220px;
-}
-
-/* 卡片右上的大型浮水印圖示，營造主視覺。 */
-.game-card .watermark {
+.card-art {
   position: absolute;
-  right: -26px;
-  top: -18px;
-  width: 170px;
-  height: 170px;
-  opacity: 0.18;
-  transform: rotate(-12deg);
-  pointer-events: none;
+  right: 0;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 4 / 3;
 }
 
-.card-top {
+.card-art img {
+  width: 100%;
+  height: 100%;
+}
+
+.card-body {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.card-top img {
-  width: 60px;
-  height: 60px;
-  border-radius: 14px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 51%;
+  min-height: 160px;
+  padding: 11px 0 9px 15px;
 }
 
 .game-title {
-  display: block;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .game-desc {
-  display: block;
-  font-size: 14px;
-  opacity: 0.92;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 9px;
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.game-record {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 卡片底部：離線狀態與版本在左，按鈕在右，不遮住插圖。 */
+.card-foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px 9px 15px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.card-foot .play-btn {
+  flex: none;
+  min-height: 44px;
 }
 
 .card-meta {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 14px;
+  align-items: center;
+  gap: 2px 9px;
+  min-width: 0;
 }
 
 .meta-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 12px;
-  font-weight: 600;
   white-space: nowrap;
 }
 
+.reward-chip,
 .update-chip {
-  background: linear-gradient(135deg, #ffd65c, #f5a623);
-  color: #3b2c00;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ffe08a;
+  color: #5c3a00;
+  font-weight: 900;
 }
 
 .game-status[data-status="ready"] {
-  background: rgba(255, 255, 255, 0.95);
-  color: #1f6b32;
+  color: var(--ready);
 }
 
-.card-bottom {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 16px;
-}
-
-.game-record {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-  opacity: 0.92;
+.game-version {
+  flex-basis: 100%;
+  white-space: pre-line;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
-.play-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: #fff;
-  color: #1d2130;
-  font-weight: 800;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+.game-version:empty {
+  display: none;
+}
+
+/* 各遊戲主色：卡片底部的厚邊。 */
+.game-card[data-theme="sudoku"] { --tint: #2f7ff0; }
+.game-card[data-theme="crossmath"] { --tint: #f58a2c; }
+.game-card[data-theme="numberlink"] { --tint: #12b5a8; }
+.game-card[data-theme="idiom"] { --tint: #35a662; }
+.game-card[data-theme="roll"] { --tint: #f0508a; }
+.game-card[data-theme="words"] { --tint: #25b8d8; }
+.game-card[data-theme="spelling"] { --tint: #9a5cf0; }
+.game-card[data-theme="olympiad"] { --tint: #6c74e0; }
+.game-card[data-theme="science"] { --tint: #6bbf2c; }
+.game-card[data-theme="writing"] { --tint: #ef6277; }
+.game-card[data-theme="social"] { --tint: #d9714a; }
+.game-card[data-theme="codebreaker"] { --tint: #5d6f94; }
+.game-card[data-theme="calc"] { --tint: #2c4aa0; }
+.game-card[data-theme="recorder"] { --tint: #cf2f9a; }
+
+/* 主打遊戲「口袋地城」：保留像素地城的酒紅、深紫與金邊，和積木樂園的卡片明顯不同。 */
+.game-card.featured {
+  --text-muted: #e3cfe6;
+  background: linear-gradient(160deg, #4a1838, #2a1236);
+  border: 3px solid #e8b84a;
+  border-bottom: 7px solid #a8761c;
+  box-shadow: var(--shadow-lg);
+  color: #fff;
+}
+
+.game-card.featured .card-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+}
+
+/* 文字後方壓暗，確保對比；人物在右側不受影響。 */
+.game-card.featured .card-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(38, 12, 40, 0.86) 20%, rgba(38, 12, 40, 0) 58%), linear-gradient(0deg, #381539 2%, rgba(56, 21, 57, 0) 30%);
+}
+
+.game-card.featured .card-body {
+  width: 100%;
+  min-height: 0;
+  padding: 14px 16px 13px;
+  /* 高度跟著插圖：紀錄排在人物下方。 */
+  aspect-ratio: 1.66;
+}
+
+.game-card.featured .game-title {
+  font-size: clamp(29px, 8.4vw, 44px);
+  letter-spacing: 0.04em;
+  color: #ffe2a0;
+  text-shadow: 0 3px 0 #5a1626, 0 0 8px rgba(0, 0, 0, 0.5);
+}
+
+.game-card.featured .game-desc {
+  width: 46%;
+  max-width: 230px;
+  font-size: 14px;
+}
+
+.game-card.featured .card-tags {
+  flex-direction: column;
+}
+
+.game-card.featured .game-record {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.game-card.featured .card-foot {
+  background: rgba(20, 6, 26, 0.7);
+}
+
+.game-card.featured .game-status[data-status="ready"] {
+  color: #9be8a8;
 }
 
 .coming-soon {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 120px;
-  border: 2px dashed var(--surface-2);
-  border-radius: 22px;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  min-height: 76px;
+  border: 3px dashed var(--lip);
+  border-radius: 24px;
   color: var(--text-muted);
   font-size: 14px;
-  text-align: center;
+  font-weight: 700;
 }
 
 .coming-soon .i {
-  font-size: 30px;
-  opacity: 0.5;
+  font-size: 24px;
 }
 
 /* ---------- 戰績 ---------- */
@@ -746,46 +948,24 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 12px 6px;
-  border-radius: 16px;
+  min-width: 0;
+  padding: 10px 4px 8px;
+  border-radius: 20px;
   background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.stat-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  margin-bottom: 4px;
-  border-radius: 12px;
-  font-size: 18px;
-  color: #fff;
-}
-
-.badge-gold {
-  background: linear-gradient(135deg, #f6c343, #e09a1a);
-}
-
-.badge-purple {
-  background: linear-gradient(135deg, #a77bf0, #6a3fc4);
-}
-
-.badge-blue {
-  background: linear-gradient(135deg, #4fa3f0, #2f6db5);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
 }
 
 .stat-value {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.2;
+  font-size: clamp(18px, 5.8vw, 26px);
+  font-weight: 900;
+  line-height: 1.35;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--text-muted);
 }
 
@@ -795,15 +975,16 @@ summary:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 12px 14px 16px;
+  border-radius: 22px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
 }
 
 .history-summary {
   margin: 0;
   font-size: 13px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -819,15 +1000,13 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
-  border-top: 1px solid var(--surface-2);
+  padding: 7px 0;
+  border-top: 2px solid var(--surface-2);
 }
 
-.history-item img {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 10px;
+.history-item .thumb {
+  width: 40px;
+  border-radius: 12px;
 }
 
 .history-text {
@@ -838,7 +1017,7 @@ summary:focus-visible {
 }
 
 .history-title {
-  font-weight: 700;
+  font-weight: 800;
   font-size: 15px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -862,27 +1041,39 @@ summary:focus-visible {
 }
 
 .history-more {
-  min-height: 44px;
-  border: none;
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
+  margin-top: 4px;
 }
 
-/* 最近的遊戲歷程（最多 100 筆）列表。 */
-.history-dialog {
-  width: min(480px, calc(100% - 32px));
-  max-height: calc(100% - 48px);
-  padding: 0;
+/* ---------- 對話框 ---------- */
+
+.history-dialog,
+.freeze-dialog {
+  max-height: calc(100% - 32px);
   border: none;
-  border-radius: 20px;
+  border-radius: 26px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 6px 0 var(--lip), var(--shadow-lg);
+}
+
+.history-dialog::backdrop,
+.freeze-dialog::backdrop {
+  background: rgba(16, 38, 80, 0.6);
+}
+
+.history-dialog h2,
+.freeze-dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+}
+
+.history-dialog {
+  width: min(480px, calc(100% - 32px));
+  padding: 0;
 }
 
 .history-dialog[open] {
@@ -890,37 +1081,12 @@ summary:focus-visible {
   flex-direction: column;
 }
 
-.history-dialog::backdrop {
-  background: rgba(10, 12, 20, 0.55);
-}
-
 .history-dialog-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 16px 4px;
-}
-
-.history-dialog h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 18px;
-}
-
-.history-close {
-  min-height: 40px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
+  padding: 16px 16px 10px;
 }
 
 .history-dialog .history-summary {
@@ -935,88 +1101,79 @@ summary:focus-visible {
   overscroll-behavior: contain;
 }
 
-/* ---------- 凍結帳號 ---------- */
+/* ---------- 凍結帳號、準備出發 ---------- */
 
-.freeze-card {
+.freeze-card,
+.prepare {
+  padding: 14px 16px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
+}
+
+.freeze-card,
+.prepare-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
 }
 
-.freeze-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #6c7b95, #36415a);
-  color: #fff;
-  font-size: 22px;
-}
-
-.freeze-text {
+.freeze-text,
+.prepare-text {
   flex: 1;
   min-width: 0;
 }
 
-.freeze-text h2 {
+.freeze-text h2,
+.prepare h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
+  font-weight: 900;
 }
 
-.freeze-text p {
+.freeze-text p,
+.prepare p {
   margin: 0;
   font-size: 13px;
   color: var(--text-muted);
-}
-
-.freeze-btn,
-.freeze-cancel,
-.freeze-submit {
-  min-width: 72px;
-  min-height: 44px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 12px;
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
 }
 
 .freeze-btn {
   flex: none;
 }
 
-.freeze-submit {
-  background: linear-gradient(135deg, #6c7b95, #36415a);
-  color: #fff;
+.prepare {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
+.prepare.done {
+  background: var(--ready-bg);
+}
+
+.prepare.done h2,
+.prepare.done p {
+  color: var(--ready);
+}
+
+.prepare .portal-status {
+  font-size: 12px;
+}
+
+.prepare .hint {
+  text-align: center;
+}
+
+.download-btn:disabled,
 .freeze-submit:disabled {
-  opacity: 0.6;
+  filter: grayscale(0.7);
+  opacity: 0.7;
 }
 
 .freeze-dialog {
   width: min(400px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
   padding: 20px;
-  border: none;
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-lg);
-}
-
-.freeze-dialog::backdrop {
-  background: rgba(10, 12, 20, 0.55);
 }
 
 .freeze-dialog form {
@@ -1025,28 +1182,20 @@ summary:focus-visible {
   gap: 12px;
 }
 
-.freeze-dialog h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 19px;
-}
-
 .freeze-dialog label {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .freeze-dialog input {
-  min-height: 46px;
-  padding: 0 12px;
-  border: 2px solid var(--surface-2);
-  border-radius: 12px;
-  background: var(--bg);
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--text-muted);
+  border-radius: 16px;
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: 17px;
@@ -1055,8 +1204,8 @@ summary:focus-visible {
 }
 
 .freeze-dialog input:focus {
-  outline: none;
-  border-color: var(--accent);
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .freeze-note {
@@ -1065,7 +1214,8 @@ summary:focus-visible {
   color: var(--text-muted);
 }
 
-.freeze-note b {
+.freeze-note b,
+.freeze-msg {
   color: var(--warn);
 }
 
@@ -1073,113 +1223,32 @@ summary:focus-visible {
   min-height: 1.5em;
   margin: 0;
   font-size: 14px;
-  font-weight: 700;
-  color: #d33b3b;
+  font-weight: 800;
 }
 
 .freeze-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-/* ---------- 準備出發 ---------- */
-
-.prepare {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.prepare.done {
-  background: var(--ready-bg);
-  box-shadow: none;
-}
-
-.prepare-head {
-  display: flex;
-  align-items: center;
   gap: 12px;
+  padding-bottom: 4px;
 }
 
-.prepare-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #4fa3f0, #2f6db5);
-  color: #fff;
-  font-size: 22px;
-}
-
-.prepare.done .prepare-icon {
-  background: linear-gradient(135deg, #5ccb76, #23803a);
-}
-
-.prepare h2 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.prepare p {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-.prepare.done h2,
-.prepare.done #prepare-desc {
-  color: var(--ready);
-}
-
-.download-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  border: none;
-  border-radius: 14px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.download-btn:disabled {
-  opacity: 0.5;
-}
-
-.hint {
-  font-size: 13px;
-  text-align: center;
-}
-
-.portal-status {
-  font-size: 12px !important;
-}
+/* ---------- 提示、安裝說明與版本 ---------- */
 
 .notice {
-  padding: 12px 14px;
-  border-left: 4px solid var(--accent);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: var(--gold-bg);
+  box-shadow: 0 4px 0 var(--gold-lip), var(--shadow);
   font-size: 14px;
+  font-weight: 600;
 }
 
 .help {
-  padding: 12px 16px;
-  border-radius: 16px;
-  background: var(--surface-2);
+  padding: 6px 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 4px 0 var(--lip), var(--shadow);
   font-size: 14px;
   -webkit-user-select: text;
   user-select: text;
@@ -1188,10 +1257,33 @@ summary:focus-visible {
 .help summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  font-weight: 700;
+  gap: 10px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 900;
   cursor: pointer;
+  list-style: none;
+}
+
+.help summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 展開箭頭。 */
+.help summary::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  margin: 0 4px 4px auto;
+  border: solid var(--accent);
+  border-width: 0 4px 4px 0;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+.help[open] summary::after {
+  margin-bottom: -6px;
+  transform: rotate(225deg);
 }
 
 .help ol {
@@ -1202,39 +1294,8 @@ summary:focus-visible {
   margin-bottom: 6px;
 }
 
-/* 平板與橫向：遊戲卡片兩欄。 */
-@media (min-width: 680px) {
-  .games:not(.featured) {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .continue-list {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .game-card,
-  .continue-card {
-    transition: none;
-  }
-}
-
-/* ---------- 安裝與說明 ---------- */
-
-.install-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #3cbf73, #1f8a4c);
-  color: #fff;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
+.help p {
+  margin: 6px 0;
 }
 
 .help-title {
@@ -1243,21 +1304,6 @@ summary:focus-visible {
   gap: 8px;
   margin: 16px 0 4px;
   font-size: 15px;
-}
-
-.help p {
-  margin: 6px 0;
-}
-
-/* ---------- 版本 ---------- */
-
-.game-version {
-  display: block;
-  white-space: pre-line;
-  margin-top: 2px;
-  font-size: 12px;
-  opacity: 0.85;
-  font-variant-numeric: tabular-nums;
 }
 
 .version-line {
@@ -1272,27 +1318,141 @@ summary:focus-visible {
 .portal-update {
   position: fixed;
   left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(18px, env(safe-area-inset-bottom));
   z-index: 50;
   transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   max-width: calc(100% - 32px);
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-text);
-  font-weight: 800;
-  box-shadow: var(--shadow-lg);
+  min-height: 54px;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--edge), 0 10px 26px rgba(10, 30, 80, 0.45), inset 0 2px 0 var(--gloss);
 }
 
-.portal-update[hidden] {
-  display: none;
+/* ---------- 不同寬度 ---------- */
+
+/* 小手機：縮小插圖，把寬度讓給文字。 */
+@media (max-width: 350px) {
+  .lobby {
+    --side: 12px;
+  }
+
+  .tab {
+    font-size: 13px;
+  }
+
+  .greeting {
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .greeting img {
+    width: 18px;
+    height: 18px;
+  }
+
+  .resume-card {
+    gap: 10px;
+    padding: 8px 10px 8px 8px;
+  }
+
+  .resume-card .thumb {
+    width: 70px;
+  }
+
+  .resume-card .play-dot {
+    width: 46px;
+    height: 46px;
+  }
+
+  .resume-detail {
+    padding: 1px 8px;
+    font-size: 12px;
+  }
+
+  .resume-title {
+    font-size: 20px;
+  }
+
+  .recent-title {
+    font-size: 12px;
+  }
 }
 
-/* 作文工坊卡片沿用遊戲的墨綠主色。 */
-.game-card[data-theme="writing"] {
-  background: linear-gradient(135deg, var(--writing-1), var(--writing-2));
+/* 平板與桌面：遊戲卡片兩欄，主打遊戲改為寬版。 */
+@media (min-width: 680px) {
+  .lobby {
+    --side: 24px;
+    gap: 30px;
+  }
+
+  .games:not(.featured),
+  .continue-list {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hero-text {
+    left: 34px;
+    top: 20px;
+  }
+
+  .greeting {
+    font-size: 18px;
+  }
+
+  .greeting img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .chip {
+    font-size: 15px;
+  }
+
+  .hero-sub {
+    margin: -18px 0 -14px;
+    font-size: 15px;
+  }
+
+  .recent-list {
+    grid-template-columns: repeat(4, 116px);
+    gap: 14px;
+  }
+
+  .tab {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 60px;
+    font-size: 19px;
+  }
+
+  .game-card.featured .card-body {
+    aspect-ratio: auto;
+    min-height: 280px;
+    padding: 20px 24px;
+  }
+
+  .game-card.featured .card-art {
+    aspect-ratio: auto;
+    height: 100%;
+  }
+
+  .game-card.featured .card-art img {
+    object-fit: cover;
+    object-position: center 62%;
+  }
+
+  .game-card.featured .game-desc {
+    font-size: 17px;
+    max-width: 280px;
+  }
+
+  .game-card.featured .card-tags,
+  .game-card.featured .game-record {
+    font-size: 15px;
+  }
+
+  .game-card.featured .play-btn {
+    min-width: 130px;
+    min-height: 56px;
+    font-size: 19px;
+  }
 }

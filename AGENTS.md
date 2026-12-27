@@ -15,7 +15,8 @@
 game-portal/
 ├── AGENTS.md            本文件
 ├── README.md            專案說明、遊玩網址、指令、部署
-├── src/                 大廳原始碼（portal.js 的 GAMES 為大廳遊戲清單）
+├── src/                 大廳原始碼（portal.js 的 GAMES 為大廳遊戲清單；img/ 由 scripts/make-art.mjs 產生）
+├── design/              大廳設計圖原稿（不隨網站散布）
 ├── scripts/             大廳建置、組合（assemble.mjs 的 GAMES 為組合清單）、預覽、圖示
 ├── tests/               共用模組 src/playlog.js、src/learnReward.js、src/updater.js 的測試（含各遊戲複本一致性、亂猜與重開模擬、瀏覽器更新測試）
 ├── games/
@@ -74,8 +75,8 @@ game-portal/
 
 1. `src/portal.js` 的 `GAMES`：加入 `dir`、`title`、`desc`（手機直向不超過一行半）、`tags`（2 個 `[圖示名稱, 文字]`）。需要新圖示時，在 `src/index.html` 的內嵌圖示集加入 `<symbol id="i-名稱">`。
 2. `scripts/assemble.mjs` 的 `GAMES`：加入 `<目錄>: 'games/<目錄>'`。
-3. `scripts/make-icons.mjs`：加入 56 × 56 的 `<目錄>.svg`，執行 `npm run icons` 產生 `src/icons/<目錄>.svg`。
-4. `src/portal.css`：在淺色與深色 `:root` 加入 `--<目錄>-1`、`--<目錄>-2`，並加入 `.game-card[data-theme="<目錄>"]` 漸層。
+3. 卡片插圖：依 `games/spec.md`「大廳的外觀」畫一張 4：3 的插圖存成 `design/card-<目錄>.webp`，在 `scripts/make-art.mjs` 的 `CARDS` 加一筆，執行 `npm run art` 產生 `src/img/card-<目錄>.webp` 與 `src/img/thumb-<目錄>.webp`；圖上需要文字時加在 `src/portal.js` 的 `ART_TEXT` 與 `THUMB_BOX`。
+4. `src/portal.css`：加入 `.game-card[data-theme="<目錄>"] { --tint: <主色>; }`（卡片底部的厚邊）。
 5. 根目錄 `package.json`：`test`、`check:puzzles` 串上 `npm --prefix games/<目錄> …`，並新增 `dev:<目錄>`。
 6. 學習遊戲：複製 `src/learnReward.js`；`src/portal.js` 的 `GAMES` 加上 `reward: true`（列在「獎勵遊戲」），口袋地城 `games/pocketdungeon/src/js/pd/data.js` 的 `GIFT.games` 加入 `<目錄>: '<遊戲名稱>'` 並加入 `GIFT.learning`；沒有四級難度的遊戲另在口袋地城 `storage.js` 的 `loadRewards()` 補上補發規則。益智遊戲略過此步。
 7. 使用共用難度代碼（`easy`、`medium`、`hard`、`expert`）以外的代碼時，先更新 `src/portal.js` 的 `DIFFICULTY_LABEL`。

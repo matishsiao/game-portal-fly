@@ -8,7 +8,7 @@ import { REWARD_KEY, dailyProgress } from './learnReward.js';
 
 /**
  * 遊戲清單：新增遊戲時加一筆，並把建置結果放到同名目錄。
- * `featured` 的遊戲顯示在最上方「主打遊戲」，不列在下方遊戲列表；`record: 'rpg'` 的卡片改顯示角色與冒險紀錄（見 rpgRecordLines）。
+ * `featured` 的遊戲顯示在「主打遊戲」，不列在下方遊戲列表；`record: 'rpg'` 的卡片改顯示角色與冒險紀錄（見 rpgRecordLines）。
  * `reward: true` 為學習遊戲，列在「獎勵遊戲」分頁（過關可拿口袋地城的獎勵禮包與入場卷），其餘列在「益智遊戲」分頁。
  * `tool: true` 為工具程式，列在「工具程式」分頁；沒有局數與難度，卡片紀錄見 toolRecordLines。
  */
@@ -30,11 +30,35 @@ const GAMES = [
   { dir: 'recorder', title: '錄音程式', desc: '錄音、聲音分析與剪輯，看聲波與分貝', tags: [['mic', '分析・降噪'], ['download', 'WAV・M4A']], tool: true },
 ];
 
+/**
+ * 插圖上的文字：圖片本身不含文字與數字，由網頁文字疊在空白的方塊上。
+ * 座標以 512 × 384 的插圖為準，每筆為 [文字, 中心 x, 中心 y, 字級, 顏色, 旋轉角度]。
+ */
+const ART_TEXT = {
+  sudoku: [['5', 222, 92, 46, '#1f5fe0'], ['8', 373, 92, 46, '#1f5fe0'], ['3', 297, 167, 46, '#1f5fe0'], ['1', 222, 242, 46, '#1f5fe0'], ['7', 373, 167, 46, '#1f5fe0'], ['9', 373, 242, 46, '#7a4a00']],
+  crossmath: [
+    ['3', 201, 76], ['+', 248, 76], ['4', 295, 76], ['=', 342, 76], ['7', 389, 76],
+    ['+', 201, 125], ['5', 201, 173], ['=', 201, 221], ['8', 201, 270],
+    ['+', 389, 125], ['2', 389, 173], ['=', 389, 221], ['9', 389, 270],
+    ['+', 248, 270], ['1', 295, 270], ['=', 342, 270],
+  ].map(([text, x, y]) => [text, x, y, 32, /\d/.test(text) ? '#7a3300' : '#1f5fe0']),
+  idiom: [['一', 251, 136, 66, '#1f5a3c'], ['諾', 357, 136, 66, '#1f5a3c'], ['千', 251, 232, 66, '#1f5a3c'], ['金', 357, 232, 66, '#7a4a00']],
+  words: [['apple', 390, 180, 34, '#1f5fe0', 5]],
+  spelling: [['A', 151, 202, 62, '#6c42da'], ['B', 257, 202, 62, '#d62a69'], ['C', 359, 202, 62, '#a35c00']],
+  calc: [['8 + 7', 324, 85, 40, '#0d4a34']],
+};
+
+/** 縮圖在 512 × 384 插圖中的範圍 [x, y, 邊長]，與 scripts/make-art.mjs 的縮圖範圍相同；只列有文字的插圖。 */
+const THUMB_BOX = { sudoku: [140, 10, 320], crossmath: [140, 10, 320], idiom: [140, 10, 320], words: [140, 10, 339.4], spelling: [80, 30, 339.4], calc: [160, 10, 339.4] };
+
 /** 難度代碼與名稱，依由易到難排列。 */
 const DIFFICULTY_LABEL = { easy: '簡單', medium: '中等', hard: '困難', expert: '專家' };
 
 /** 遊戲歷程在大廳顯示的筆數；其餘按「顯示更多」開啟列表。 */
 const HISTORY_PREVIEW = 10;
+
+/** 「接著玩」下方最多列出幾個最近玩過的遊戲。 */
+const RECENT_LIMIT = 4;
 
 /** 讓遊戲頁顯示「所有遊戲」連結的 localStorage 鍵（同網域共用）。 */
 const PORTAL_KEY = 'games.portal';
@@ -58,6 +82,29 @@ const statusEls = new Map();
  */
 function icon(name) {
   return `<svg class="i" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+/**
+ * 產生疊在插圖上的文字（純裝飾，螢幕閱讀器略過）。
+ * @param {string} dir 遊戲目錄。
+ * @param {number[]} box 顯示範圍 [x, y, 寬, 高]，以 512 × 384 的插圖為準。
+ * @returns {string} SVG 字串；沒有文字時為空字串。
+ */
+function artText(dir, box) {
+  const items = ART_TEXT[dir];
+  if (!items) return '';
+  const texts = items.map(([text, x, y, size, color, angle = 0]) => `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" transform="rotate(${angle} ${x} ${y})">${text}</text>`);
+  return `<svg class="art-text" viewBox="${box.join(' ')}" aria-hidden="true">${texts.join('')}</svg>`;
+}
+
+/**
+ * 產生遊戲縮圖（方形插圖加上文字）。
+ * @param {string} dir 遊戲目錄。
+ * @returns {string} HTML 字串，放在 .thumb 裡。
+ */
+function thumbArt(dir) {
+  const [x, y, size] = THUMB_BOX[dir] || [];
+  return `<img src="img/thumb-${dir}.webp" alt="" width="168" height="168" loading="lazy" decoding="async">${size ? artText(dir, [x, y, size, size]) : ''}`;
 }
 
 /**
@@ -223,7 +270,7 @@ function renderGreeting() {
     name = 'sunset';
   }
   document.getElementById('greeting').textContent = text;
-  document.getElementById('greeting-icon').setAttribute('href', `#i-${name}`);
+  document.getElementById('greeting-icon').setAttribute('src', `img/ui-${name}.webp`);
 }
 
 /** 建立遊戲卡片（主打遊戲、獎勵遊戲、益智遊戲、工具程式）與「即將推出」卡片。 */
@@ -238,24 +285,24 @@ function renderGames() {
     a.className = game.featured ? 'game-card featured' : 'game-card';
     a.href = `./${game.dir}/`;
     a.dataset.theme = game.dir;
+    const [w, h] = game.featured ? [900, 450] : [560, 420];
     a.innerHTML = `
-      <img class="watermark" src="icons/${game.dir}.svg" alt="">
-      <span class="card-top">
-        <img src="icons/${game.dir}.svg" alt="" width="60" height="60">
-        <span>
+      <span class="card-main">
+        <span class="card-art"><img src="img/card-${game.dir}.webp" alt="" width="${w}" height="${h}" loading="lazy" decoding="async">${artText(game.dir, [0, 0, 512, 384])}</span>
+        <span class="card-body">
           <span class="game-title"></span>
           <span class="game-desc"></span>
-          <span class="game-version"></span>
+          <span class="card-tags">${game.tags.map(([name, label]) => `<span class="tag">${icon(name)}${label}</span>`).join('')}</span>
+          <span class="game-record"></span>
         </span>
       </span>
-      <span class="card-meta">
-        ${game.reward ? '<span class="meta-chip reward-chip">🎁 獎勵</span>' : ''}
-        <span class="meta-chip update-chip" hidden>${icon('sparkle')}有新版本</span>
-        <span class="meta-chip game-status">${icon('check')}<span class="status-text">檢查中…</span></span>
-        ${game.tags.map(([name, label]) => `<span class="meta-chip">${icon(name)}${label}</span>`).join('')}
-      </span>
-      <span class="card-bottom">
-        <span class="game-record"></span>
+      <span class="card-foot">
+        <span class="card-meta">
+          ${game.reward ? '<span class="meta-chip reward-chip"><img src="img/ui-gift.webp" alt="" width="16" height="16">獎勵</span>' : ''}
+          <span class="meta-chip update-chip" hidden>${icon('sparkle')}有新版本</span>
+          <span class="meta-chip game-status">${icon('check')}<span class="status-text">檢查中…</span></span>
+          <span class="game-version"></span>
+        </span>
         <span class="play-btn">${icon('play')}${game.tool ? '開啟' : '開始'}</span>
       </span>`;
     a.querySelector('.game-title').textContent = game.title;
@@ -271,13 +318,65 @@ function renderGames() {
   list.appendChild(soon);
 }
 
-/** 依本機資料更新「繼續遊戲」、各卡片戰績與戰績總覽。 */
+/**
+ * 讀取每個遊戲最後一次遊玩的時間（由共用的遊玩歷程計算）。
+ * @returns {Map<string, number>} 遊戲目錄 → 時間（毫秒），由新到舊。
+ */
+function lastPlayed() {
+  const last = new Map();
+  for (const r of historyEntries().entries) last.set(r.game, Math.max(last.get(r.game) || 0, r.end || r.start));
+  return new Map([...last].sort((a, b) => b[1] - a[1]));
+}
+
+/**
+ * 更新最上方的「接著玩」：玩到一半的遊戲優先（最近玩的在前），沒有時顯示剛玩過的遊戲；下方列出最近玩過的其他遊戲。
+ * 主打遊戲有自己的大卡片，不重複列出；最近玩的就是主打遊戲時，把主打遊戲移到「接著玩」上面。
+ * @param {{game: object, progress: {difficulty: string, elapsedMs: number}}[]} unfinished 玩到一半的遊戲，依最近遊玩排序。
+ * @param {Map<string, number>} last 每個遊戲最後遊玩的時間，由新到舊。
+ */
+function renderResume(unfinished, last) {
+  const played = [...last.keys()].map((dir) => GAMES.find((game) => game.dir === dir));
+  const recent = played.filter((game) => !game.featured);
+  const game = unfinished.length ? unfinished[0].game : recent.find((g) => !g.tool);
+  const section = document.getElementById('resume-section');
+  const featured = document.getElementById('featured-section');
+  section.hidden = !game && recent.length === 0;
+  const first = played.length && played[0].featured ? featured : section;
+  const second = first === section ? featured : section;
+  // 順序沒變就不搬動，避免打斷焦點與捲動位置。
+  if (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_PRECEDING) second.before(first);
+
+  const card = document.getElementById('resume-card');
+  card.hidden = !game;
+  if (game) {
+    const progress = unfinished.length ? unfinished[0].progress : null;
+    card.href = `./${game.dir}/`;
+    document.getElementById('resume-thumb').innerHTML = thumbArt(game.dir);
+    document.getElementById('resume-label').textContent = progress ? '繼續玩' : '再玩一次';
+    document.getElementById('resume-title').textContent = game.title;
+    document.getElementById('resume-detail').innerHTML = progress
+      ? `${icon('layers')} ${DIFFICULTY_LABEL[progress.difficulty]}　${icon('clock')} ${formatTime(progress.elapsedMs)}`
+      : `${icon('clock')} ${formatClock(last.get(game.dir))} 玩過`;
+  }
+  const list = document.getElementById('recent-list');
+  list.innerHTML = '';
+  for (const g of recent.filter((item) => item !== game).slice(0, RECENT_LIMIT)) {
+    const li = document.createElement('li');
+    li.innerHTML = `<a class="recent-card" href="./${g.dir}/"><span class="thumb">${thumbArt(g.dir)}</span><span class="recent-title"></span></a>`;
+    li.querySelector('.recent-title').textContent = g.title;
+    list.appendChild(li);
+  }
+  list.hidden = list.children.length === 0;
+}
+
+/** 依本機資料更新「接著玩」、「繼續遊戲」、各卡片戰績與戰績總覽。 */
 function renderProgress() {
   const continueList = document.getElementById('continue-list');
   continueList.innerHTML = '';
   let completed = 0;
   let noHint = 0;
   let totalMs = 0;
+  const unfinished = [];
   for (const game of GAMES) {
     const p = readProgress(game);
     completed += p.completed;
@@ -300,26 +399,30 @@ function renderProgress() {
     card.querySelector('.play-btn').innerHTML = `${icon('play')}${game.tool ? '開啟' : p.unfinished ? '繼續' : '開始'}`;
 
     // 主打遊戲的卡片已經在最上方顯示「繼續」，不再重複列在繼續遊戲。
-    if (p.unfinished && !game.featured) {
-      const a = document.createElement('a');
-      a.className = 'continue-card';
-      a.href = `./${game.dir}/`;
-      a.innerHTML = `
-        <img src="icons/${game.dir}.svg" alt="" width="48" height="48">
-        <span class="continue-text">
-          <span class="continue-title"></span>
-          <span class="continue-detail">${icon('layers')} ${DIFFICULTY_LABEL[p.unfinished.difficulty]}　${icon('clock')} ${formatTime(p.unfinished.elapsedMs)}</span>
-        </span>
-        <span class="play-dot">${icon('play')}</span>`;
-      a.querySelector('.continue-title').textContent = game.title;
-      continueList.appendChild(a);
-    }
+    if (p.unfinished && !game.featured) unfinished.push({ game, progress: p.unfinished });
   }
-  const unfinished = continueList.children.length;
+  const last = lastPlayed();
+  // 最近玩的排前面；沒有遊玩歷程的維持清單順序。
+  unfinished.sort((a, b) => (last.get(b.game.dir) || 0) - (last.get(a.game.dir) || 0));
+  for (const { game, progress } of unfinished) {
+    const a = document.createElement('a');
+    a.className = 'continue-card';
+    a.href = `./${game.dir}/`;
+    a.innerHTML = `
+      <span class="thumb">${thumbArt(game.dir)}</span>
+      <span class="continue-text">
+        <span class="continue-title"></span>
+        <span class="continue-detail">${icon('layers')} ${DIFFICULTY_LABEL[progress.difficulty]}　${icon('clock')} ${formatTime(progress.elapsedMs)}</span>
+      </span>
+      <span class="play-dot" aria-hidden="true">${icon('play')}</span>`;
+    a.querySelector('.continue-title').textContent = game.title;
+    continueList.appendChild(a);
+  }
+  renderResume(unfinished, last);
   const count = document.getElementById('continue-count');
-  count.hidden = unfinished === 0;
-  count.textContent = String(unfinished);
-  document.getElementById('continue-empty').hidden = unfinished > 0;
+  count.hidden = unfinished.length === 0;
+  count.textContent = String(unfinished.length);
+  document.getElementById('continue-empty').hidden = unfinished.length > 0;
   document.getElementById('stat-completed').textContent = String(completed);
   document.getElementById('stat-nohint').textContent = String(noHint);
   document.getElementById('stat-time').textContent = formatDuration(totalMs);
@@ -353,7 +456,8 @@ function selectTab(name, remember = false) {
 
 /**
  * 設定遊戲分頁：點選或用左右鍵切換；一開始顯示上次選的分頁，
- * 沒選過（或上次是繼續遊戲但已沒有玩到一半的遊戲）時，有玩到一半的遊戲就顯示繼續遊戲，否則顯示獎勵遊戲。
+ * 沒選過（或上次是繼續遊戲但已沒有玩到一半的遊戲）時，玩到一半的遊戲有 2 個以上就顯示繼續遊戲，
+ * 否則顯示獎勵遊戲（只有 1 個時，最上方的「接著玩」已經顯示）。
  */
 function setupTabs() {
   for (const tab of TABS) {
@@ -378,8 +482,8 @@ function setupTabs() {
   } catch {
     saved = null;
   }
-  const hasUnfinished = document.getElementById('continue-list').children.length > 0;
-  if (!TABS.includes(saved) || (saved === 'continue' && !hasUnfinished)) saved = hasUnfinished ? 'continue' : 'reward';
+  const unfinished = document.getElementById('continue-list').children.length;
+  if (!TABS.includes(saved) || (saved === 'continue' && !unfinished)) saved = unfinished > 1 ? 'continue' : 'reward';
   selectTab(saved);
 }
 
@@ -393,7 +497,7 @@ function historyItem(r, titles) {
   const li = document.createElement('li');
   li.className = 'history-item';
   li.innerHTML = `
-    <img src="icons/${r.game}.svg" alt="" width="36" height="36">
+    <span class="thumb">${thumbArt(r.game)}</span>
     <span class="history-text">
       <span class="history-title"></span>
       <span class="history-when">${icon('clock')} ${formatClock(r.start)} 開始</span>
@@ -686,7 +790,7 @@ async function refreshAll() {
 
   const prepare = document.getElementById('prepare');
   prepare.classList.toggle('done', allReady);
-  document.getElementById('prepare-icon').setAttribute('href', allReady ? '#i-check' : '#i-plane');
+  document.getElementById('prepare-icon').setAttribute('src', `img/ui-${allReady ? 'check' : 'plane'}.webp`);
   document.getElementById('prepare-title').textContent = allReady ? '可以出發了' : '準備出發';
   let desc = allReady
     ? '所有遊戲都已下載，沒有網路也能玩。'

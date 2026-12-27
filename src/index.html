@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>遊戲飛行</title>
   <meta name="description" content="可離線遊玩的小遊戲大廳">
-  <meta name="theme-color" content="#eef1f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#11131a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#8fd4fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13233f" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="遊戲飛行">
@@ -14,6 +14,8 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="portal.css">
+  <link rel="modulepreload" href="playlog.js">
+  <link rel="modulepreload" href="learnReward.js">
   <script type="module" src="portal.js"></script>
 </head>
 <body>
@@ -27,17 +29,11 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></symbol>
     <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
-    <symbol id="i-gamepad" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
     <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.5 6.5 0 0 0 11 11z"/></symbol>
-    <symbol id="i-sunset" viewBox="0 0 24 24"><path d="M17 18a5 5 0 0 0-10 0M12 9V3M8.5 6.5L12 3l3.5 3.5M2 18h2M20 18h2M4.9 11.9l1.4 1.4M17.7 13.3l1.4-1.4M2 22h20"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/><path d="M8 7.5h8M8 11h6"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a4 4 0 0 1 4 4v5.5"/></symbol>
-    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2.5h6V4M9 11l2 2 4-4M9 17h6"/></symbol>
     <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 12.6a10 10 0 0 1 4.3-2.4M19 12.6a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5"/><circle cx="12" cy="20" r="1" fill="currentColor"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-sword" viewBox="0 0 24 24"><path d="M20 4l-10 10M20 4h-4.5M20 4v4.5M6.5 11.5l6 6M9 15l-5 5"/></symbol>
     <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4.5 4.5 0 0 1 5.8-1.9l-2.9 2.9 1.6 2 3-2.6a4.5 4.5 0 0 1-6.2 5.4L8 20.5a2.5 2.5 0 0 1-3.5-3.5L12.7 9a4.5 4.5 0 0 1 1.8-2.5z"/></symbol>
     <symbol id="i-calc" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 16.5h.01M12 16.5h.01M15 16.5h.01"/></symbol>
@@ -45,41 +41,44 @@
   </svg>
 
   <main class="lobby">
+    <!-- 圖片一律延後到樣式套用之後才下載（loading="lazy"），網路慢時文字與按鈕才會先出現。 -->
     <header class="hero">
-      <div class="hero-deco" aria-hidden="true">
-        <span style="left:58%;top:10%;font-size:34px">+</span>
-        <span style="left:78%;top:4%;font-size:26px">7</span>
-        <span style="left:90%;top:38%;font-size:30px">÷</span>
-        <span style="left:70%;top:52%;font-size:22px">9</span>
-        <span style="left:48%;top:62%;font-size:24px">×</span>
-        <span style="left:84%;top:72%;font-size:28px">=</span>
-        <span style="left:62%;top:30%;font-size:18px">3</span>
-      </div>
-      <div class="hero-top">
+      <img class="hero-art" src="img/hero.webp" alt="" width="1080" height="720" loading="lazy">
+      <div class="hero-text">
+        <h1><span>遊戲</span><span>飛行</span></h1>
+        <p class="greeting"><img id="greeting-icon" src="img/ui-sun.webp" alt="" width="24" height="24" loading="lazy"><span id="greeting">歡迎回來</span></p>
         <span id="ready-chip" class="chip" role="status"></span>
       </div>
-      <div class="brand">
-        <img class="brand-icon" src="icons/icon.svg" alt="" width="52" height="52">
-        <div>
-          <p class="greeting"><svg class="i" aria-hidden="true"><use id="greeting-icon" href="#i-sun"></use></svg><span id="greeting">歡迎回來</span></p>
-          <h1>遊戲飛行</h1>
-        </div>
-      </div>
-      <p class="hero-sub"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>沒有網路也能玩，飛機上打發時間剛剛好</p>
     </header>
+    <p class="hero-sub"><svg class="i" aria-hidden="true"><use href="#i-wifi-off"></use></svg>沒有網路也能玩，飛機上打發時間剛剛好</p>
+
+    <!-- 接著玩：玩到一半的遊戲優先，沒有時顯示剛玩過的遊戲；下方是最近玩過的其他遊戲。 -->
+    <section id="resume-section" class="section" hidden>
+      <h2 class="section-title"><img src="img/ui-play.webp" alt="" width="26" height="26" loading="lazy">接著玩</h2>
+      <a id="resume-card" class="resume-card" href="./">
+        <span id="resume-thumb" class="thumb"></span>
+        <span class="resume-text">
+          <span id="resume-label" class="resume-label"></span>
+          <span id="resume-title" class="resume-title"></span>
+          <span id="resume-detail" class="resume-detail"></span>
+        </span>
+        <span class="play-dot" aria-hidden="true"><img src="img/ui-play.webp" alt="" width="26" height="26" loading="lazy"></span>
+      </a>
+      <ul id="recent-list" class="recent-list" aria-label="剛玩過的遊戲"></ul>
+    </section>
 
     <section id="featured-section" class="section" hidden>
-      <h2 class="section-title"><svg class="i" aria-hidden="true"><use href="#i-sword"></use></svg>主打遊戲</h2>
+      <h2 class="section-title"><img src="img/ui-sword.webp" alt="" width="26" height="26" loading="lazy">主打遊戲</h2>
       <ul id="featured" class="games featured"></ul>
     </section>
 
     <!-- 遊戲分頁：繼續遊戲、獎勵遊戲（學習遊戲過關可以拿口袋地城的獎勵禮包與入場卷）、益智遊戲、工具程式。 -->
     <section class="section">
       <div class="tabs" role="tablist" aria-label="遊戲分類">
-        <button type="button" id="tab-continue" class="tab" role="tab" data-tab="continue" aria-controls="panel-continue" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-play"></use></svg>繼續遊戲<span id="continue-count" class="tab-count" hidden></span></button>
-        <button type="button" id="tab-reward" class="tab" role="tab" data-tab="reward" aria-controls="panel-reward" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-book"></use></svg>獎勵遊戲</button>
-        <button type="button" id="tab-puzzle" class="tab" role="tab" data-tab="puzzle" aria-controls="panel-puzzle" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-gamepad"></use></svg>益智遊戲</button>
-        <button type="button" id="tab-tool" class="tab" role="tab" data-tab="tool" aria-controls="panel-tool" aria-selected="false"><svg class="i" aria-hidden="true"><use href="#i-tool"></use></svg>工具程式</button>
+        <button type="button" id="tab-continue" class="tab" role="tab" data-tab="continue" aria-controls="panel-continue" aria-selected="false"><span class="tab-icon"><img src="img/ui-play.webp" alt="" width="30" height="30" loading="lazy"></span>繼續遊戲<span id="continue-count" class="tab-count" hidden></span></button>
+        <button type="button" id="tab-reward" class="tab" role="tab" data-tab="reward" aria-controls="panel-reward" aria-selected="false"><span class="tab-icon"><img src="img/ui-gift.webp" alt="" width="30" height="30" loading="lazy"></span>獎勵遊戲</button>
+        <button type="button" id="tab-puzzle" class="tab" role="tab" data-tab="puzzle" aria-controls="panel-puzzle" aria-selected="false"><span class="tab-icon"><img src="img/ui-puzzle.webp" alt="" width="30" height="30" loading="lazy"></span>益智遊戲</button>
+        <button type="button" id="tab-tool" class="tab" role="tab" data-tab="tool" aria-controls="panel-tool" aria-selected="false"><span class="tab-icon"><img src="img/ui-tool.webp" alt="" width="30" height="30" loading="lazy"></span>工具程式</button>
       </div>
 
       <div id="panel-continue" class="tab-panel" role="tabpanel" aria-labelledby="tab-continue" hidden>
@@ -89,7 +88,7 @@
 
       <div id="panel-reward" class="tab-panel" role="tabpanel" aria-labelledby="tab-reward" hidden>
         <a id="reward-tip" class="reward-tip" href="./pocketdungeon/">
-          <span class="reward-tip-ico" aria-hidden="true">🎁</span>
+          <img class="reward-tip-ico" src="img/ui-gift.webp" alt="" width="44" height="44" loading="lazy">
           <span class="reward-tip-text">
             <b>學習遊戲作答拿口袋地城獎勵！</b>
             <small>第一次作答答對 <em>60%</em> 以上就達標：每個難度<em>第一次過關</em>、<em>第一次全對</em>送獎勵禮包，<em>每天</em>前 3 局各送 1 張入場卷。</small>
@@ -111,25 +110,25 @@
     </section>
 
     <section class="section">
-      <h2 class="section-title"><svg class="i" aria-hidden="true"><use href="#i-trophy"></use></svg>我的戰績</h2>
+      <h2 class="section-title"><img src="img/ui-trophy.webp" alt="" width="26" height="26" loading="lazy">我的戰績</h2>
       <div class="stats-strip">
         <div class="stat">
-          <span class="stat-badge badge-gold"><svg class="i" aria-hidden="true"><use href="#i-trophy"></use></svg></span>
+          <img class="stat-icon" src="img/ui-trophy.webp" alt="" width="40" height="40" loading="lazy">
           <span id="stat-completed" class="stat-value">0</span><span class="stat-label">完成局數</span>
         </div>
         <div class="stat">
-          <span class="stat-badge badge-purple"><svg class="i" aria-hidden="true"><use href="#i-sparkle"></use></svg></span>
+          <img class="stat-icon" src="img/ui-sparkle.webp" alt="" width="40" height="40" loading="lazy">
           <span id="stat-nohint" class="stat-value">0</span><span class="stat-label">無提示完成</span>
         </div>
         <div class="stat">
-          <span class="stat-badge badge-blue"><svg class="i" aria-hidden="true"><use href="#i-clock"></use></svg></span>
+          <img class="stat-icon" src="img/ui-clock.webp" alt="" width="40" height="40" loading="lazy">
           <span id="stat-time" class="stat-value">0</span><span class="stat-label">累計遊玩</span>
         </div>
       </div>
     </section>
 
     <section class="section">
-      <h2 class="section-title"><svg class="i" aria-hidden="true"><use href="#i-clock"></use></svg>遊戲歷程</h2>
+      <h2 class="section-title"><img src="img/ui-clock.webp" alt="" width="26" height="26" loading="lazy">遊戲歷程</h2>
       <div class="history">
         <p id="history-summary" class="history-summary"></p>
         <ol id="history-list" class="history-list"></ol>
@@ -138,7 +137,7 @@
     </section>
 
     <section class="freeze-card">
-      <span class="freeze-icon"><svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+      <img class="panel-icon" src="img/ui-lock.webp" alt="" width="46" height="46" loading="lazy">
       <div class="freeze-text">
         <h2>凍結帳號</h2>
         <p>暫停使用遊戲大廳與所有遊戲；輸入凍結密碼才能解除。</p>
@@ -148,7 +147,7 @@
 
     <section id="prepare" class="prepare">
       <div class="prepare-head">
-        <span class="prepare-icon"><svg class="i" aria-hidden="true"><use id="prepare-icon" href="#i-plane"></use></svg></span>
+        <img id="prepare-icon" class="panel-icon" src="img/ui-plane.webp" alt="" width="46" height="46" loading="lazy">
         <div class="prepare-text">
           <h2 id="prepare-title">準備出發</h2>
           <p id="prepare-desc">連網時會自動下載所有遊戲；完成後搭機或沒有網路時也能玩。</p>
@@ -163,7 +162,7 @@
     <div id="notice" class="notice" hidden></div>
 
     <details id="help" class="help">
-      <summary><svg class="i" aria-hidden="true"><use href="#i-clipboard"></use></svg>出發前檢查（安裝到手機）</summary>
+      <summary><img src="img/ui-clipboard.webp" alt="" width="32" height="32" loading="lazy">出發前檢查（安裝到手機）</summary>
       <ol>
         <li>在<b>有網路</b>時開啟本頁，所有遊戲會自動下載，等「準備出發」變成「<b>可以出發了</b>」。</li>
         <li>依手機把本頁<b>加到主畫面</b>（見下方）。只要安裝大廳，所有遊戲都從大廳進入。</li>
@@ -193,7 +192,7 @@
   <!-- 凍結帳號：設定凍結時數與密碼。 -->
   <dialog id="freeze-dialog" class="freeze-dialog" aria-labelledby="freeze-title">
     <form id="freeze-form" novalidate>
-      <h2 id="freeze-title"><svg class="i" aria-hidden="true"><use href="#i-lock"></use></svg>凍結帳號</h2>
+      <h2 id="freeze-title"><img src="img/ui-lock.webp" alt="" width="32" height="32" loading="lazy">凍結帳號</h2>
       <label>凍結時間（小時）
         <input id="freeze-hours" type="number" inputmode="numeric" min="1" max="168" step="1" value="1" required>
       </label>
@@ -215,7 +214,7 @@
   <!-- 遊戲歷程：最近 100 筆。 -->
   <dialog id="history-dialog" class="history-dialog" aria-labelledby="history-dialog-title">
     <div class="history-dialog-head">
-      <h2 id="history-dialog-title"><svg class="i" aria-hidden="true"><use href="#i-clock"></use></svg>最近的遊戲歷程</h2>
+      <h2 id="history-dialog-title"><img src="img/ui-clock.webp" alt="" width="32" height="32" loading="lazy">最近的遊戲歷程</h2>
       <button type="button" id="history-close" class="history-close">關閉</button>
     </div>
     <p id="history-dialog-summary" class="history-summary"></p>
