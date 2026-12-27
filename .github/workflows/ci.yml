@@ -37,6 +37,17 @@ jobs:
           node-version: 20
       - run: npm run test:update
 
+  # Safari 的引擎只有 macOS 內建；iPhone 上的瀏覽器都使用這個引擎。
+  webkit:
+    name: WebKit 插圖疊字
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run test:webkit
+
   # `npm run check:puzzles` 的全部內容，分到幾台機器同時執行（題數與場數相同）；tests/tools.test.mjs 確認沒有漏掉任何一部分。
   check:
     name: 題庫與平衡檢查（${{ matrix.name }}）

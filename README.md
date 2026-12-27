@@ -101,6 +101,7 @@ game-portal/
 | --- | --- |
 | `npm test` | 執行共用模組與所有遊戲的單元測試 |
 | `npm run test:update` | 以本機 Chrome 驗證首頁標題、主題按鈕與主圖不重疊，以及舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
+| `npm run test:webkit` | 以 macOS 內建的 WebKit（與 iPhone 的 Safari 相同引擎）驗證大廳插圖、縮圖與遊戲首頁主圖上的字落在字塊中央；需要 Xcode 指令工具 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
 | `npm run check:banks` | 同上，但不含口袋地城的數值平衡檢查（約需數分鐘） |
 | `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
@@ -109,6 +110,7 @@ game-portal/
 | `npm run build` | 只建置大廳到 `dist/` |
 | `npm run art` | 從 `design/` 重新產生大廳的圖片 `src/img/`（需要本機 Chrome） |
 | `npm run sync:ui` | 把共用介面套件 `shared/ui/` 複製到已採用的遊戲（加 `-- <目錄>` 只更新一款，也用於第一次採用） |
+| `npm run art:text` | 重新產生大廳插圖上的字（向量路徑 `src/artGlyphs.js`）；加 `-- <字> <x> <y> <字級>` 則印出主圖用的 `<path>` |
 | `npm run art:ui` | 重新產生共用介面圖示；加 `-- <目錄>` 則產生該遊戲的首頁主圖、背景與角色圖（需要本機 Chrome） |
 | `npm run icons` | 從 `design/app-icon.webp` 重新產生大廳的 App 圖示（需要本機 Chrome） |
 
@@ -125,7 +127,7 @@ game-portal/
 - 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
 - HTTPS 憑證由 GitHub 自動提供與續期。
 - 首次使用需在 repo 的 **Settings → Pages** 把 Source 設為 **GitHub Actions**。公開 repo 使用 GitHub Actions 與 Pages 不需付費。
-- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run check:puzzles` 的全部內容並組合網站（不部署）；題庫與平衡檢查分成 6 份同時執行，新增部分時要一起加進 `ci.yml`（測試會檢查）；全部通過才合併。
+- 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run test:webkit`、`npm run check:puzzles` 的全部內容並組合網站（不部署）；題庫與平衡檢查分成 6 份同時執行，新增部分時要一起加進 `ci.yml`（測試會檢查）；全部通過才合併。
 - 也可在 Actions 分頁對「Deploy to GitHub Pages」按 **Run workflow** 手動重新部署。
 
 ## iPhone 注意
