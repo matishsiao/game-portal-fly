@@ -12,7 +12,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, winHead, emptyState } from './ui.js';
+import { uiIcon, winHead, emptyState, themeButton } from './ui.js';
 
 /** 暫時訊息顯示時間（毫秒）。 */
 const MESSAGE_MS = 3000;
@@ -194,7 +194,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */

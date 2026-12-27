@@ -100,7 +100,7 @@ game-portal/
 | 指令 | 用途 |
 | --- | --- |
 | `npm test` | 執行共用模組與所有遊戲的單元測試 |
-| `npm run test:update` | 以本機 Chrome 驗證舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
+| `npm run test:update` | 以本機 Chrome 驗證首頁標題、主題按鈕與主圖不重疊，以及舊版換新版的流程（橫幅、進度、離線、多個分頁）；可用 `CHROME_PATH` 指定瀏覽器 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
 | `npm run check:banks` | 同上，但不含口袋地城的數值平衡檢查（約需數分鐘） |
 | `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |

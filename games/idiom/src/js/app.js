@@ -12,7 +12,7 @@ import * as store from './storage.js';
 import { rewardHtml } from './learnReward.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, pips, winHead, emptyState } from './ui.js';
+import { uiIcon, pips, winHead, emptyState, themeButton } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -231,7 +231,7 @@ function applyTheme() {
   const { theme } = app.settings;
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
-  els.themeBtn.textContent = THEME_LABEL[theme];
+  themeButton(els.themeBtn, theme);
 }
 
 /** 依序切換 跟隨系統 → 淺色 → 深色。 */

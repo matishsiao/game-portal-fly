@@ -319,25 +319,36 @@ input:focus-visible {
   padding-top: 0;
 }
 
-/* 主視覺：圖片右下是主角，左上留給標題。剩餘高度由它吸收，下面的按鈕不用捲動。 */
+/* 主視覺：主角在右下，左上留給標題，右上是主題按鈕，三者不可重疊（tests/hero.browser.mjs 檢查）。
+   剩餘高度由它吸收，下面的按鈕不用捲動。底圖是主圖左上角放大的天空，和主圖同色。 */
 .hero {
+  --shade: rgba(0, 0, 0, calc(1 - var(--art-dim)));
+  /* 上方保留給主題按鈕的高度；標題在左、主角在右，所以不用整個讓開標題。 */
+  --clear: 56px;
   position: relative;
-  flex: 1 0 clamp(168px, 26dvh, 224px);
-  max-height: max(62vw, 224px);
+  flex: 1 0 calc(clamp(168px, 26dvh, 224px) + env(safe-area-inset-top));
+  max-height: calc(max(62vw, 224px) + env(safe-area-inset-top));
   margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
   overflow: hidden;
   border-radius: 0 0 26px 26px;
+  background: linear-gradient(var(--shade), var(--shade)), url("../img/hero.webp") left top / 240% auto;
   box-shadow: var(--shadow-lg);
 }
 
+/* 設計圖上方至少 22% 是空的，所以主角的高度最多是圖片的 78%；圖片依剩下的高度縮放並靠右下，上緣與左緣淡入底圖。 */
 .hero-art {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: right bottom;
+  right: 0;
+  bottom: 0;
+  height: calc((100% - var(--clear) - env(safe-area-inset-top)) / 0.78);
+  width: auto;
+  max-width: none;
+  aspect-ratio: 3 / 2;
   filter: brightness(var(--art-dim));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%), linear-gradient(transparent, #000 20%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 32%), linear-gradient(transparent, #000 20%);
+  mask-composite: intersect;
 }
 
 /* 疊在主視覺空白方塊上的文字用 <svg class="hero-art" preserveAspectRatio="xMaxYMax slice">，座標與 1536 × 1024 的設計圖相同。 */
@@ -379,17 +390,23 @@ input:focus-visible {
   text-shadow: 0 0 4px #fff, 0 0 8px #fff, 0 0 2px #fff;
 }
 
+/* 右上角的主題按鈕：只有圖示，名稱與目前主題寫在 aria-label（ui.js 的 themeButton()）。 */
 .icon-btn {
   position: absolute;
-  right: max(12px, env(safe-area-inset-right));
-  top: max(10px, env(safe-area-inset-top));
-  white-space: nowrap;
-  padding: 0 12px;
-  border-radius: 999px;
+  right: max(8px, env(safe-area-inset-right));
+  top: max(8px, env(safe-area-inset-top));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.9);
-  color: var(--t-hero-text, #1f4f9e);
-  font-size: 12px;
-  font-weight: 800;
+}
+
+.icon-btn img {
+  width: 26px;
+  height: 26px;
 }
 
 .offline-status {
@@ -1217,7 +1234,7 @@ input.field {
   }
 
   .hero {
-    flex-basis: 150px;
+    flex-basis: calc(150px + env(safe-area-inset-top));
   }
 
   .hero h1 {
@@ -1252,22 +1269,7 @@ input.field {
   }
 }
 
-/* 平板、桌面與橫向：主角依高度縮放並靠右，左緣淡入背景圖，頭尾才不會被切掉。 */
-@media (min-width: 600px) {
-  .hero {
-    background: url("../img/bg.webp") center 70% / cover;
-  }
-
-  .hero-art {
-    inset: auto 0 0 auto;
-    width: auto;
-    height: 108%;
-    aspect-ratio: 3 / 2;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%);
-    mask-image: linear-gradient(90deg, transparent, #000 32%);
-  }
-}
-
+/* 平板與桌面：主視覺加高。 */
 @media (min-width: 600px) and (min-height: 760px) {
   .hero {
     flex-basis: 280px;

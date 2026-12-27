@@ -1,5 +1,5 @@
 // 共用介面套件的畫面片段（正本 shared/ui/ui.js；各遊戲的 src/js/ui.js 為逐字相同的複本，不得直接修改）。
-// 只產生 HTML 字串，不碰遊戲狀態與儲存資料；用法見 games/ui-guide.md。
+// 只產生 HTML 字串與更新主題按鈕，不碰遊戲狀態與儲存資料；用法見 games/ui-guide.md。
 
 /**
  * 介面圖示；純裝飾，旁邊須有文字或 aria-label。
@@ -30,3 +30,22 @@ export const winHead = (badges) =>
  * @returns {string} HTML。
  */
 export const emptyState = (text) => `<div class="empty"><img src="img/think.webp" alt="" width="336" height="336"><p>${text}</p></div>`;
+
+/** 主題按鈕各狀態的圖示與名稱。 */
+const THEMES = {
+  system: [uiIcon('theme'), '跟隨系統'],
+  light: [uiIcon('sun'), '淺色'],
+  dark: [uiIcon('moon'), '深色'],
+};
+
+/**
+ * 更新首頁右上角的主題按鈕（.icon-btn）：圖示隨目前主題改變，名稱與狀態給螢幕閱讀器與滑鼠提示使用。
+ * @param {HTMLButtonElement} button 按鈕。
+ * @param {string} theme 目前主題：system、light 或 dark。
+ */
+export function themeButton(button, theme) {
+  const [icon, name] = THEMES[theme] || THEMES.system;
+  button.innerHTML = icon;
+  button.setAttribute('aria-label', `切換主題，目前為${name}`);
+  button.title = `主題：${name}`;
+}

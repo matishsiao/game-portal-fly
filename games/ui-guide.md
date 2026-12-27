@@ -14,10 +14,11 @@
 | 檔案 | 內容 |
 | --- | --- |
 | `shared/ui/ui.css` | 主題色、背景、按鈕、首頁、頂部列、工具列、暫停、分頁、卡片、進度條、空白狀態、對話框、結算、統計、小螢幕與橫向、減少動態效果 |
-| `shared/ui/ui.js` | `uiIcon()` 圖示、`pips()` 難度星星、`winHead()` 結算主角與徽章、`emptyState()` 空白狀態；只產生 HTML 字串 |
+| `shared/ui/ui.js` | `uiIcon()` 圖示、`pips()` 難度星星、`winHead()` 結算主角與徽章、`emptyState()` 空白狀態、`themeButton()` 首頁主題按鈕 |
 | `shared/ui/img/` | 35 個介面圖示（每個約 3 KB），只有用到的會複製到遊戲 |
 | `scripts/sync-ui.mjs` | 複製到遊戲：`npm run sync:ui -- <目錄>` |
 | `scripts/make-ui-art.mjs` | 設計圖轉成網頁用圖片：`npm run art:ui -- <目錄>` |
+| `tests/hero.browser.mjs` | 以 Chrome 檢查首頁標題、主題按鈕與主圖主角不重疊（11 種畫面大小加瀏海）；`npm run test:update` 會執行，自動涵蓋已採用的遊戲 |
 | `tests/ui.test.mjs` | 檢查複本一致、圖示不缺不多、圖片路徑、600 KB 上限、主題色對比度；自動涵蓋已採用的遊戲 |
 
 常用類別：
@@ -40,7 +41,7 @@
 3. **產生設計圖**：依「素材規格」畫 `hero`、`bg`、`poses` 三張，存到 `games/<目錄>/design/`，執行 `npm run art:ui -- <目錄>`。
 4. **取得套件**：執行 `npm run sync:ui -- <目錄>`，得到 `src/css/ui.css`、`src/js/ui.js` 與 `src/img/ui/`。
 5. **改 `index.html`**：在 `css/style.css` 之前載入 `css/ui.css`；依樣板替換首頁主圖、按鈕圖示、頂部列、暫停畫面；更新兩個 `theme-color`。id 全部保留。
-6. **改 `app.js`**：引入 `ui.js`；`openModal()` 加上 `className` 與選單項目的 `icon`；結算使用 `winHead()`，空白清單使用 `emptyState()`，難度按鈕使用 `pips()`。
+6. **改 `app.js`**：引入 `ui.js`；`openModal()` 加上 `className` 與選單項目的 `icon`；結算使用 `winHead()`，空白清單使用 `emptyState()`，難度按鈕使用 `pips()`；切換主題時呼叫 `themeButton(els.themeBtn, theme)`，不要自己寫按鈕文字。
 7. **重寫 `style.css`**：只留主題色（`--t-*`）、盤面與該遊戲特有的畫面；`ui.css` 已有的規則全部刪除，不要在舊樣式上疊加。
 8. **再執行一次 `npm run sync:ui -- <目錄>`**：圖示依 `img/ui/名稱.webp`、`uiIcon('名稱')` 與 `icon: '名稱'` 的字串收集，名稱不可用變數組成。
 9. **檢查**：依「檢查清單」逐項完成。
@@ -85,6 +86,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 | `bg.webp` | 1024 × 1536 | `bg.webp`，寬 780 | 很淡的場景，只在最下方有積木與草叢，中間留空 |
 | `poses.webp` | 1536 × 1024，洋紅底 `#FF00FF` | `win.webp`、`rest.webp`、`think.webp`，336 × 336 | 同一個角色三格：拿獎盃、睡覺、思考 |
 
+- 首頁把主圖依高度縮放並靠右下，上方保留 56 CSS px 給主題按鈕，標題在左、主角在右。設計圖上方 22% 不得有主角的任何部分（淡淡的雲可以），標題那一側（左邊 40%）也要留空；飛在空中的小物件最容易碰到標題。
 - 三張合計約 70～90 KB；整個套件合計約 140～180 KB，上限 600 KB。
 - 產生 `hero` 與 `poses` 時附上 `design/card-<目錄>.webp`（大廳卡片）當參考圖，材質、光源與主角才會一致。
 - 圖中不得有文字與數字；需要時以 `<svg class="hero-art" viewBox="0 0 1536 1024" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">` 疊上，座標與設計圖相同。
@@ -109,6 +111,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 ## 檢查清單
 
 - [ ] 320、375、768 CSS px 寬與桌面、手機橫向，淺色與深色都截圖看過，沒有水平捲動。
+- [ ] 首頁的標題、副標題、主題按鈕與主圖主角互不重疊、不緊貼（320、375、768 寬與手機橫向），`node --test tests/hero.browser.mjs` 通過。
 - [ ] 375 × 667 與 320 × 568 的盤面格子、題目字級、可見行數不小於舊版。
 - [ ] 實際玩完一局：答對、答錯、提示、復原、暫停、選單、結算；學習遊戲另確認 `games.rewards` 內容。
 - [ ] 說明、統計（有紀錄與沒有紀錄）、空白清單、出題失敗與存檔損毀的提示都看過。
@@ -128,7 +131,8 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 - **圖示沒有複製**：名稱用變數組成，同步工具找不到。每個名稱都要在原始碼完整出現一次。
 - **盤面變小**：厚邊、陰影與 44 CSS px 的按鈕會吃掉高度。成語填字第一次改完，375 × 667 的盤面高度從 314 變成 262 CSS px；後來把線索標籤的觸控區改成透明邊、縮小矮螢幕的間距才恢復。每次調整後重新量。
 - **厚邊被裁掉**：可捲動的容器要留 `padding-bottom` 5 CSS px，上方有徽章時也要留空間。
-- **主圖上的字歪掉**：`img` 用 `object-position: right bottom`，SVG 用 `xMaxYMax slice`，兩者必須一致。
+- **主圖上的字歪掉**：疊字的 SVG 與 `img` 都要用 `.hero-art`，`viewBox` 與設計圖同為 1536 × 1024。
+- **主角碰到標題或主題按鈕**：先檢查設計圖的留白；仍不夠時在 `style.css` 調大 `.hero { --clear: … }`，主角會縮小，不要移動標題或按鈕。
 - **閱讀區套上亮面樣式**：題目與選項用米白底、細框、沒有漸層，做法見自然探險的 `style.css`。
 - **平板橫向題目拉太寬**：`ui.css` 在橫向取消了 `.game` 的寬度上限，沒有使用 `.split` 的遊戲要自己加回來（自然探險為 760 CSS px）。
 - **矮螢幕的規則只看寬度**：375 × 667 與 375 × 812 寬度相同，要用 `max-height` 分開。
@@ -136,7 +140,7 @@ openModal({ title: '完成！', className: 'win', html: `${winHead([`${uiIcon('t
 ## 同時進行時不互相影響
 
 - 每人一個分支、一個 PR，只改 `games/<目錄>/`。採用套件不需要在任何共用清單登記，測試會自動找到。
-- 下列檔案由一位維護者負責，其他人不改：`shared/ui/`、`scripts/sync-ui.mjs`、`scripts/make-ui-art.mjs`、`tests/ui.test.mjs`、`games/ui-guide.md`、`games/spec.md`、根目錄 `package.json`、`README.md`、`AGENTS.md` 與大廳 `src/`。
+- 下列檔案由一位維護者負責，其他人不改：`shared/ui/`、`scripts/sync-ui.mjs`、`scripts/make-ui-art.mjs`、`tests/ui.test.mjs`、`tests/hero.browser.mjs`、`games/ui-guide.md`、`games/spec.md`、根目錄 `package.json`、`README.md`、`AGENTS.md` 與大廳 `src/`。
 - 缺少圖示或共用樣式時，先在自己的 `style.css` 或 `src/img/`（不要放進 `src/img/ui/`）解決，並在 PR 說明；兩款以上需要時，由維護者加進套件，單獨開 PR 並執行 `npm run sync:ui` 更新所有遊戲。
 - 分支期間套件有更新時，先合併 `main`，再執行 `npm run sync:ui`。
 
