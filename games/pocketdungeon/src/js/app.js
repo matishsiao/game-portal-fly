@@ -202,17 +202,26 @@ function itemTitle(item) {
 }
 
 /**
- * 裝備的完整說明 HTML（名稱與屬性）。
+ * 清單中的裝備：可以點開詳情的格子、名稱與屬性。
  * @param {object} item 裝備。
+ * @param {string} peek 點格子時的代碼（shop:序號、bag:裝備 id）。
+ * @param {string} [extra=''] 屬性下方的內容（能力增減、裝備中的標示）。
  * @returns {string} HTML。
  */
-function itemHtml(item) {
-  const extra = item.status ? `<span class="item-stats status-line">附帶：${statusText(item.status)}</span>` : '';
-  // 款式的屬性特色（經典款不顯示）。
-  const v = variantOf(item.type, item.variant);
-  const style = v ? `<span class="item-stats muted">款式特色：${VARIANT_STYLE_NAMES[v.style] || v.style}</span>` : '';
-  const hands = weaponHands(item) ? `（${weaponHands(item) === 2 ? '雙手' : '單手'}）` : '';
-  return `<div class="item-main">${itemTitle(item)}<span class="item-stats">${ITEM_SLOTS[item.slot]}${hands}・${describeStats(item)}</span>${style}${extra}${socketsHtml(item)}</div>`;
+function gearMain(item, peek, extra = '') {
+  return `${gearButton(item, `data-peek="${peek}"`)}<div class="item-main">${itemTitle(item)}<span class="item-stats">${ITEM_SLOTS[item.slot]}・${describeStats(item)}${item.status ? `・${statusText(item.status)}` : ''}</span>${extra}</div>`;
+}
+
+/**
+ * 商店清單的一列裝備。
+ * @param {object} item 裝備。
+ * @param {string} peek 點格子時的代碼。
+ * @param {string} button 右側的按鈕。
+ * @param {string} [extra=''] 屬性下方的內容。
+ * @returns {string} HTML。
+ */
+function gearRow(item, peek, button, extra = '') {
+  return `<div class="shop-row">${gearMain(item, peek, extra)}${button}</div>`;
 }
 
 /**
@@ -560,6 +569,8 @@ function renderVillage() {
   // 重畫後把焦點還給同一個按鈕（鍵盤與螢幕閱讀器操作時才不會跳回頁首）。
   const focus = els.villagePanel.contains(document.activeElement) ? focusKey(document.activeElement) : '';
   els.villagePanel.innerHTML = panels[app.tab](ch);
+  // 倉庫的「個人」自己有兩個視窗，其他分頁整頁是一張羊皮紙。
+  els.villagePanel.className = `village-panel tab-${app.tab}${app.tab === 'bag' && app.bagTab === 'mine' ? '' : ' paper'}`;
   const again = focus && els.villagePanel.querySelector(focus);
   if (again) again.focus({ preventScroll: true });
   // 剛進入區域畫面時，地圖捲到目前進度的關卡。
@@ -737,7 +748,7 @@ function mapLayout(area) {
 
 /**
  * 區域畫面：返回按鈕、區域橫幅，以及這個區域的關卡地圖（羊皮紙底、由上往下的小路、最後是 Boss）。
- * 關卡圖釘：已破關（藍）、目前可挑戰（金色發光）、尚未開放（墓碑）；可能進化的關卡加上火焰標記。
+ * 關卡圖釘：已破關（藍）、目前可挑戰（金色加紅框）、尚未開放（墓碑）；可能進化的關卡加上火焰標記。
  * @param {object} ch 角色。
  * @param {string} area 區域代碼。
  * @returns {string} HTML。
@@ -904,13 +915,13 @@ function shopPanel(ch) {
   const anySold = Array.from({ length: village.progressTicketTier(ch) }, (_, k) => village.ticketShopLeft(ch, k + 1) <= 0).some(Boolean);
   const ticketNote = anySold ? `<p class="ticket-hint"><img class="gi inline" src="img/guild/i-chest.webp" alt=""> 入場卷每天每種限購 ${TICKET.shopDaily} 張，明天再來補貨。${learnTicketHint()}</p>` : '';
   const items = ch.shop.length
-    ? ch.shop.map((e, i) => `<div class="shop-row">${itemHtml(e.item)}${compareHtml(ch, e.item)}<button type="button" class="buy-btn" data-buy-item="${i}">${e.price}G</button></div>`).join('')
+    ? ch.shop.map((e, i) => gearRow(e.item, `shop:${i}`, `<button type="button" class="buy-btn" data-buy-item="${i}" aria-label="購買${esc(e.item.name)}，${e.price}G">${e.price}G</button>`, compareHtml(ch, e.item))).join('')
     : '<p class="muted">今天的裝備都賣完了，下次回村莊時會進新貨。</p>';
   // 賣出：背包中的裝備與技能書。
   const sbooks = Object.keys(ch.skillBooks || {}).filter((id) => ch.skillBooks[id] > 0)
     .map((id) => `<div class="shop-row"><img src="${iconUrl('skillbook')}" alt="" class="icon"><div class="item-main"><span class="item-title"><span class="rarity r${skills.SKILLS[id].rarity || 0}">${RARITIES[skills.SKILLS[id].rarity || 0].name}</span> <b class="item-name r${skills.SKILLS[id].rarity || 0}">技能書「${skills.SKILLS[id].name}」</b> <small class="muted">×${ch.skillBooks[id]}</small></span><span class="item-stats">適合：${skills.suitedName(id, CLASSES)}${skills.learnedBooks(ch).includes(id) ? '・已學會' : ''}</span></div><button type="button" class="sell-btn" data-sell-sbook="${id}">賣 ${village.skillBookPrice(id)}G</button></div>`).join('');
   const sell = ch.bag.length || sbooks
-    ? ch.bag.map((it) => `<div class="shop-row">${itemHtml(it)}<button type="button" class="sell-btn" data-sell="${it.id}">賣 ${sellPrice(it)}G</button></div>`).join('') + sbooks
+    ? ch.bag.map((it) => gearRow(it, `bag:${it.id}`, `<button type="button" class="sell-btn" data-sell="${it.id}" aria-label="賣出${esc(it.name)}，${sellPrice(it)}G">賣 ${sellPrice(it)}G</button>`)).join('') + sbooks
     : '<p class="muted">背包是空的。</p>';
   const books = ch.shopBooks.length
     ? ch.shopBooks.map((slot, i) => `<div class="shop-row"><img src="${iconUrl('book')}" alt="" class="icon"><div class="item-main"><b>${village.bookName(slot)}</b><span class="item-stats">在鐵匠用材料合成一件${ITEM_SLOTS[slot]}・持有 ${(ch.books && ch.books[slot]) || 0} 本</span></div><button type="button" class="buy-btn" data-buy-book="${i}">${CRAFT.bookPrice}G</button></div>`).join('')
@@ -1862,7 +1873,7 @@ function smithPanel(ch) {
     const worn = wornTag(ch, it);
     if (app.smithTab === 'reforge') {
       const c = reforgeCost(it);
-      return `<div class="shop-row smith-row" data-row="${it.id}">${itemHtml(it)}${worn}<div class="smith-btns"><button type="button" class="buy-btn${stoneE < c.stones || ch.gold < c.gold ? ' short' : ''}" data-reforge="${it.id}">重鑄<small>強化石 ${c.stones}・${c.gold}G</small></button></div></div>`;
+      return `<div class="shop-row smith-row" data-row="${it.id}">${gearMain(it, `bag:${it.id}`, worn)}<div class="smith-btns"><button type="button" class="buy-btn${stoneE < c.stones || ch.gold < c.gold ? ' short' : ''}" data-reforge="${it.id}">重鑄<small>強化石 ${c.stones}・${c.gold}G</small></button></div></div>`;
     }
     // 強化：強化石與金幣、成功率；升級：升級石與金幣、升級後的等級（已達角色等級時不能升級）。
     let enh;
@@ -1879,7 +1890,7 @@ function smithPanel(ch) {
       const c = upgradeCost(it);
       up = `<button type="button" class="buy-btn${stoneU < c.stones ? ' short' : ''}" data-upgrade="${it.id}">升級 Lv.${to}<small>升級石 ${c.stones}・${c.gold}G</small></button>`;
     }
-    return `<div class="shop-row smith-row" data-row="${it.id}">${itemHtml(it)}${worn}<div class="smith-btns">${enh}${up}</div></div>`;
+    return `<div class="shop-row smith-row" data-row="${it.id}">${gearMain(it, `bag:${it.id}`, worn)}<div class="smith-btns">${enh}${up}</div></div>`;
   }).join('') : '<p class="muted">還沒有可以強化的裝備。</p>';
   // 強化石與升級石的持有數量。
   const stones = ['enhance', 'upgrade'].map((k) => `<span class="inv-cell stack static" title="${STONES[k].name}"><img src="${iconUrl(`${k}Stone`)}" alt="${STONES[k].name}"><b class="cell-count">${village.stoneCount(ch, k)}</b><small class="cell-name">${STONES[k].name}</small></span>`).join('');
@@ -1921,7 +1932,7 @@ function gemPanel(ch) {
           : `<button type="button" class="gem-cell empty" data-socket="${it.id}" aria-label="空孔，鑲嵌寶石"${owned.length ? '' : ' disabled'}>＋</button>`);
       }
       const slot = EQUIP_SLOTS.find((e) => ch.equipped[e.key] === it);
-      return `<div class="socket-card r${it.rarity}"><span class="inv-cell r${it.rarity} static"><img src="${iconUrl(itemIconName(it))}" alt="">${it.enhance ? `<b class="cell-plus">+${it.enhance}</b>` : ''}</span>
+      return `<div class="socket-card">${gearButton(it, `data-peek="bag:${it.id}"`)}
         <span class="socket-info"><b class="item-name r${it.rarity}">${esc(it.name)}</b><small class="muted">${slot ? `裝備中・${slot.name}` : '背包'}・${socketCount(it)} 孔</small></span>
         <span class="socket-holes">${holes.join('')}</span></div>`;
     }).join('')
@@ -2340,6 +2351,31 @@ async function openBagCell(ch, key) {
 }
 
 /**
+ * 點清單中的裝備格子：商店的裝備可以直接購買；背包與身上的裝備和在倉庫點開一樣。
+ * @param {object} ch 角色。
+ * @param {string} key shop:序號 或 bag:裝備 id。
+ * @returns {Promise<{r: {ok: boolean, message: string}, shared?: boolean} | null>} 結果；關閉時為 null。
+ */
+async function openPeek(ch, key) {
+  const [kind, id] = key.split(':');
+  if (kind === 'bag') {
+    const slot = EQUIP_SLOTS.find((e) => ch.equipped[e.key] && ch.equipped[e.key].id === id);
+    return slot ? openDollSlot(ch, slot.key) : openBagCell(ch, `item:${id}`);
+  }
+  const entry = ch.shop[Number(id)];
+  if (!entry) return null;
+  const it = entry.item;
+  const can = village.canWield(ch, it);
+  const buy = await openModal({
+    title: ITEM_SLOTS[it.slot],
+    html: `${gearVersus(ch, it, !can ? [] : it.slot === 'accessory' ? ['acc1', 'acc2'] : [village.slotFor(ch, it)])}${can ? '' : `<p class="notice-inline">這是${village.weaponOwner(it)}用的武器，${CLASSES[ch.cls].name}不能裝備。</p>`}<p class="muted small">持有 ${ch.gold}G。</p>`,
+    actions: [{ label: '關閉', value: false }, { label: `購買 ${entry.price}G`, value: true, className: 'primary', disabled: ch.gold < entry.price }],
+    className: 'sheet gear',
+  });
+  return buy ? { r: village.buyItem(ch, Number(id)) } : null;
+}
+
+/**
  * 點共用倉庫的格子：顯示裝備內容與「取出」。
  * @param {object} ch 角色。
  * @param {string} id 裝備 id。
@@ -2503,7 +2539,7 @@ function skillPanel(ch) {
   const slots = ch.skills.slots.map((id, n) => {
     if (n >= count) return `<span class="skill-slot locked"><span class="skill-ico"><img class="gi inline" src="img/guild/i-lock.webp" alt=""></span><small>技能 ${n + 1}</small><small class="muted">第 ${n + 1} 個技能</small></span>`;
     const sk = id && skills.SKILLS[id];
-    return `<span class="skill-slot${sk ? '' : ' empty'}"><span class="skill-ico">${sk ? skillIcon(id, sk.kind) : ''}</span><small>技能 ${n + 1}</small><small class="muted">${sk ? sk.short : '未裝備'}</small></span>`;
+    return `<span class="skill-slot${sk ? '' : ' empty'}"><span class="skill-ico">${sk ? skillIcon(id, sk.kind) : '＋'}</span><small>技能 ${n + 1}</small><small class="muted">${sk ? sk.short : '未裝備'}</small></span>`;
   }).join('');
   // 子頁面：主動、被動；各自依可以學的時間排序（先依等級，再依轉職次數）。
   const order = (d) => (d.rebirth ? 1000 + d.rebirth : d.unlock);
@@ -2725,7 +2761,7 @@ function heroPanel(ch) {
   const rb = ch.rebirth || 0;
   // 上方大卡片：角色圖、職稱與轉職星數、名稱、等級、經驗條與戰力。
   const banner = `<div class="hero-banner" data-cls="${ch.cls}">
-      <img src="${heroDataUrl(ch.cls, 7)}" alt="" class="hero-sprite">
+      <div class="doll-hero" aria-hidden="true"><img src="${heroDataUrl(ch.cls, 8)}" alt=""></div>
       <div class="hero-meta">
         <span class="hero-title">${village.classTitle(ch)}${rb ? ` <i class="stars">${'★'.repeat(rb)}</i>` : ''}</span>
         <b class="hero-name">${esc(ch.name)}</b>
@@ -2792,7 +2828,7 @@ function showStat(ch, k) {
 }
 
 /**
- * 轉職按鈕：可以轉職時發光；不能轉職時變暗，點了顯示說明。
+ * 轉職按鈕：可以轉職時是酒紅色的主要按鈕；不能轉職時是木牌，點了顯示說明。
  * @param {object} ch 角色。
  * @returns {string} HTML。
  */
@@ -2869,6 +2905,14 @@ async function onVillageClick(e) {
   }
   if (d.bagTab) {
     app.bagTab = d.bagTab;
+    renderVillage();
+    return;
+  }
+  if (d.peek) {
+    const out = await openPeek(ch, d.peek);
+    if (!out) return;
+    villageMessage(out.r.message, !out.r.ok);
+    if (out.r.ok) await (out.shared ? store.saveShared(ch, app.shared) : store.saveProgress(ch));
     renderVillage();
     return;
   }
@@ -3186,13 +3230,14 @@ async function openReforge(ch, id) {
     const again = village.stoneCount(ch, 'enhance') >= c.stones && ch.gold >= c.gold;
     const act = await openModal({
       title: '重鑄結果',
-      html: `<h3>原本</h3>${itemHtml(r.item)}<h3>重鑄後</h3>${itemHtml(r.next)}<p class="muted small">持有強化石 ${village.stoneCount(ch, 'enhance')} 顆、${ch.gold}G。</p>`,
+      html: `<div class="gear-vs">${gearCard(r.item, '原本')}${gearCard(r.next, '重鑄後')}</div><p class="muted small">持有強化石 ${village.stoneCount(ch, 'enhance')} 顆、${ch.gold}G。</p>`,
       actions: [
         { label: '保留原本', value: 'keep' },
         ...(again ? [{ label: `再重鑄（${c.gold}G）`, value: 'again' }] : []),
         { label: '換成新的', value: 'use', className: 'primary' },
       ],
       dismissValue: 'keep',
+      className: 'sheet gear',
     });
     if (act === 'use') return village.applyReforge(ch, r.next);
     if (act !== 'again') return { ok: true, message: `保留原本的${r.item.name}` };
@@ -3216,7 +3261,7 @@ async function openCraft(ch, slot) {
     const own = (ch.mats && ch.mats[c.mat]) || 0;
     const ok = own >= c.n && ch.gold >= c.gold;
     return {
-      label: `<img src="${iconUrl(m.key)}" alt=""><span class="rarity r${t}">${RARITIES[t].name}</span><small class="gem-label">${m.name} ${own}／${c.n}<br>${c.gold}G</small>`,
+      label: `<img src="${iconUrl(m.key)}" alt=""><span class="rarity r${t}">${RARITIES[t].name}</span><small class="gem-label">${m.name}<br>${own}／${c.n}<br>${c.gold}G</small>`,
       value: t, className: `inv-cell craft-tier r${t}`, disabled: !ok,
     };
   });
@@ -3237,7 +3282,7 @@ async function openCraft(ch, slot) {
     if (!type) return null;
   }
   const r = village.craftItem(ch, slot, Number(tier), Math.random, type);
-  if (r.ok) await openModal({ title: '合成成功！', html: `<div class="shop-row">${itemHtml(r.item)}${compareHtml(ch, r.item)}</div><p class="muted small">已放進背包。</p>`, actions: [{ label: '好', value: null, className: 'primary' }] });
+  if (r.ok) await openModal({ title: '合成成功！', html: `${gearVersus(ch, r.item, r.item.slot === 'accessory' ? ['acc1', 'acc2'] : [village.slotFor(ch, r.item)])}<p class="muted small">已放進背包。</p>`, actions: [{ label: '好', value: null, className: 'primary' }], className: 'sheet gear' });
   return r;
 }
 

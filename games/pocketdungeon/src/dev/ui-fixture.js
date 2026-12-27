@@ -5,7 +5,10 @@ import { makeItem, seededRng } from '../js/pd/rules.js';
 import { AREA_KEYS, CRAFT, MATERIALS } from '../js/pd/data.js';
 import { SKILLS } from '../js/pd/skills.js';
 import { World } from '../js/pd/world.js';
+import { newShared } from '../js/pd/village.js';
 import { TIPS } from '../js/pd/tips.js';
+import { CODEX_TYPES, newCodex } from '../js/pd/codex.js';
+import { CODEX_PAGES } from '../js/pd/codexData.js';
 
 /** 固定種子，新舊版的資料才會相同。 */
 const rng = seededRng(20261227);
@@ -67,12 +70,14 @@ function warrior() {
   ch.shards = { [by(0)[0]]: 2, [by(1)[0]]: 4, [by(2)[0]]: 10, [by(3)[0]]: 6 };
   ch.skillBooks = { [by(1)[1]]: 1, [by(3)[1]]: 1 };
   ch.tickets = { 1: 24, 2: 8, 3: 5 };
+  ch.clears = Object.fromEntries(AREA_KEYS.slice(0, 7).flatMap((a, i) => [1, 2, 3, 4, 5].filter((d) => i < 6 || d < 3).map((d) => [`${a}-${d}`, 1 + ((i * 3 + d) % 7)])));
+  Object.assign(ch.stats, { runs: 42, kills: 1893, playMs: 15480000, maxHit: 1320, legends: 11, deaths: 6 });
   ch.gems = { 'atk-1': 8, 'atk-3': 1, 'hp-2': 2, 'shield-1': 1 };
   return ch;
 }
 
 /**
- * 依測試狀態改動主要角色：empty 沒有裝備與道具、full 每格都是傳說長名稱且背包 60 件以上。
+ * 依測試狀態改動主要角色：empty 沒有裝備與道具、rebirth 可以轉職且有技能點、full 每格都是傳說長名稱且背包 60 件以上。
  * @param {object} ch 角色。
  * @param {string} state 狀態。
  */
@@ -80,6 +85,13 @@ function applyState(ch, state) {
   if (state === 'empty') {
     ch.equipped = Object.fromEntries(Object.keys(ch.equipped).map((k) => [k, null]));
     Object.assign(ch, { bag: [], mats: {}, books: {}, gifts: {}, shards: {}, skillBooks: {}, gems: {}, tickets: {}, potions: 0, cures: 0, scroll: 0, bagExpand: 0, gold: 0 });
+  }
+  // 可以轉職，有技能點與技能書技能，沒有裝上技能。
+  if (state === 'rebirth') {
+    const books = Object.keys(SKILLS).filter((id) => SKILLS[id].rarity !== undefined);
+    Object.assign(ch, { level: 40, potions: 3, cures: 1, tickets: { 5: 2 } });
+    ch.skills.learned = [books[0], books[5], books[9]];
+    for (const id of ch.skills.learned) ch.skills.lv[id] = 1;
   }
   if (state === 'full') {
     const all = [['weapon', '劍'], ['offhand'], ['helmet'], ['armor'], ['boots'], ['accessory'], ['weapon', '斧']];
@@ -104,6 +116,9 @@ export async function seed({ run, state, tips, theme }) {
   if (state === 'new') return;
   if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', 'elem', 'read', 'break']));
   localStorage.setItem('games.rewards', JSON.stringify([['idiom', '中等 第一次過關', 2], ['science', '困難 第一次全對', 4], ['olympiad', '簡單 第一次過關', 1]].map(([game, label, tier], i) => ({ id: `${game}:demo${i}:clear`, game, type: 'clear', tier, label, at: 1798300000000 }))));
+  // 研究冊：各種印章數都有，並留一題還沒回答。
+  const ask = CODEX_TYPES[1];
+  await store.saveCodex({ ...newCodex(), kills: Object.fromEntries(CODEX_TYPES.slice(0, 9).map((t, i) => [t, i < 5 ? 40 - i : 6])), read: CODEX_TYPES.slice(0, 4), done: [CODEX_TYPES[0], CODEX_TYPES[2]], quiz: { type: ask, q: 0, order: CODEX_PAGES[ask].asks[0].options.map((_, k) => k), later: true } });
   const main = warrior();
   applyState(main, state);
   const others = [
@@ -117,6 +132,11 @@ export async function seed({ run, state, tips, theme }) {
     const world = new World(main, { area: AREA_KEYS[6], depth: 3, seed: 77, floor: 3, potions: 6, scroll: 1, cures: 3 }, rng);
     world.elapsed = 437;
     saved = { charId: 'warrior', snap: world.snapshot() };
+  }
+  if (state === 'shared') {
+    const shared = { ...newShared(), gold: 3200, items: main.bag.splice(6, 4) };
+    shared.stacks.mats = { ...main.mats };
+    await store.saveShared(main, shared);
   }
   await store.saveProgress(main, saved);
 }
