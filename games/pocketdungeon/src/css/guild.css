@@ -1472,6 +1472,10 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   display: block;
 }
 
+.gear-note {
+  display: block;
+}
+
 .modal-body .gear-tip.tip-up {
   border-left-color: var(--good);
 }

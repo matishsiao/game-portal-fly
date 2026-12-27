@@ -176,6 +176,36 @@ test('目前的裝備因為鑲了寶石才比較好時，提醒寶石可以移�
   assert.deepEqual(bulkTargets(ch, 1), []);
 });
 
+test('建議換上或差不多的裝備會讓金幣或經驗加成變少時，說明寫出實際差異；推薦結果不受影響', () => {
+  const ch = hero('warrior', 20);
+  /** 說明。 */
+  const why = (it, slot) => gearReason(ch, it, slot, gearAdvisor(ch)(it, slot));
+  Object.assign(ch.equipped, {
+    boots: gear('草鞋', 'boots', '鞋子', { def: 5, spd: 5, goldPct: 13 }),
+    acc1: gear('幸運戒', 'accessory', '飾品', { goldPct: 20, xpPct: 10 }),
+    acc2: gear('智慧戒', 'accessory', '飾品', { atkPct: 4, xpPct: 8 }),
+  });
+  const up = why(gear('好鞋', 'boots', '鞋子', { def: 20, spd: 15 }), 'boots');
+  assert.deepEqual([up.tone, up.note], ['up', '金幣加成會少 13%。']);
+  const same = why(gear('舊鞋', 'boots', '鞋子', { def: 5, spd: 5, goldPct: 6 }), 'boots');
+  assert.deepEqual([same.tone, same.text, same.note], ['same', '強弱幾乎沒有差別。', '金幣加成會少 7%。']);
+  // 強化過的加成以實際數值計算；飾品兩格各自說明。
+  ch.equipped.acc1.enhance = 5;
+  const ring = gear('力量戒', 'accessory', '飾品', { atkPct: 15, xpPct: 3 });
+  assert.equal(why(ring, 'acc1').note, '金幣加成會少 24%，經驗加成會少 9%。');
+  assert.equal(why(ring, 'acc2').note, '經驗加成會少 5%。');
+  // 變多、沒變，或目前的比較好時不提醒。
+  assert.equal(why(gear('金鞋', 'boots', '鞋子', { def: 20, spd: 15, goldPct: 13 }), 'boots').note, '');
+  assert.deepEqual([why(gear('破鞋', 'boots', '鞋子', { def: 1 }), 'boots')].map((w) => [w.tone, w.note]), [['down', '']]);
+  // 金幣與經驗不影響推薦。
+  const gain = gearAdvisor(ch)(ring, 'acc1').gain;
+  ch.equipped.acc1.stats = {};
+  assert.equal(gearAdvisor(ch)(ring, 'acc1').gain, gain);
+  // 換成雙手武器會卸下副手，副手上的加成也算進去。
+  Object.assign(ch.equipped, { weapon: gear('短劍', 'weapon', '劍', { atk: 5 }), offhand: gear('賢者盾', 'offhand', '盾牌', { def: 1, xpPct: 12 }) });
+  assert.equal(why(gear('巨斧', 'weapon', '斧', { atk: 99 }), 'weapon').note, '經驗加成會少 12%。');
+});
+
 test('能力以遊戲的公式計算：推薦的變強來自實際換上後的屬性', () => {
   const ch = hero('warrior', 40, 1);
   const armor = makeItem({ slot: 'armor', level: 40, rarity: 3 }, () => 0.5);

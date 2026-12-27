@@ -219,14 +219,42 @@ function bonusOf(item, key) {
 const spaced = (text) => text.replace(/([\u4e00-\u9fff])(?=HP)/g, '$1 ');
 
 /**
- * 說明為什麼推薦（或不推薦），用孩子看得懂的短句。
+ * 換上這件後金幣或經驗加成會變少時的提醒，例如「金幣加成會少 13%。」。這兩項不影響強弱，所以不算進推薦，另外說明。
+ * @param {object} ch 角色。
+ * @param {object} item 裝備。
+ * @param {string} slot 欄位代碼。
+ * @returns {string} 提醒；沒有變少時為空字串。
+ */
+function bonusLoss(ch, item, slot) {
+  const [now, next] = [ch.equipped, wearing(ch.equipped, item, slot)].map((eq) => gearProfile(ch, eq).stats);
+  const less = [['goldPct', '金幣'], ['xpPct', '經驗']].filter(([k]) => next[k] < now[k]).map(([k, name]) => `${name}加成會少 ${now[k] - next[k]}%`);
+  return less.length ? `${less.join('，')}。` : '';
+}
+
+/**
+ * 說明為什麼推薦（或不推薦），用孩子看得懂的短句；建議換上或差不多時，附上金幣與經驗加成變少的提醒。
+ * @param {object} ch 角色。
+ * @param {object} item 裝備。
+ * @param {string} slot 欄位代碼。
+ * @param {{gain: number, better: boolean, block: string, shield: object | null, mate: object | null}} advice gearAdvisor 對這一欄的結果。
+ * @returns {{tone: 'up' | 'same' | 'down', title: string, text: string, note: string}} 結論、理由與提醒（沒有時為空字串）。
+ */
+export function gearReason(ch, item, slot, advice) {
+  const why = explain(ch, item, slot, advice);
+  const note = advice.block || why.tone === 'down' ? '' : bonusLoss(ch, item, slot);
+  // 「換了幾乎沒有差別」只說強弱，和加成變少的提醒放在一起時要說清楚。
+  return { ...why, text: note ? why.text.replace('換了幾乎沒有差別', '強弱幾乎沒有差別') : why.text, note };
+}
+
+/**
+ * 換裝的結論與理由（不含金幣與經驗的提醒）。
  * @param {object} ch 角色。
  * @param {object} item 裝備。
  * @param {string} slot 欄位代碼。
  * @param {{gain: number, better: boolean, block: string, shield: object | null, mate: object | null}} advice gearAdvisor 對這一欄的結果。
  * @returns {{tone: 'up' | 'same' | 'down', title: string, text: string}} 結論與理由。
  */
-export function gearReason(ch, item, slot, advice) {
+function explain(ch, item, slot, advice) {
   if (advice.block === 'hands') return { tone: 'same', title: '現在不能拿', text: '要先換成單手武器，才能拿盾牌。' };
   if (advice.block) return { tone: 'same', title: '不能裝備', text: '這是別的職業用的武器。' };
   const old = ch.equipped[slot];

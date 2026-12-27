@@ -2478,7 +2478,7 @@ function gearCard(it, tag, extra = '') {
 function diffHtml(ch, it, key) {
   const advice = gearAdvisor(ch)(it, key);
   const why = gearReason(ch, it, key, advice);
-  const tip = `<p class="gear-tip tip-${why.tone}"><b>${why.tone === 'up' ? '▲ ' : ''}${why.title}</b>${why.text ? `<span>${esc(why.text)}</span>` : ''}</p>`;
+  const tip = `<p class="gear-tip tip-${why.tone}"><b>${why.tone === 'up' ? '▲ ' : ''}${why.title}</b>${why.text ? `<span>${esc(why.text)}</span>` : ''}${why.note ? `<span class="gear-note">${esc(why.note)}</span>` : ''}</p>`;
   // 拿著雙手武器時不能拿副手，不列出不會發生的變化。
   if (advice.block) return tip;
   const rows = statChange(ch, it, key).map(([name, from, to]) => {
