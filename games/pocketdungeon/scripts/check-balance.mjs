@@ -305,7 +305,7 @@ if (wants('altar-1') || wants('altar-2')) {
    * @param {number} runs 每個職業的場數。
    * @returns {object[]} 工作。
    */
-  const jobs = (n, area, skill, runs) => ALL.map((cls) => ({ kind: 'boss', n, blessings: sets[n], cls, area, depth: 1, skill, runs, quiz: skill === STAND ? 1 : 0, from: 100 }));
+  const jobs = (n, area, skill, runs) => ALL.map((cls) => ({ kind: 'boss', set: n, blessings: sets[n], cls, area, depth: 1, skill, runs, quiz: skill === STAND ? 1 : 0, from: 100 }));
   // 分成兩半時各跑一半的組合；「沒有祝福」是比較的基準，兩邊都要。
   const half = PART === 'altar-1' ? 0 : PART === 'altar-2' ? 1 : -1;
   const mine = [...sets.keys()].filter((n) => n === 0 || half < 0 || n % 2 === half);
@@ -323,7 +323,7 @@ if (wants('altar-1') || wants('altar-2')) {
    * @param {string[]} areas 區域。
    * @returns {object[]} 結果。
    */
-  const rows = (n, skill, areas) => list.filter((r) => r.n === n && r.skill === skill && areas.includes(r.area));
+  const rows = (n, skill, areas) => list.filter((r) => r.set === n && r.skill === skill && areas.includes(r.area));
   const late = AREA_KEYS.slice(4);
   for (const n of mine) {
     const set = sets[n];

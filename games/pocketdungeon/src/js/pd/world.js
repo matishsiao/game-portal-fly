@@ -11,9 +11,10 @@ import {
   characterStats, speedProfile, damage, defenceBase, dungeonLevel, monsterStats, killReward, rollRarity, rarityWeights, makeItem, gainXp, sellPrice, rollGem, gemName, pick,
 } from './rules.js';
 import { equippedSkills, passiveBonus, bookSkillIds, SKILLS } from './skills.js';
-import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp } from './break.js';
+import { newBreak, restoreBreak, packBreak, readWarning, judgeWarning, stepBreak, breakHp, drainHp, resetBreak } from './break.js';
 import { countKill, studyDamage } from './codex.js';
 import { newAltar, restoreAltar, packAltar, enterFloor, absorbDamage, dodgeCooldown, hasBlessing, nectarBonus } from './altar.js';
+import { newBooks, packBooks, restoreBooks } from './books.js';
 import { newElements, resetElements, stepElements, packElements, restoreElements, aimDevice, strikeDevices, shootDevices, holdsMonsters } from './elements.js';
 import { bagLimit, bagUsed, addBook, bookName, addSkillBook, addMaterial, skillBookPrice, addStones } from './village.js';
 
@@ -97,6 +98,8 @@ export class World {
     this.brk = run.brk === false ? null : newBreak();
     /** 求知祭壇的進度與這趟的祝福（見 altar.js）。 */
     this.altar = newAltar();
+    /** 樓層書本的進度（見 books.js）。 */
+    this.books = newBooks();
     /** 元素機關房的進度（見 elements.js）；null 表示關閉。 */
     this.elem = run.elem === false ? null : newElements();
     /** 怪物研究冊（所有角色共用，會被修改）；null 表示不計。 */
@@ -259,6 +262,7 @@ export class World {
     e.aggro = true;
     e.stun = 1.5;
     e.cd = 1;
+    resetBreak(this);
     this.effect('poof', m.x, m.y, { r: m.r * 1.6, color: '#ff9a3a' });
     this.effect('levelup', m.x, m.y - m.r, { text: '進化！' });
     this.events.push({ type: 'boss-evolved', name: e.name });
@@ -512,13 +516,13 @@ export class World {
   // ---------- 主迴圈 ----------
 
   /**
-   * 推進一個時間步（等待破綻的題目作答、祭壇的書還開著、或等待機關房的預測時不推進）。
+   * 推進一個時間步（等待破綻的題目作答、祭壇或樓層的書還開著、或等待機關房的預測時不推進）。
    * @param {number} dt 秒（固定時間步 1/60）。
    * @param {{mx: number, my: number, attack: boolean, dodge: boolean, potion: boolean, cure?: boolean, skill1?: boolean, skill2?: boolean, skill3?: boolean, skill4?: boolean, gem1?: boolean, gem2?: boolean}} input 輸入：移動向量（長度 ≤ 1）、攻擊按住、閃避、藥水、淨化藥水、技能與主動寶石按下。
    */
   update(dt, input) {
     // 等待作答時整個世界停住，直到 answerBreak() 收到結果。
-    if ((this.brk && this.brk.asking) || this.altar.open >= 0 || (this.elem && this.elem.ask)) return;
+    if ((this.brk && this.brk.asking) || this.altar.open >= 0 || this.books.open || (this.elem && this.elem.ask)) return;
     this.time += dt;
     this.elapsed += dt;
     this.updateFlow();
@@ -1302,7 +1306,7 @@ export class World {
       this.effect('text', m.x, m.y - m.r - 1, { text: '反擊！', color: '#ffb02e' });
     }
     dmg = studyDamage(this, m, dmg);
-    m.hp -= dmg;
+    drainHp(this, m, dmg);
     m.hurt = 0.15;
     m.aggro = true;
     this.loot.maxHit = Math.max(this.loot.maxHit, dmg);
@@ -1724,7 +1728,7 @@ export class World {
       // 中毒：可以被毒死（擊倒獎勵照常給）。睡眠：完全停止，被打 3 次醒來。
       const dmg = this.poisonStep(m, dt);
       if (dmg > 0) {
-        m.hp -= dmg;
+        drainHp(this, m, dmg);
         this.effect('text', m.x, m.y - m.r - 0.2, { text: String(dmg), color: STATUS.poison.color });
         if (m.hp <= 0) {
           this.killMonster(m);
@@ -2313,7 +2317,7 @@ export class World {
       area: this.area, depth: this.depth, seed: this.seed, floor: this.floorIndex, elapsed: this.elapsed, time: this.time,
       loot: { ...this.loot, items: this.loot.items.map((i) => i.id) },
       player: { x: p.x, y: p.y, hp: p.hp, potions: p.potions, scroll: p.scroll, cures: p.cures, facing: p.facing },
-      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this), elem: packElements(this), found: this.found,
+      meal: this.meal, evo: this.evo, brk: this.brk && packBreak(this), altar: packAltar(this), books: packBooks(this), elem: packElements(this), found: this.found,
       monsters: this.monsters.map((m) => ({ type: m.type, x: m.x, y: m.y, hp: m.hp, maxHp: m.maxHp, boss: m.boss, elite: m.elite, small: m.small, abyss: m.abyss, evolved: !!m.evolved, split: m.split, phase2: m.phase2, summoned: m.summoned, heals: m.heals || 0, awake: !!m.awake, affix: m.affix, enraged: !!m.enraged, stun: !m.boss && m.stun > 0 ? m.stun : 0 })),
       pickups: this.pickups.map((it) => ({ ...it })),
       chests: this.chests.map((c) => ({ ...c })),
@@ -2344,6 +2348,8 @@ export class World {
     restoreBreak(w, snap.brk);
     // 求知祭壇：舊存檔沒有這個欄位，視為還沒用過，沒有祝福。
     restoreAltar(w, snap.altar);
+    // 樓層的書：舊存檔沒有這個欄位，視為還沒讀過（書的位置由種子決定，不影響原有的怪物與寶箱）。
+    restoreBooks(w, snap.books);
     // 元素機關房：舊存檔停留的這一層不放（地圖已經產生過），怪物與寶箱沿用存檔。
     restoreElements(w, snap.elem);
     // 研究冊的新發現：舊存檔沒有這個欄位。

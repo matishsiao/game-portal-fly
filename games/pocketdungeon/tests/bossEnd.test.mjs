@@ -5,7 +5,7 @@ import { World } from '../src/js/pd/world.js';
 import { seededRng } from '../src/js/pd/rules.js';
 import { settleRun } from '../src/js/pd/village.js';
 import { newCharacter, saveProgress, loadAll } from '../src/js/storage.js';
-import { AREA_KEYS, EVOLVE, FLOORS, STATUS } from '../src/js/pd/data.js';
+import { AREA_KEYS, BREAK, EVOLVE, FLOORS, STATUS } from '../src/js/pd/data.js';
 
 const DT = 1 / 60;
 const IDLE = { mx: 0, my: 0, attack: false, dodge: false, potion: false };
@@ -25,6 +25,15 @@ function bossRoom({ area = 'grass', evo = false, clears = 0, seed = 1 } = {}) {
   w.player.y = w.floor.portal.y;
   w.player.hp = 1;
   return w;
+}
+
+/**
+ * 打倒 Boss：先當作三條血的破綻題都答過了，傷害才不會停在這條血的底部（破綻的規則見 break.test.mjs）。
+ * @param {World} w 探險。
+ */
+function slay(w) {
+  w.brk.count = BREAK.bars;
+  w.hitMonster(w.boss(), 1e8);
 }
 
 /**
@@ -82,7 +91,7 @@ test('每一區：中毒剩 1 HP 時打倒 Boss，中毒解除，之後不會倒
   for (const area of AREA_KEYS) {
     const w = poisoned(bossRoom({ area }));
     w.boss().hp = 1;
-    w.hitMonster(w.boss(), 1e6);
+    slay(w);
     assert.equal(w.player.status.poison, 0, area);
     assert.equal(w.player.poisonLeft, 0, area);
     assert.equal(cured(w), 1, area);
@@ -94,7 +103,7 @@ test('每一區：中毒剩 1 HP 時打倒 Boss，中毒解除，之後不會倒
 test('沒有中毒：不顯示「解毒」；睡眠與暈眩不會扣血，不受影響', () => {
   const w = bossRoom();
   w.applyStatus(w.player, 'stun');
-  w.hitMonster(w.boss(), 1e6);
+  slay(w);
   assert.equal(cured(w), 0);
   assert.ok(w.player.status.stun > 0);
 });
@@ -121,18 +130,18 @@ test('進化 Boss：原本的 Boss 復活時中毒照舊，打倒進化 Boss 後
   // 找出會復活的亂數種子。
   for (let seed = 1; !w || !w.boss(); seed++) {
     w = poisoned(bossRoom({ clears: EVOLVE.clears, seed }));
-    w.hitMonster(w.boss(), 1e6);
+    slay(w);
   }
   assert.ok(w.boss().evolved && !w.bossDefeated);
   assert.ok(w.player.poisonLeft > 0);
   assert.equal(cured(w), 0);
-  w.hitMonster(w.boss(), 1e7);
+  slay(w);
   assert.ok(w.bossDefeated && w.evolvedDefeated);
   assert.equal(w.player.poisonLeft, 0);
   run(w, STATUS.poison.dur + 1);
   assert.equal(count(w, 'dead'), 0);
   const evo = poisoned(bossRoom({ evo: true }));
-  evo.hitMonster(evo.boss(), 1e7);
+  slay(evo);
   run(evo, STATUS.poison.dur + 1);
   leaves(evo);
 });
@@ -153,7 +162,7 @@ function surround(w) {
 test('Boss 倒下後：預警、投射物、熔岩、火焰與召喚的怪物都清除，不再造成傷害', () => {
   const w = poisoned(bossRoom());
   surround(w);
-  w.hitMonster(w.boss(), 1e6);
+  slay(w);
   assert.deepEqual([w.telegraphs.length, w.projectiles.length, w.hazards.length, w.monsters.length], [0, 0, 0, 0]);
   run(w, 6);
   assert.equal(count(w, 'hurt'), 0);
@@ -166,6 +175,7 @@ test('Boss 先倒下的同一個時間步：還在判定中的投射物與召喚
   const b = shot.boss();
   b.hp = 1;
   b.stun = 9;
+  shot.brk.count = BREAK.bars;
   const { x, y } = shot.player;
   shot.projectiles.push({ team: 'p', x: b.x, y: b.y, vx: 0, vy: 0, r: 0.2, life: 1, mult: 1, hit: new Set() });
   shot.projectiles.push({ team: 'e', kind: 'fire', x, y, vx: 0, vy: 0, speed: 0, r: 0.2, life: 5, dmg: 999 });
@@ -175,6 +185,7 @@ test('Boss 先倒下的同一個時間步：還在判定中的投射物與召喚
   // Boss 被毒死，召喚的史萊姆正貼著玩家，也中了毒。
   const venom = bossRoom();
   const boss = venom.boss();
+  venom.brk.count = BREAK.bars;
   const s = venom.spawnMonster('slime', venom.player.x, venom.player.y);
   s.aggro = true;
   for (const m of [boss, s]) {
@@ -193,6 +204,7 @@ test('玩家先倒下的同一個時間步：維持倒下，不解毒、不撿�
   const b = w.boss();
   b.hp = 1;
   b.stun = 9;
+  w.brk.count = BREAK.bars;
   w.player.poisonTick = 0;
   w.projectiles.push({ team: 'p', x: b.x, y: b.y, vx: 0, vy: 0, r: 0.2, life: 1, mult: 1, hit: new Set() });
   w.update(DT, IDLE);
@@ -212,7 +224,7 @@ test('存檔重開與舊存檔：Boss 倒下、剩 1 HP 時存檔，讀取後不
   for (const evo of [false, true]) {
     for (const old of [false, true]) {
       const w = poisoned(bossRoom({ evo }));
-      w.hitMonster(w.boss(), 1e7);
+      slay(w);
       // 更新前：Boss 倒下後身上仍有中毒，場上還有召喚怪物死亡時留下的攻擊。
       if (old) {
         w.player.poisonLeft = 10;
@@ -235,7 +247,7 @@ test('Boss 還沒倒下時存檔重開：之後中毒再打倒 Boss，一樣會�
   const w = bossRoom();
   const back = World.restore(w.ch, JSON.parse(JSON.stringify(w.snapshot())), seededRng(3));
   poisoned(back);
-  back.hitMonster(back.boss(), 1e6);
+  slay(back);
   run(back, STATUS.poison.dur + 1);
   leaves(back);
 });

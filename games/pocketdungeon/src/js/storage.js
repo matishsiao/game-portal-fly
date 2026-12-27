@@ -25,10 +25,14 @@ const KEYS = {
   settings: 'pocketdungeon.settings',
   tips: 'pocketdungeon.tips',
   altar: 'pocketdungeon.altar',
+  books: 'pocketdungeon.books',
 };
 
 /** 記住最近幾題祭壇題目。 */
 const ALTAR_RECENT = 20;
+
+/** 最多記住幾本讀過的書。 */
+const BOOKS_KEPT = 300;
 
 /** IndexedDB 無法使用時的記憶體備援：{characters: Map, run: Map, meta: Map}。 */
 const memoryDb = { characters: new Map(), run: new Map(), meta: new Map() };
@@ -696,6 +700,23 @@ export function loadAltarRecent() {
  */
 export function addAltarRecent(key) {
   writeJson(KEYS.altar, [...loadAltarRecent().filter((k) => k !== key), key].slice(-ALTAR_RECENT));
+}
+
+/**
+ * 讀取讀過的樓層書本（所有角色共用）。
+ * @returns {string[]} 書的 id，最久以前讀的在前。
+ */
+export function loadBooksRead() {
+  const data = readJson(KEYS.books);
+  return Array.isArray(data) ? data.filter((k) => typeof k === 'string') : [];
+}
+
+/**
+ * 記下翻開過的書（移到最後面，表示最近讀過）。
+ * @param {string} id 書的 id。
+ */
+export function addBookRead(id) {
+  writeJson(KEYS.books, [...loadBooksRead().filter((k) => k !== id), id].slice(-BOOKS_KEPT));
 }
 
 /**

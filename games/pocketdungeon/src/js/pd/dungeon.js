@@ -3,7 +3,7 @@
 //
 // 地圖格子代碼：0 牆、1 地板、2 下樓樓梯、3 地刺陷阱。
 
-import { AREAS, FLOORS, ALTAR, ELEMENTS, FLOATING } from './data.js';
+import { AREAS, FLOORS, ALTAR, BOOK, ELEMENTS, FLOATING } from './data.js';
 import { seededRng, pick } from './rules.js';
 
 export const WALL = 0;
@@ -135,6 +135,7 @@ function bossFloor({ area }, rng) {
     boss: { type: boss, x: 10.5, y: 6.5 },
     portal: { x: 10.5, y: 8.5 },
     altar: null,
+    book: null,
     elem: null,
   };
 }
@@ -172,6 +173,42 @@ function altarSpot(f, used, dist, rng) {
     if (best) return { x: best.x, y: best.y };
   }
   return null;
+}
+
+/**
+ * 找樓層書本的位置：靠牆，離起點到樓梯的路線 BOOK.near～BOOK.far 格（不擋路，走過去時看得到），不和祭壇、怪物、寶箱、機關房重疊。
+ * 找不到完全符合的位置時放寬距離，但不會佔用其他東西的格子。
+ * @param {object} f 樓層（所有東西都已放好）。
+ * @param {Int32Array | Int16Array} dist 起點到各格的步數。
+ * @param {() => number} rng 亂數函式。
+ * @returns {{x: number, y: number} | null} 位置；沒有任何空格時為 null。
+ */
+function bookSpot(f, dist, rng) {
+  const path = [];
+  for (let i = Math.floor(f.stairs.y) * W + Math.floor(f.stairs.x); dist[i] > 0;) {
+    path.push(i);
+    i = [i - 1, i + 1, i - W, i + W].find((j) => dist[j] === dist[i] - 1);
+  }
+  const taken = new Set([...f.monsters, ...f.chests].map((o) => Math.floor(o.y) * W + Math.floor(o.x)));
+  const room = f.elem && f.elem.room;
+  let best = null;
+  for (const r of f.rooms) {
+    if (room && r.x === room.x && r.y === room.y) continue;
+    for (let j = r.y; j < r.y + r.h; j++) {
+      for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
+        const i = j * W + x;
+        if (![i, i - 1, i + 1].every((k) => f.tiles[k] === FLOOR) || taken.has(i) || !(dist[i] > 0)) continue;
+        if (Math.abs(x + 0.5 - f.start.x) <= 3.5 && Math.abs(j + 0.5 - f.start.y) <= 3.5) continue;
+        const gap = f.altar ? Math.hypot(f.altar.x - x - 0.5, f.altar.y - j - 0.5) : 99;
+        if (gap < 2) continue;
+        const away = path.reduce((m, k) => Math.min(m, Math.abs((k % W) - x) + Math.abs(Math.floor(k / W) - j)), 99);
+        // 依重要性計分：離路線的距離、靠上方的牆、離祭壇夠遠；同分時隨機。
+        const score = (away >= BOOK.near && away <= BOOK.far ? 8 : away > BOOK.far ? 4 : 0) + (gap >= BOOK.apart ? 4 : 0) + (j === r.y && !walkable(f.tiles[i - W]) ? 2 : 0) + rng();
+        if (!best || score > best.score) best = { x: x + 0.5, y: j + 0.5, score };
+      }
+    }
+  }
+  return best && { x: best.x, y: best.y };
 }
 
 /**
@@ -249,7 +286,7 @@ function placeElements(f, rng) {
  * 產生一個樓層。
  * @param {{seed: number, area: string, depth: number, floor: number, elements?: boolean}} params 種子、區域、深度、樓層（0 起算，等於 FLOORS 時為 Boss 層）、是否放元素機關房（false 時怪物與寶箱維持原本的位置，只給平衡檢查與測試）。
  * @returns {{w: number, h: number, tiles: Uint8Array, rooms: object[], start: {x: number, y: number}, stairs: {x: number, y: number} | null,
- *   monsters: {type: string, x: number, y: number, elite: boolean}[], chests: {x: number, y: number}[], boss: object | null, portal: object | null, altar: {x: number, y: number} | null, elem: object | null}} 樓層資料（altar 為求知祭壇，只有部分樓層有；elem 為元素機關房，見 placeElements）。
+ *   monsters: {type: string, x: number, y: number, elite: boolean}[], chests: {x: number, y: number}[], boss: object | null, portal: object | null, altar: {x: number, y: number} | null, elem: object | null, book: {x: number, y: number} | null}} 樓層資料（altar 為求知祭壇，只有部分樓層有；book 為樓層的書，每個一般樓層一本；elem 為元素機關房，見 placeElements）。
  */
 export function generateFloor({ seed, area, depth, floor, elements = true }) {
   const rng = seededRng(seed);
@@ -326,11 +363,13 @@ export function generateFloor({ seed, area, depth, floor, elements = true }) {
   }
   const altar = ALTAR.floors.includes(floor) ? altarSpot({ tiles, rooms, start, stairs }, used, dist, seededRng((seed ^ 0x5a17a2) >>> 0)) : null;
   const elem = elements && ELEMENTS.areas.includes(area) ? placeElements({ tiles, rooms, start, stairs, monsters, chests, altar }, seededRng((seed ^ 0x3e1e07) >>> 0)) : null;
-  return { w: W, h: H, tiles, rooms, start, stairs, monsters, chests, boss: null, portal: null, altar, elem };
+  // 書最後放，並使用自己的亂數：怪物、寶箱、祭壇與機關房和加入之前完全相同。
+  const book = bookSpot({ tiles, rooms, start, stairs, monsters, chests, altar, elem }, dist, seededRng((seed ^ 0x2b00c5) >>> 0));
+  return { w: W, h: H, tiles, rooms, start, stairs, monsters, chests, boss: null, portal: null, altar, elem, book };
 }
 
 /**
- * 驗證樓層：起點可到達樓梯與所有房間、所有可行走格彼此連通，怪物、寶箱與祭壇在地板上且不在起點周圍 3 格內，祭壇不和寶箱、怪物重疊；機關房不和起點、樓梯、祭壇同一間，機關走得到、打得到。
+ * 驗證樓層：起點可到達樓梯與所有房間、所有可行走格彼此連通，怪物、寶箱與祭壇在地板上且不在起點周圍 3 格內，祭壇不和寶箱、怪物重疊；機關房不和起點、樓梯、祭壇同一間，機關走得到、打得到；一般樓層各有一本書，走得到，不和其他東西重疊。
  * @param {object} f 樓層資料。
  * @returns {string[]} 不符合的項目，空陣列表示通過。
  */
@@ -352,6 +391,14 @@ export function validateFloor(f) {
   if (f.altar) {
     const same = (p) => p.x === f.altar.x && p.y === f.altar.y;
     if (near(f.altar) || !onFloor(f.altar) || f.monsters.some(same) || f.chests.some(same)) problems.push('祭壇位置');
+  }
+  if (f.boss ? f.book : !f.book) problems.push('書本數量');
+  if (f.book) {
+    const same = (p) => p && p.x === f.book.x && p.y === f.book.y;
+    if (near(f.book) || !onFloor(f.book) || [...f.monsters, ...f.chests, f.altar].some(same)) problems.push('書本位置');
+    if (!(dist[Math.floor(f.book.y) * f.w + Math.floor(f.book.x)] > 0)) problems.push('書本走不到');
+    if (f.altar && Math.hypot(f.altar.x - f.book.x, f.altar.y - f.book.y) < 2) problems.push('書本和祭壇太近');
+    if (f.elem && f.book.x > f.elem.room.x && f.book.x < f.elem.room.x + f.elem.room.w && f.book.y > f.elem.room.y && f.book.y < f.elem.room.y + f.elem.room.h) problems.push('書本在機關房裡');
   }
   if (f.elem) {
     const { room: r, ice, fire, bolt } = f.elem;

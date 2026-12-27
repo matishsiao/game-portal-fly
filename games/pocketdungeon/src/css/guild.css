@@ -4025,6 +4025,53 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   text-align: left;
 }
 
+/* 樓層的書：短文行距放大；結果頁附上短文並標出答案的依據。 */
+.quiz.book .quiz-prompt { line-height: 1.7; }
+.quiz.book .quiz-options:empty { display: none; }
+
+/* 捲軸不佔寬度：出現捲軸時選項不會重新換行而超出按鈕。 */
+.quiz.book .quiz-card { scrollbar-width: none; }
+.quiz.book .quiz-card::-webkit-scrollbar { display: none; }
+
+/* 內容比畫面高時，按鈕固定在卡片底部，不用捲到最後才按得到。 */
+.quiz.book .quiz-foot {
+  position: sticky;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -8px;
+  background: var(--surface);
+}
+
+.quiz.book .quiz-next { min-width: 112px; }
+
+.quiz-card .quiz-text {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 5px solid #7a4322;
+  background: var(--surface-2);
+  font-size: 16px;
+  line-height: 1.65;
+  text-align: left;
+}
+
+.quiz-text small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.quiz-text mark {
+  padding: 1px 0;
+  background: #ffd98a;
+  color: #33170c;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .quiz-next {
   min-width: 140px;
   min-height: 48px;

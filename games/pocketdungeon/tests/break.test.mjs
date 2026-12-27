@@ -1,10 +1,10 @@
-// 看破與破綻的單元測試：判定、寶石門檻、破綻與重擊、作答只算一次、沒有額外獎勵，以及中途存檔與舊存檔。
+// Boss 三條血與破綻的單元測試：血條分段、每條一次破綻、高傷害不跳題、中毒、進化、看破判定、寶石門檻、重擊、作答只算一次、沒有額外獎勵，以及中途存檔與舊存檔。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newCharacter, loadSettings, loadLearnedWords } from '../src/js/storage.js';
 import { AREAS, AREA_KEYS, BREAK } from '../src/js/pd/data.js';
 import { World } from '../src/js/pd/world.js';
-import { answerBreak, breakNeed, breakHp } from '../src/js/pd/break.js';
+import { answerBreak, barIndex, breakNeed, breakHp, canRead } from '../src/js/pd/break.js';
 import { makeQuestion } from '../src/js/pd/quiz.js';
 import { seededRng } from '../src/js/pd/rules.js';
 
@@ -141,13 +141,13 @@ test('Boss 的衝撞：站在路線上再閃開算看破，被撞到不算', () 
 
 test('各區需要的次數：第 1、2 區 1、第 3～5 區 2、第 6 區起 3；血量加成從天空之城開始', () => {
   assert.deepEqual(AREA_KEYS.map(breakNeed), [1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3]);
-  assert.deepEqual(AREA_KEYS.map(breakHp), [1, 1, 1, 1, ...Array(8).fill(1.15)]);
+  assert.deepEqual(AREA_KEYS.map(breakHp), [1, 1, 1, 1, ...Array(8).fill(BREAK.hp)]);
   const off = new World(newCharacter('warrior', 'a'), { area: 'sky', depth: 1, seed: 7, floor: 3, brk: false }, seededRng(1));
-  assert.ok(Math.abs(arena('sky').m.maxHp / off.boss().maxHp - 1.15) < 0.001);
+  assert.ok(Math.abs(arena('sky').m.maxHp / off.boss().maxHp - BREAK.hp) < 0.001);
   assert.ok(AREAS.sky.bossPower.hp > 0);
 });
 
-test('寶石集滿：Boss 停住、清掉牠的招式、世界停住等待作答；答對扣 8%，剩下的時間可以攻擊', () => {
+test('寶石集滿：Boss 停住、清掉牠的招式、世界停住等待作答；答對扣 5%，剩下的時間可以攻擊', () => {
   const { w, m } = arena();
   m.stun = 0;
   warn(w);
@@ -162,7 +162,7 @@ test('寶石集滿：Boss 停住、清掉牠的招式、世界停住等待作答
   assert.equal(answerBreak(w, true), true);
   assert.equal(answerBreak(w, true), false, '不能重複作答');
   assert.ok(run(w, DT).includes('break-strike'));
-  assert.equal(m.hp, m.maxHp - Math.round(m.maxHp * BREAK.pct));
+  assert.equal(m.hp, m.maxHp - Math.ceil(m.maxHp * BREAK.pct));
   // 作答後 1 秒內不會受傷，Boss 停滿 3 秒。
   w.hurtPlayer(50);
   assert.equal(w.player.hp, hp);
@@ -174,21 +174,122 @@ test('寶石集滿：Boss 停住、清掉牠的招式、世界停住等待作答
   assert.ok(m.stun <= 0);
 });
 
-test('答錯或跳過：沒有重擊也不扣血，破綻時間照樣有；每場最多 2 次', () => {
-  const { w, m } = arena();
-  for (let k = 1; k <= 2; k++) {
-    open(w);
-    assert.equal(w.brk.count, k);
-    answerBreak(w, false);
-    run(w, 0.5);
-    assert.ok(w.brk.down > 2);
+/**
+ * 把 Boss 一直打到這條血的底部，破綻自動露出。
+ * @param {World} w 探險。
+ * @param {number} [dmg] 傷害。
+ * @returns {string[]} 事件種類。
+ */
+function drain(w, dmg = 1e9) {
+  w.hitMonster(w.boss(), dmg);
+  return run(w, DT);
+}
+
+test('血條分段：總血量平均分成三條，剛好在交界時算下一條', () => {
+  const at = (hp) => barIndex({ hp, maxHp: 900 });
+  assert.deepEqual([900, 601, 600, 301, 300, 1, 0].map(at), [0, 0, 1, 1, 2, 2, 2]);
+  assert.equal(BREAK.bars, 3);
+});
+
+test('傷害再高也不會跳過血條或題目：一條血一題，三題答完才會倒下（全對、全錯都一樣）', () => {
+  for (const right of [true, false]) {
+    const { w, m } = arena();
+    const bars = [];
+    for (let k = 1; k <= 3; k++) {
+      const ev = drain(w);
+      assert.ok(ev.includes('break'), `第 ${k} 條血的破綻`);
+      assert.deepEqual([w.brk.count, w.brk.asking, barIndex(m)], [k, true, k - 1]);
+      assert.ok(m.hp > 0 && !w.bossDefeated, '題目答完前不會倒下');
+      assert.equal(answerBreak(w, right), true);
+      const hp = m.hp;
+      const next = run(w, DT);
+      if (right && k < 3) assert.ok(next.includes('break-strike') && m.hp <= (m.maxHp * (3 - k)) / 3, '答對剛好打掉這條血');
+      if (!right) assert.equal(m.hp, hp, '答錯不扣血');
+      if (!right) next.push(...(w.hitMonster(m, k < 3 ? Math.ceil(m.maxHp * 0.06) : 1e9), run(w, DT)));
+      bars.push(next.filter((t) => t === 'boss-bar').length);
+    }
+    assert.deepEqual(bars, [1, 1, 0], '每換一條提醒一次');
+    assert.ok(w.bossDefeated);
+    assert.equal(w.brk.total, 3);
   }
-  assert.equal(m.hp, m.maxHp);
-  assert.ok(!open(w).includes('break'), '第 3 次不再觸發');
+});
+
+test('同一條血只有一次破綻：提早看破後這條不再出題，換到下一條才能再累積', () => {
+  const { w, m } = arena();
+  open(w);
+  answerBreak(w, false);
+  run(w, 0.5);
+  assert.ok(w.brk.down > 2, '自己看破停得比較久');
+  assert.equal(m.hp, m.maxHp, '答錯沒有重擊');
+  assert.ok(!canRead(w));
+  assert.ok(!open(w).includes('break'));
   w.brk.gauge = 0;
   warn(w);
   run(w, 0.8, LATE_ROLL);
-  assert.equal(w.brk.gauge, 0, '次數用完後不再累積');
+  assert.equal(w.brk.gauge, 0, '這條已經出過題，不再累積');
+  w.hitMonster(m, Math.ceil(m.maxHp * 0.4));
+  assert.equal(barIndex(m), 1);
+  assert.ok(canRead(w));
+  assert.ok(open(w).includes('break'));
+  assert.equal(w.brk.count, 2);
+});
+
+test('自動露出的破綻停得比較短；看破提早打出的停滿 3 秒', () => {
+  const { w } = arena();
+  drain(w);
+  assert.ok(w.brk.down <= BREAK.autoStun && BREAK.autoStun < BREAK.stun);
+});
+
+test('中毒扣血也不會跳過題目；第三題答完後可以被毒死', () => {
+  const { w, m } = arena();
+  const venom = () => { w.applyStatus(m, 'poison'); m.poisonTick = 0; m.poisonLeft = Math.max(m.poisonLeft || 0, 1); };
+  for (let k = 1; k <= 3; k++) {
+    m.hp = Math.max(1, Math.floor((m.maxHp * (3 - k + BREAK.near)) / 3) + 1);
+    venom();
+    for (let n = 0; n < 400 && !w.brk.asking; n++) {
+      if (n % 60 === 0) venom();
+      run(w, DT);
+    }
+    assert.ok(w.brk.asking && w.brk.count === k && m.hp > 0, `第 ${k} 題`);
+    answerBreak(w, false);
+    run(w, DT);
+  }
+  m.hp = 1;
+  venom();
+  run(w, 3);
+  assert.ok(w.bossDefeated);
+});
+
+test('進化 Boss：重新有三條血與三題，出過的題目不重複', () => {
+  const ch = newCharacter('warrior', 'a');
+  ch.clears = { 'easy-1': 9 };
+  const w = new World(ch, { area: 'easy', depth: 1, seed: 3, floor: 3 }, () => 0);
+  w.boss().stun = 999;
+  w.brk.used = ['a', 'b'];
+  for (let k = 0; k < 3; k++) {
+    assert.ok(drain(w).includes('break'));
+    answerBreak(w, true);
+    run(w, DT);
+  }
+  assert.ok(w.boss().evolved && !w.bossDefeated);
+  assert.deepEqual([w.brk.count, w.brk.total, w.brk.used, barIndex(w.boss())], [0, 3, ['a', 'b'], 0]);
+  for (let k = 0; k < 3; k++) {
+    w.boss().stun = 999;
+    assert.ok(drain(w).includes('break'));
+    answerBreak(w, true);
+    run(w, DT);
+  }
+  assert.ok(w.bossDefeated && w.evolvedDefeated);
+  assert.equal(w.brk.total, 6);
+});
+
+test('同一場 6 題都不重複：心算與英文單字都一樣', () => {
+  for (const level of [1, 2, 3]) {
+    const used = [];
+    const rng = seededRng(level);
+    for (let k = 0; k < 6; k++) used.push(makeQuestion({ level, used }, rng).key);
+    assert.equal(new Set(used).size, 6);
+  }
 });
 
 test('Boss 消失或回復中先不打出破綻，現身後才觸發', () => {
@@ -210,6 +311,7 @@ test('不給額外獎勵：答對的重擊不增加金幣、經驗、掉落物�
   run(w, 0.2);
   assert.equal(JSON.stringify([w.ch, w.loot, w.pickups]), before);
   m.hp = 1;
+  w.brk.count = 2;
   open(w);
   answerBreak(w, true);
   assert.ok(run(w, DT).includes('boss-defeated'));
@@ -257,7 +359,7 @@ test('舊存檔（沒有看破資料）從 0 開始，Boss 血量沿用存檔；
     delete s.brk;
     for (const x of s.monsters) Object.assign(x, { hp: 500, maxHp: 1000 });
   });
-  assert.deepEqual([old.brk.gauge, old.brk.count, old.brk.asking], [0, 0, false]);
+  assert.deepEqual([old.brk.gauge, old.brk.count, old.brk.bar, old.brk.asking], [0, 1, 1, false]);
   assert.deepEqual([old.boss().hp, old.boss().maxHp], [500, 1000]);
   run(old, 1);
   assert.ok(old.elapsed > w.elapsed);
@@ -271,6 +373,72 @@ test('舊存檔（沒有看破資料）從 0 開始，Boss 血量沿用存檔；
   const noBoss = reload(w, (s) => { s.monsters = []; s.brk = { asking: true, count: 1 }; });
   assert.equal(noBoss.brk.asking, false, '沒有 Boss 時不等待作答');
   assert.ok(m.maxHp > 0);
+});
+
+/**
+ * 改成「每場最多 2 次、血量一條」時的存檔：沒有 bars、total，Boss 血量為指定的比例。
+ * @param {World} w 探險。
+ * @param {number} ratio Boss 剩下的血量比例。
+ * @param {object} brk 當時的看破資料。
+ * @returns {World} 讀回的探險。
+ */
+function oldFight(w, ratio, brk) {
+  return reload(w, (s) => {
+    s.brk = { gauge: 0, count: 0, down: 0, asking: false, strike: false, question: null, used: [], safe: 0, ...brk };
+    delete s.books;
+    const b = s.monsters.find((x) => x.boss);
+    b.hp = Math.round(b.maxHp * ratio);
+  });
+}
+
+test('舊存檔打 Boss 打到一半：血量不變、進度不倒退，從目前這條血接著打，每一種剩餘血量都能打完', () => {
+  for (const area of AREA_KEYS) {
+    for (const ratio of [1, 0.9, 0.67, 0.5, 0.34, 0.2, 0.01]) {
+      for (const count of [0, 1, 2]) {
+        const { w } = arena(area);
+        const r = oldFight(w, ratio, { count });
+        const m = r.boss();
+        m.stun = 999;
+        assert.equal(m.hp, Math.round(m.maxHp * ratio), '血量不變');
+        let asked = 0;
+        for (let n = 0; n < 12 && !r.bossDefeated; n++) {
+          drain(r);
+          if (r.brk.asking) { asked++; answerBreak(r, false); run(r, DT); }
+        }
+        assert.ok(r.bossDefeated, `${area} ${ratio} ${count}`);
+        assert.ok(asked <= 3 - barIndex({ hp: ratio, maxHp: 1 }), `${area} ${ratio} ${count}：打掉的血條不補題`);
+      }
+    }
+  }
+});
+
+test('舊存檔的題目正開著：同一題還在，答對照樣重擊，答完接著打', () => {
+  for (const ratio of [0.95, 0.5, 0.1]) {
+    for (const count of [1, 2]) {
+      const { w } = arena('hard');
+      const question = makeQuestion({ level: 1 }, seededRng(5));
+      const r = oldFight(w, ratio, { count, down: 3, asking: true, question, used: [question.key], safe: 0 });
+      assert.deepEqual([r.brk.asking, r.brk.question], [true, question]);
+      assert.equal(r.brk.count, r.brk.bar + 1);
+      const { hp, maxHp } = r.boss();
+      answerBreak(r, true);
+      assert.ok(run(r, DT).includes('break-strike'));
+      assert.ok(r.bossDefeated ? hp <= maxHp * BREAK.pct : r.boss().hp < hp);
+      const again = reload(r);
+      assert.equal(again.brk.asking, false, '不會再問同一題');
+    }
+  }
+});
+
+test('新存檔打到第 2、3 條血時讀回：條數、題數都相同', () => {
+  const { w, m } = arena('desert');
+  for (let k = 1; k <= 2; k++) {
+    drain(w);
+    answerBreak(w, true);
+    run(w, DT);
+    const r = reload(w);
+    assert.deepEqual([r.brk.count, r.brk.bar, r.brk.total, r.boss().hp], [k, k, k, m.hp]);
+  }
 });
 
 test('一般樓層的存檔也能照常讀取，進到 Boss 層才開始累積', () => {

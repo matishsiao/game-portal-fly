@@ -28,7 +28,7 @@ function activeGems(ch) {
 
 /** 戰鬥中的看破與破綻提示：第一次看破、第一次打出破綻時各顯示一句（與其他新手提示共用已看過的紀錄）。 */
 export const BREAK_TIPS = {
-  read: { id: 'break-read', text: '看破！快被打到時才閃開，Boss 血條下的寶石全亮就會露出破綻' },
+  read: { id: 'break-read', text: '看破！快被打到時才閃開，Boss 血條下的寶石全亮就會露出破綻，每條血一次' },
   open: { id: 'break-open', text: 'Boss 露出破綻了！答對就能重擊，慢慢想，答錯也不會受傷' },
 };
 
