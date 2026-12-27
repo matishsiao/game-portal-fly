@@ -9,7 +9,7 @@ import {
 import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
-import { uiIcon, winHead, themeButton } from './ui.js';
+import { setupLobbyHome, themeButton, uiIcon, winHead } from './ui.js';
 
 /** 前景出題逾時（毫秒）。 */
 const GENERATE_TIMEOUT = { easy: 15000, medium: 15000, hard: 15000, expert: 30000 };
@@ -34,7 +34,6 @@ const els = {
   continueBtn: $('continue-btn'),
   continueDetail: $('continue-detail'),
   statsBtn: $('stats-btn'),
-  homeBtn: $('home-btn'),
   menuBtn: $('menu-btn'),
   gameDifficulty: $('game-difficulty'),
   timer: $('timer'),
@@ -549,7 +548,7 @@ async function finishGame() {
         <dt>已用提示</dt><dd>${s.hintsUsed} / ${hintQuota(s)}</dd>
       </dl>`,
     actions: [
-      { label: '回首頁', value: 'home' },
+      { label: '回遊戲首頁', value: 'home' },
       { label: '再玩一局', value: 'again', className: 'primary' },
     ],
     dismissValue: 'stay',
@@ -761,7 +760,7 @@ async function openGameMenu() {
       { label: '開始新局…', value: 'new', icon: 'puzzle' },
       { label: '重開本局', value: 'restart', className: 'danger-text', icon: 'restart' },
       { label: THEME_LABEL[app.settings.theme], value: 'theme', icon: 'theme' },
-      { label: '回首頁', value: 'home', icon: 'home' },
+      { label: '回遊戲首頁', value: 'home', icon: 'start' },
     ],
     actions: [{ label: '關閉', value: null }],
   });
@@ -1043,7 +1042,6 @@ function bindEvents() {
     b.addEventListener('click', () => startNewGame(b.dataset.difficulty));
   });
   els.statsBtn.addEventListener('click', openStats);
-  els.homeBtn.addEventListener('click', goHome);
   els.menuBtn.addEventListener('click', openGameMenu);
   els.board.addEventListener('click', (e) => {
     const cell = e.target.closest('.cell');
@@ -1085,22 +1083,6 @@ function bindEvents() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-/**
- * 與遊戲選單部署在同一網域時（選單會在 localStorage 記錄自己的路徑），顯示返回選單的連結。
- */
-function setupPortalLink() {
-  let path = null;
-  try {
-    path = localStorage.getItem('games.portal');
-  } catch {
-    // 忽略：無法讀取時不顯示連結。
-  }
-  if (!path || !path.startsWith('/') || path.startsWith('//')) return;
-  const link = $('portal-link');
-  link.href = path;
-  link.hidden = false;
-}
-
 /** 啟動程式。 */
 function init() {
   // 遊玩歷程與帳號凍結（與大廳共用，見 playlog.js）。
@@ -1124,7 +1106,7 @@ function init() {
     notices.push('建議用 Safari 的「分享 → 加入主畫面」安裝，並從主畫面圖示開啟：主畫面 App 與 Safari 的進度互不相通，只在 Safari 中玩時，7 天未使用可能被清除資料。');
   }
   showHomeNotice(notices);
-  setupPortalLink();
+  setupLobbyHome(persist);
   showHome();
   setupServiceWorker();
 }
