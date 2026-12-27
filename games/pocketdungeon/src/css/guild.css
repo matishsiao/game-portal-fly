@@ -662,6 +662,11 @@ body:not(.in-game) {
   height: 32px;
 }
 
+/* 佈置模式時收起回大廳的小房子，先按「完成」。 */
+.bar-btn.away {
+  display: none;
+}
+
 .bar-btn > b {
   position: absolute;
   top: 0;
@@ -818,7 +823,7 @@ body:not(.in-game) {
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
 }
 
-.village-message.error {
+.village-message.error, .village-message.warn {
   color: var(--wrong);
 }
 
@@ -2114,14 +2119,6 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   white-space: nowrap;
 }
 
-.icon-inline {
-  width: 20px;
-  height: 20px;
-  margin-right: 6px;
-  vertical-align: -4px;
-  image-rendering: pixelated;
-}
-
 /* 有文字的格子（材料、製作書、選品質、家園物品）：圖在上、名稱在下。 */
 .craft-grid, .home-grid, .menu-grid {
   display: grid;
@@ -2175,6 +2172,11 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   height: 20px !important;
 }
 
+.menu-grid .cell-tag {
+  top: -4px;
+  bottom: auto;
+}
+
 /* 沒有或還不能用的格子：圖變灰，字維持清楚。 */
 .inv-cell.none > img, .inv-cell.locked > img, .menu-grid .inv-cell:disabled > img {
   opacity: 0.4;
@@ -2183,6 +2185,20 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
 
 .inv-cell:disabled, .gem-cell:disabled {
   opacity: 1;
+}
+
+/* 圖鑑中還沒學會的配方：剪影放在空格的淺底上才看得清楚。 */
+.home-cell.locked {
+  border-image-source: var(--f-empty);
+}
+
+.home-cell.locked > img {
+  opacity: 0.8;
+  filter: none;
+}
+
+.home-cell.locked .cell-name {
+  color: var(--text);
 }
 
 .menu-grid .craft-tier:disabled {
@@ -3375,6 +3391,759 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   .dialog:has(.codex-cols) { width: min(680px, 100%); }
 }
 
+/* ---------- 家園 ---------- */
+.home-tabs button {
+  padding: 2px;
+  font-size: 14px;
+}
+
+.home-card, .home-expand {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+}
+
+.home-card > b, .home-expand > b {
+  font-size: 17px;
+}
+
+.home-status {
+  color: var(--good);
+  font-weight: 700;
+}
+
+.chip-row .chip-btn {
+  min-width: 0;
+  padding: 0 0 2px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.chip-row {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.home-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-detail img:not(.gi) {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  background: var(--surface-2);
+  image-rendering: pixelated;
+}
+
+.home-detail > p {
+  margin: 0;
+}
+
+.home-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.home-need {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.home-need img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* 不足：紅字加虛線框，不只靠顏色。 */
+.home-need.short {
+  border: 1.5px dashed currentColor;
+  color: var(--wrong);
+}
+
+.link-list, .diary-list {
+  display: grid;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-row, .diary-row {
+  display: grid;
+  gap: 2px;
+  padding: 8px 2px;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.link-row small, .diary-row small {
+  font-size: 13px;
+}
+
+.diary-row {
+  grid-template-columns: 40px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.diary-row img:not(.gi) {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.diary-row p {
+  margin: 2px 0 0;
+  line-height: 1.5;
+}
+
+.diary-row.locked img, .shop-row.locked > .icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* 選單中的分段標題（家用寶箱與展示架的「背包」）。 */
+.menu-grid .menu-sep {
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding: 4px 8px;
+  background: #7a4322;
+  color: var(--on-wood);
+  font-size: 15px;
+  text-align: left;
+  opacity: 1;
+}
+
+.dye-dot {
+  display: block;
+  width: 34px;
+  aspect-ratio: 1;
+  margin: 2px auto;
+  border-radius: 50%;
+  background: conic-gradient(#e04a4a, #f0a040, #4ac070, #4a8ae0, #a04ae0, #e04a4a);
+}
+
+/* ---------- 房屋：上方木牌與下方佈置面板（房屋內的像素畫面不變） ---------- */
+.house {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.house-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.house-edit-btn {
+  flex: none;
+  width: auto;
+  min-width: 72px;
+  height: 44px;
+  padding: 0 6px 2px;
+  border: 8px solid transparent;
+  border-width: 5px 8px 7px;
+  border-image: var(--f-plate) 24 24 30 fill / 8px 8px 10px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.house-view {
+  position: relative;
+}
+
+.house-stage {
+  display: flex;
+  max-height: 62vh;
+  overflow: auto;
+  border-radius: 4px;
+  background: #1a1020;
+  box-shadow: 0 0 0 3px #33170c, 0 0 0 6px #8a4f28, 0 0 0 8px #33170c;
+  scrollbar-width: none;
+}
+
+.house-stage::-webkit-scrollbar {
+  display: none;
+}
+
+.house-canvas {
+  display: block;
+  flex: none;
+  margin: auto;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+
+.house-bar {
+  display: grid;
+  gap: 8px;
+}
+
+.house-bar > p {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* 家園小地圖（右上角；虛線是土地擴建到最大時的範圍）。 */
+.house-mini {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: rgba(24, 10, 8, 0.72);
+  pointer-events: none;
+}
+
+.house-mini-label {
+  padding: 2px 8px;
+  background: rgba(255, 240, 207, 0.16);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+.house-mini-canvas {
+  position: relative;
+  display: block;
+  cursor: pointer;
+  image-rendering: pixelated;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.house-mini.closed .house-mini-canvas {
+  display: none;
+}
+
+/* 佈置模式：整個畫面固定在視窗內，地圖佔滿剩下的空間，佈置面板在下方。 */
+.house.editing {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.house.editing .house-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.house.editing .house-stage {
+  flex: 1;
+  max-height: none;
+  outline: 3px solid #ffcb57;
+  outline-offset: -3px;
+}
+
+.house.editing .village-message {
+  position: absolute;
+  bottom: 12px;
+}
+
+.house.editing .house-bar {
+  flex: none;
+  margin: 0 calc(-1 * max(16px, env(safe-area-inset-left))) calc(-1 * max(12px, env(safe-area-inset-bottom)));
+}
+
+.build-panel {
+  display: grid;
+  gap: 6px;
+  max-height: 42dvh;
+  padding: 0 4px env(safe-area-inset-bottom);
+  overflow-y: auto;
+  border: 8px solid transparent;
+  border-image: var(--f-paper) 24 fill / 8px;
+}
+
+.build-panel.pop {
+  animation: sheet-up 0.22s ease-out;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+}
+
+.build-head {
+  display: flex;
+  gap: 4px;
+}
+
+.build-head .sub-tabs {
+  flex: 1;
+  margin: 0;
+}
+
+.build-head .sub-tabs button {
+  border-bottom: 2px solid #5a2f18;
+  border-radius: 4px;
+}
+
+.build-head .sub-tabs button[aria-selected="true"] {
+  background: #8c1c2c;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px #ffcb57;
+}
+
+.sheet-toggle {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  border: 2px solid #5a2f18;
+  border-radius: 4px;
+  background: #8a4f28;
+  color: var(--on-wood);
+  font-size: 18px;
+}
+
+.build-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.build-body p {
+  margin: 0;
+}
+
+.build-panel.closed .build-body {
+  display: none;
+}
+
+.palette {
+  display: flex;
+  gap: 4px;
+  padding: 6px 4px;
+  overflow-x: auto;
+}
+
+.palette .inv-cell {
+  flex: none;
+  width: 76px;
+}
+
+.palette .inv-cell.on {
+  outline: 3px solid var(--focus);
+}
+
+.cell-size {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #ffcb57;
+  color: #33170c;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.palette .cell-count {
+  right: -4px;
+  left: auto;
+}
+
+/* 左上角：擺放中或選取中的物件資訊。 */
+.house-pick-info {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 150px);
+  padding: 6px 10px 6px 6px;
+  border-radius: 4px;
+  background: rgba(24, 10, 8, 0.86);
+  color: #fff;
+  pointer-events: none;
+}
+
+.house-pick-info img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.house-pick-info span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.house-pick-info b { font-size: 14px; }
+
+.house-pick-info small {
+  color: #f0dcc0;
+  font-size: 13px;
+}
+
+.house-pick-info small.ok { color: #8fe39a; }
+.house-pick-info small.bad { color: #ffaaa6; }
+
+/* 跟著物件的浮動按鈕（✕／✓、移動、翻轉、染色、收回）。 */
+.house-float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  will-change: transform;
+}
+
+.float-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 3px solid #33170c;
+  border-radius: 8px;
+  background: #8a4f28;
+  box-shadow: inset 0 0 0 2px #c98a4a, 0 3px 6px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.float-btn.yes { background: #1f6b2b; }
+.float-btn.yes.off { background: #6a625c; }
+.float-btn.no { background: #a01826; }
+
+.float-btn.act {
+  align-content: center;
+  font-size: 16px;
+}
+
+.float-btn i { font-style: normal; }
+
+.float-btn i .gi {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.float-btn small {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------- 題目卡：破綻、求知祭壇與元素機關房（蓋在戰鬥畫面上） ---------- */
+
+/* 透明底層擋住搖桿與攻擊鈕，卡片放在下方操作區，上面仍看得到 Boss。 */
+.quiz {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, transparent 45%, rgba(5, 2, 10, 0.7) 62%);
+  touch-action: manipulation;
+}
+
+.quiz-card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  padding: 6px 8px 2px;
+  overflow-y: auto;
+  border: 8px solid transparent;
+  border-image: var(--f-paper) 24 fill / 8px;
+  color: var(--text);
+  text-align: center;
+}
+
+.quiz-card.enter { animation: quiz-in 0.6s ease-out; }
+
+@keyframes quiz-in {
+  from { opacity: 0.35; }
+}
+
+.quiz-card p { margin: 0; }
+.quiz-card p:empty { display: none; }
+
+.quiz-card .quiz-title {
+  padding: 4px 8px;
+  background: #7a4322;
+  color: var(--on-wood);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.quiz-card .quiz-note {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.quiz-prompt {
+  padding: 8px 0 2px;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* 求知祭壇的複習題題幹較長，靠左並放大行距。 */
+.quiz-prompt.study {
+  font-size: 20px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.quiz-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* 中文意思較長的單字題與複習題，選項直向排列。 */
+.quiz-options.words, .quiz-options.study { grid-template-columns: 1fr; }
+.quiz-options.bless.two { grid-template-columns: repeat(2, 1fr); }
+
+.quiz-options button {
+  min-width: 0;
+  min-height: 60px;
+  padding: 6px;
+  border: 2px solid #7a4322;
+  border-bottom-width: 5px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.quiz-options.words button {
+  min-height: 54px;
+  font-size: 21px;
+}
+
+.quiz-options.study button {
+  min-height: 50px;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.quiz-options.levels button, .quiz-options.bless button {
+  font-size: 18px;
+}
+
+.quiz-options.bless button {
+  min-height: 132px;
+  padding: 8px 4px;
+}
+
+.quiz-options.bless img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 4px;
+  image-rendering: pixelated;
+}
+
+.quiz-options small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.quiz-options button:active { transform: translateY(2px); }
+
+.quiz-options button:disabled {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.quiz-options button.right, .quiz-options button.wrong { color: #fff; }
+
+.quiz-options button.right {
+  border-color: #0e3a18;
+  background: #1f6b2b;
+}
+
+.quiz-options button.wrong {
+  border-color: #5a0c18;
+  background: #a01826;
+}
+
+/* 不只靠顏色：正解加勾、選錯加叉。 */
+.quiz-options button.right::before { content: '✓ '; }
+.quiz-options button.wrong::before { content: '✗ '; }
+
+.quiz-card .quiz-result {
+  margin-top: 10px;
+  color: var(--good);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.quiz-card .quiz-explain {
+  margin-top: 10px;
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.quiz-next {
+  min-width: 140px;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 0 16px;
+  color: var(--text);
+  font-size: 16px;
+  text-decoration: underline;
+}
+
+.quiz-next.primary {
+  padding: 0 16px 2px;
+  border: 8px solid transparent;
+  border-width: 6px 8px 8px;
+  border-image: var(--f-plate) 24 24 30 fill / 8px 8px 10px;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+/* 元素機關房：可以複選的怪物（選到的有粗框、底色與打勾，不只靠顏色）與說明卡。 */
+.quiz-options.elem:empty { display: none; }
+
+.quiz-options.elem button {
+  position: relative;
+  min-height: 76px;
+  padding: 4px;
+}
+
+.quiz-options.elem img {
+  display: block;
+  width: 44px;
+  height: 40px;
+  margin: 0 auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.quiz-options.elem small { margin: 0; }
+
+.elem-no {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  min-width: 20px;
+  border-radius: 3px;
+  background: #33170c;
+  color: #ffd77a;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.quiz-options.elem button.picked {
+  padding: 2px 2px 5px;
+  border: 4px solid #b3202e;
+  background: #ffd98a;
+  color: #33170c;
+}
+
+.quiz-options.elem button.picked small { color: #33170c; }
+
+.quiz-options.elem .elem-ok {
+  grid-column: 1 / -1;
+  min-height: 48px;
+  border: 8px solid transparent;
+  border-width: 6px 8px 8px;
+  border-image: var(--f-plate) 24 24 30 fill / 8px 8px 10px;
+  color: #fff;
+  font-size: 18px;
+}
+
+.quiz.elem-ask .quiz-title { font-size: 16px; }
+.quiz.elem-ask .quiz-note { margin-top: 4px; font-size: 14px; }
+.quiz.elem-ask .quiz-options { gap: 6px; margin-top: 6px; }
+.quiz.elem-ask .quiz-options button:not(.elem-ok) { min-height: 70px; }
+.quiz.elem-ask .quiz-explain { margin-top: 6px; font-size: 14px; line-height: 1.5; }
+.quiz.elem-ask .quiz-next { margin-top: 0; }
+
+.elem-safe {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 5px solid #d8a020;
+  background: var(--surface-2);
+}
+
+/* 橫向：畫面矮，卡片靠右並縮小間距，左邊仍看得到 Boss。 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .quiz {
+    align-items: center;
+    justify-content: flex-end;
+    background: linear-gradient(90deg, transparent 45%, rgba(5, 2, 10, 0.7) 65%);
+  }
+
+  .quiz-card { width: min(380px, 48%); }
+  .quiz-prompt { font-size: 28px; }
+  .quiz-prompt.study { font-size: 17px; }
+  .quiz-options.study { grid-template-columns: 1fr 1fr; }
+  .quiz-options.study button { font-size: 16px; }
+}
+
+/* 預測題在矮螢幕（含橫向）改用緊湊版面：怪物排成一列、縮小間距，卡片上方看得到整片水窪，不用捲動就能按「跳過」。 */
+@media (max-height: 760px) {
+  .quiz.elem-ask .quiz-card { padding: 2px 4px 0; }
+  .quiz.elem-ask .quiz-title { padding: 2px 8px; font-size: 16px; }
+  .quiz.elem-ask .quiz-note { margin-top: 2px; font-size: 13px; line-height: 1.35; }
+  .quiz.elem-ask .quiz-explain { margin-top: 4px; font-size: 13px; line-height: 1.35; }
+  .quiz.elem-ask .quiz-next { min-height: 44px; margin-top: 0; }
+  .quiz.elem-ask .quiz-options { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .quiz.elem-ask .quiz-options button:not(.elem-ok) { flex: 1 1 0; min-width: 44px; min-height: 60px; padding: 2px 0; }
+  .quiz.elem-ask .quiz-options .elem-ok { flex: 1 0 100%; min-height: 44px; }
+  .quiz.elem-ask .quiz-options img { width: 36px; height: 28px; }
+  .quiz.elem-ask .quiz-options small { line-height: 1.1; }
+  .quiz.elem-ask .elem-no { min-width: 16px; font-size: 13px; line-height: 16px; }
+}
+
 /* ---------- 窄與寬的畫面 ---------- */
 @media (max-width: 420px) {
   .avatar { display: none; }
@@ -3390,6 +4159,10 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   .info-line { gap: 4px; }
 
   #village-gold { font-size: 14px; }
+
+  .shop-row:has(> button + button) .item-main { flex-basis: 80px; }
+
+  .shop-row > button + button, .shop-row > button:has(+ button) { min-width: 54px; }
 
   .village-tabs { grid-template-columns: repeat(4, 1fr); }
 
@@ -3417,5 +4190,5 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .doll-slot.fresh, .sheet .dialog, .stamps i.fresh { animation: none; }
+  .doll-slot.fresh, .sheet .dialog, .stamps i.fresh, .quiz-card.enter, .build-panel.pop { animation: none; }
 }

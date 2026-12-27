@@ -2,10 +2,14 @@
 
 import * as store from '../js/storage.js';
 import { makeItem, seededRng } from '../js/pd/rules.js';
-import { AREA_KEYS, CRAFT, MATERIALS } from '../js/pd/data.js';
+import { ALTAR, AREA_KEYS, CRAFT, ELEMENTS, MATERIALS } from '../js/pd/data.js';
 import { SKILLS } from '../js/pd/skills.js';
 import { World } from '../js/pd/world.js';
 import { newShared } from '../js/pd/village.js';
+import { QUIZ_LEVELS, makeQuestion } from '../js/pd/quiz.js';
+import { pickStudy } from '../js/pd/study.js';
+import { homeOf, placeItem } from '../js/pd/home.js';
+import { ANIMALS, CROP_KEYS, DYE_KEYS, GOOD_KEYS, HOME_ITEMS, HOME_ITEM_KEYS, HOME_MATS, LINKS, MEAL_KEYS } from '../js/pd/homeData.js';
 import { TIPS } from '../js/pd/tips.js';
 import { CODEX_TYPES, newCodex } from '../js/pd/codex.js';
 import { CODEX_PAGES } from '../js/pd/codexData.js';
@@ -105,22 +109,92 @@ function applyState(ch, state) {
 }
 
 /**
+ * 佈置過的家：各種功能家具、作物與動物的每種狀態、物產、料理與配方。
+ * @param {object} ch 角色。
+ */
+function furnish(ch) {
+  const h = homeOf(ch);
+  const now = Date.now();
+  h.level = 3;
+  h.lastSeen = now;
+  h.links = Object.keys(LINKS);
+  h.recipes = HOME_ITEM_KEYS.filter((k, i) => !ANIMALS[k] && (HOME_ITEMS[k].src === 'default' || i % 3 === 0));
+  for (const [i, m] of HOME_MATS.entries()) h.mats[m.key] = [120, 86, 34, 9][i % 4];
+  for (const k of CROP_KEYS) h.seeds[k] = 3;
+  for (const [i, k] of GOOD_KEYS.entries()) h.produce[k] = 1 + (i % 7);
+  for (const k of MEAL_KEYS.slice(0, 3)) h.meals[k] = 2;
+  for (const k of [...HOME_ITEM_KEYS.filter((k) => !ANIMALS[k]).slice(0, 14), DYE_KEYS[0]]) if (HOME_ITEMS[k]) h.inventory[k] = 2;
+  h.fertilizer = 4;
+  h.meal = MEAL_KEYS[0];
+  h.diary = [CROP_KEYS[0], Object.keys(ANIMALS)[0]];
+}
+
+/**
+ * 在家裡擺一件指定功能的家具或一隻動物。
+ * @param {object} ch 角色。
+ * @param {string} func 功能代碼（craft、brew、chest、display），或 animal。
+ * @returns {number} 擺放索引。
+ */
+export function placeFor(ch, func) {
+  const id = func === 'animal' ? Object.keys(ANIMALS)[0] : HOME_ITEM_KEYS.find((k) => HOME_ITEMS[k].func === func);
+  ch.home.inventory[id] = 1;
+  for (const at of ['house', 'yard']) for (let y = 0; y < 12; y++) for (let x = 0; x < 16; x++) if (placeItem(ch, id, at, x, y).ok) return ch.home.placed.length - 1;
+  throw new Error(`擺不下 ${id}`);
+}
+
+/**
+ * 正在顯示題目卡的探險存檔：`break-*` 破綻、`altar-*` 求知祭壇、`elem-*` 元素機關房。
+ * @param {object} ch 角色。
+ * @param {string} card 卡片代碼。
+ * @returns {Promise<object>} 探險快照。
+ */
+async function cardRun(ch, card) {
+  const [kind, phase] = card.split('-');
+  const level = QUIZ_LEVELS[0].id;
+  if (kind === 'break') {
+    const snap = new World(ch, { area: AREA_KEYS[6], depth: 3, seed: 77, floor: 3, potions: 6, scroll: 1, cures: 3 }, rng).snapshot();
+const word = { kind: 'word', level: 0, key: 'remember', prompt: 'remember', options: ['圖書館', '記得、想起來', '節日、假日'], answer: 1 };
+    Object.assign(snap.brk, { asking: true, down: 3, question: phase === 'level' ? null : phase === 'word' ? word : makeQuestion({ level }, rng) });
+    return snap;
+  }
+  if (kind === 'altar') {
+    const snap = new World(ch, { area: AREA_KEYS[2], depth: 3, seed: 77, floor: ALTAR.floors[0], potions: 6, scroll: 1, cures: 3 }, rng).snapshot();
+    const bank = await (await fetch('../data/study.json')).json();
+    const long = Object.entries(bank).flatMap(([game, rows]) => rows.map((r) => [game, r])).sort((a, b) => b[1].slice(1).join('').length - a[1].slice(1).join('').length)[0];
+    const question = phase === 'math' ? makeQuestion({ level }, rng) : pickStudy(bank, { wrong: [`${long[0]}:${long[1][0]}`], done: [] }, { used: [], recent: [] }, rng);
+    snap.altar = { ...snap.altar, open: ALTAR.floors[0], phase: phase === 'pick' ? 'pick' : 'ask', right: true, question };
+    return snap;
+  }
+  for (let seed = 1; seed < 300; seed++) {
+    const w = new World(ch, { area: ELEMENTS.areas[0], depth: 3, seed, floor: 1, potions: 6, scroll: 1, cures: 3 }, rng);
+    if (!w.floor.elem) continue;
+    Object.assign(w.player, { x: w.floor.elem.fire.x + 1, y: w.floor.elem.fire.y + 1 });
+    const snap = w.snapshot();
+    if (phase === 'ask') Object.assign(snap.elem, { fire: true, water: true, warn: 2, total: 3, charges: 1, ask: [0, 1, 2, 3, 4].filter((k) => w.monsters[k]) });
+    return snap;
+  }
+  throw new Error('找不到機關房');
+}
+
+/**
  * 寫入測試存檔。
- * @param {{run: boolean, state: string, tips: boolean, theme: string}} options 是否有進行中的探險、角色狀態、是否顯示新手提示與主題。
+ * @param {{run: boolean, state: string, tips: boolean, theme: string, card: string}} options 是否有進行中的探險、角色狀態、是否顯示新手提示、主題與要顯示的題目卡。
  * @returns {Promise<void>}
  */
-export async function seed({ run, state, tips, theme }) {
+export async function seed({ run, state, tips, theme, card }) {
   await store.openDb();
   localStorage.setItem('games.portal', '/');
   localStorage.setItem('pocketdungeon.settings', JSON.stringify({ ...store.loadSettings(), theme }));
   if (state === 'new') return;
-  if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', 'elem', 'read', 'break']));
+  if (!tips) localStorage.setItem('pocketdungeon.tips', JSON.stringify([...TIPS.map((t) => t.id), 'tutorial', ...(card === 'elem-tip' ? [] : ['elem']), 'read', 'break']));
+  if (card && !card.endsWith('level')) localStorage.setItem('pocketdungeon.settings', JSON.stringify({ ...store.loadSettings(), quizLevel: QUIZ_LEVELS[0].id, theme }));
   localStorage.setItem('games.rewards', JSON.stringify([['idiom', '中等 第一次過關', 2], ['science', '困難 第一次全對', 4], ['olympiad', '簡單 第一次過關', 1]].map(([game, label, tier], i) => ({ id: `${game}:demo${i}:clear`, game, type: 'clear', tier, label, at: 1798300000000 }))));
   // 研究冊：各種印章數都有，並留一題還沒回答。
   const ask = CODEX_TYPES[1];
   await store.saveCodex({ ...newCodex(), kills: Object.fromEntries(CODEX_TYPES.slice(0, 9).map((t, i) => [t, i < 5 ? 40 - i : 6])), read: CODEX_TYPES.slice(0, 4), done: [CODEX_TYPES[0], CODEX_TYPES[2]], quiz: { type: ask, q: 0, order: CODEX_PAGES[ask].asks[0].options.map((_, k) => k), later: true } });
   const main = warrior();
   applyState(main, state);
+  if (state === 'home') furnish(main);
   const others = [
     hero('archer', '小葉子', { level: 24, gold: 8420, unlocked: unlocked(4, 2) }),
     hero('mage', '星星法師', { level: 50, rebirth: 2, gold: 965300, unlocked: unlocked(10, 5) }),
@@ -133,6 +207,7 @@ export async function seed({ run, state, tips, theme }) {
     world.elapsed = 437;
     saved = { charId: 'warrior', snap: world.snapshot() };
   }
+  if (card) saved = { charId: 'warrior', snap: await cardRun(main, card) };
   if (state === 'shared') {
     const shared = { ...newShared(), gold: 3200, items: main.bag.splice(6, 4) };
     shared.stacks.mats = { ...main.mats };

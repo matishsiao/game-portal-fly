@@ -1,12 +1,12 @@
 // 逐像素比對兩個版本的戰鬥畫面與房屋內的像素畫面，確認改介面時沒有動到（需要本機 Chrome）。
-// 用法：node scripts/battle-diff.mjs <舊版的 src 目錄> [輸出目錄]
+// 用法：node scripts/battle-diff.mjs <舊版的 src 目錄> [輸出目錄] [battle|house]
 
 import { spawn } from 'node:child_process';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { findChrome, launch, sleep } from '../../../tests/cdp.mjs';
 
-const [old, out = ''] = process.argv.slice(2);
+const [old, out = '', part = ''] = process.argv.slice(2);
 const HERE = resolve(import.meta.dirname, '..');
 const PORT = Number(process.env.PORT) || 5395;
 /** 比對的尺寸：直向、窄螢幕、橫向、平板。 */
@@ -27,6 +27,15 @@ const BATTLE = `(async () => {
   await new Promise((r) => setTimeout(r, 500));
   document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 0; });
   return true;
+})()`;
+/** 走進家裡，回傳畫布的內容與顯示大小；佈置模式的面板高度本來就會影響顯示大小，只比內容。 */
+const HOUSE = `(async () => {
+  const until = window.__until, tap = async (s) => { (await until(() => document.querySelector(s))).click(); await new Promise((r) => setTimeout(r, 200)); };
+  await tap('[data-char="warrior"]'); await tap('[data-tab="home"]'); await tap('[data-go-house]');
+  const c = document.querySelector('#house-canvas'), r = c.getBoundingClientRect();
+  if (__EDIT__) await tap('#house-edit-btn');
+  await new Promise((r) => setTimeout(r, 300));
+  return JSON.stringify([__EDIT__ ? 0 : [r.width, r.height], c.width, c.height, c.toDataURL()]);
 })()`;
 /** 在頁面比對兩張圖，回傳不同的像素數與範圍。 */
 const COMPARE = `async (a, b) => {
@@ -64,7 +73,7 @@ try {
     await page.send('Page.close');
     return data;
   };
-  for (const size of SIZES) for (const [theme, more] of [['light', false], ['dark', true]]) {
+  if (part !== 'house') for (const size of SIZES) for (const [theme, more] of [['light', false], ['dark', true]]) {
     // 開場的光影會隨機落在兩種結果之一（舊版比舊版也一樣），所以最多各拍 5 次，只要有一對完全相同就是沒有動到。
     const shots = [[], []];
     let best = { n: Infinity };
@@ -89,6 +98,20 @@ try {
       writeFileSync(join(out, `${name}-新.png`), Buffer.from(b, 'base64'));
     }
   }
+  // 房屋：畫布的每個像素與顯示大小都要相同。
+  if (part !== 'battle') for (const size of SIZES) await Promise.all([false, true].map(async (edit) => {
+    const [x, y] = await Promise.all([0, 1].map(async (side) => {
+      const page = await browser.open('about:blank');
+      await page.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
+      await page.send('Page.navigate', { url: `http://localhost:${PORT + side}/dev/ui-check.html?state=home&freeze=1&slot=${edit ? 1 : 0}` });
+      await page.until('document.documentElement.dataset.ready === "1"', '載入', 15000);
+      const data = await page.evaluate(HOUSE.replaceAll('__EDIT__', String(edit)));
+      await page.send('Page.close');
+      return data;
+    }));
+    if (x !== y) bad++;
+    console.log(x === y ? '✓' : '✗', `房屋-${size.join('x')}${edit ? '-佈置' : ''}`, x === y ? '完全相同' : `不同：${x.slice(0, 40)} → ${y.slice(0, 40)}`);
+  }));
 } finally {
   await browser.close();
   servers.forEach((s) => s.kill());

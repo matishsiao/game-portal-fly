@@ -1003,7 +1003,7 @@ function homeIconUrl(key, locked = false) {
     g.drawImage(src, Math.round((box - w * fit) / 2), Math.round((box - h * fit) / 2), Math.round(w * fit), Math.round(h * fit));
     if (locked) {
       g.globalCompositeOperation = 'source-in';
-      g.fillStyle = '#5a5068';
+      g.fillStyle = '#7a7088';
       g.fillRect(0, 0, box, box);
     }
     homeIconCache.set(id, c.toDataURL());
@@ -1069,7 +1069,7 @@ function homePanel(ch) {
   const h = home.homeOf(ch);
   home.tickHome(ch, Date.now());
   const prog = home.recipeProgress(ch);
-  const tabs = [['mats', '家園'], ['goods', '物產<br>料理'], ['book', `圖鑑<br>${prog.furniture + prog.decor}／${prog.furnitureTotal + prog.decorTotal}`], ['diary', '連動<br>日記'], ['market', '市集']]
+  const tabs = [['mats', '家園'], ['goods', '物產<br>料理'], ['book', `圖鑑<br>${prog.furniture + prog.decor}/${prog.furnitureTotal + prog.decorTotal}`], ['diary', '連動<br>日記'], ['market', '市集']]
     .map(([k, name]) => `<button type="button" role="tab" data-home-tab="${k}" aria-selected="${app.homeTab === k}">${name}</button>`).join('');
   const head = `<div class="sub-tabs home-tabs" role="tablist">${tabs}</div>`;
   if (app.homeTab === 'book') return head + homeBookHtml(ch);
@@ -1086,7 +1086,7 @@ function homePanel(ch) {
   const land = LAND[h.level - 1];
   const ready = h.plots.filter((p) => home.cropStage(p) === 2).length;
   const animals = h.placed.filter((p) => ANIMALS[p.id]);
-  const status = [ready && `<img class="gi inline" src="img/guild/i-wheat.webp" alt=""> ${ready} 塊田可以收成`, animals.some((p) => p.stock) && '<img class="gi inline" src="img/guild/i-egg.webp" alt=""> 動物有產物可以收取', animals.some((p) => p.food <= 0) && '🌿 有動物肚子餓了'].filter(Boolean).join('・');
+  const status = [ready && `<img class="gi inline" src="img/guild/i-wheat.webp" alt=""> ${ready} 塊田可以收成`, animals.some((p) => p.stock) && '<img class="gi inline" src="img/guild/i-egg.webp" alt=""> 動物有產物可以收取', animals.some((p) => p.food <= 0) && `<img class="gi inline" src="${homeSmallIcon(RANCH.feed)}" alt=""> 有動物肚子餓了`].filter(Boolean).join('・');
   const need = home.expandNeed(ch);
   const expand = need.max
     ? '<span class="muted small">已經是最大的土地了。</span>'
@@ -1113,7 +1113,7 @@ function homeBookHtml(ch) {
   const type = app.homeBook;
   const cats = type === 'furniture' ? FURNITURE_CATS : type === 'decor' ? DECOR_CATS : { festival: '節慶裝飾' };
   const festival = HOME_ITEM_KEYS.filter((k) => HOME_ITEMS[k].type === 'festival');
-  const kinds = [['furniture', `家具 ${prog.furniture}／${prog.furnitureTotal}`], ['decor', `裝飾 ${prog.decor}／${prog.decorTotal}`], ['festival', `節慶 ${festival.filter((k) => home.knowsRecipe(ch, k)).length}／${festival.length}`]]
+  const kinds = [['furniture', `家具 ${prog.furniture}/${prog.furnitureTotal}`], ['decor', `裝飾 ${prog.decor}/${prog.decorTotal}`], ['festival', `節慶 ${festival.filter((k) => home.knowsRecipe(ch, k)).length}/${festival.length}`]]
     .map(([k, name]) => `<button type="button" class="chip-btn${type === k ? ' on' : ''}" data-home-book="${k}">${name}</button>`).join('');
   // 每個分類一組格子。
   const groups = Object.entries(cats).map(([cat, name]) => {
@@ -1552,13 +1552,13 @@ async function openHomeChest(ch) {
     const h = ch.home;
     const cap = home.chestCapacity(h);
     const menu = [
-      ...h.chest.map((it) => ({ label: itemCellInner(it), value: `out:${it.id}`, className: `inv-cell r${it.rarity}` })),
+      ...h.chest.map((it) => gearMenuCell(it, 'out')),
     ];
-    const bag = ch.bag.map((it) => ({ label: itemCellInner(it), value: `in:${it.id}`, className: `inv-cell r${it.rarity}` }));
+    const bag = ch.bag.map((it) => gearMenuCell(it, 'in'));
     const pick = await openModal({
       title: `家用寶箱 ${h.chest.length}／${cap}`,
       html: `<p class="muted small">點寶箱裡的裝備拿出來，點背包的裝備放進去。每擺一個家用寶箱多 ${HOME_CHEST.slots} 格（最多 ${HOME_CHEST.maxChests} 個）。</p><h3>寶箱</h3>`,
-      menu: [...menu, ...(bag.length ? [{ label: '<b>── 背包 ──</b>', value: null, className: 'menu-sep', disabled: true }] : []), ...bag],
+      menu: [...menu, ...(bag.length ? [{ label: '背包', value: null, className: 'menu-sep', disabled: true }] : []), ...bag],
       menuClass: 'menu-grid', actions: [{ label: '關閉', value: null }],
     });
     if (!pick) return;
@@ -1569,12 +1569,13 @@ async function openHomeChest(ch) {
 }
 
 /**
- * 裝備格子的內容（圖示與強化值），對話框選單用。
+ * 對話框選單中的一格裝備（家用寶箱與展示架），圖下方顯示名稱。
  * @param {object} it 裝備。
- * @returns {string} HTML。
+ * @param {string} dir 點了要做的事：in 放進去、out 拿出來。
+ * @returns {object} 選單項目。
  */
-function itemCellInner(it) {
-  return `<img src="${iconUrl(itemIconName(it))}" alt="">${it.enhance ? `<b class="cell-plus">+${it.enhance}</b>` : ''}<small class="cell-name">${esc(it.name)}</small>`;
+function gearMenuCell(it, dir) {
+  return { label: `${gearFace(it)}<small class="cell-name">${esc(it.name)}</small>`, value: `${dir}:${it.id}`, className: `inv-cell r${it.rarity}`, aria: gearLabel(it) };
 }
 
 /**
@@ -1586,12 +1587,12 @@ async function openShelf(ch, index) {
   for (;;) {
     const p = ch.home.placed[index];
     if (!p) return;
-    const shown = p.show.map((it) => ({ label: itemCellInner(it), value: `out:${it.id}`, className: `inv-cell r${it.rarity}` }));
-    const bag = p.show.length < SHELF_SLOTS ? ch.bag.map((it) => ({ label: itemCellInner(it), value: `in:${it.id}`, className: `inv-cell r${it.rarity}` })) : [];
+    const shown = p.show.map((it) => gearMenuCell(it, 'out'));
+    const bag = p.show.length < SHELF_SLOTS ? ch.bag.map((it) => gearMenuCell(it, 'in')) : [];
     const pick = await openModal({
       title: `展示架 ${p.show.length}／${SHELF_SLOTS}`,
       html: '<p class="muted small">把最得意的裝備擺出來展示（傳說裝備最有面子）！點架上的裝備拿下來，點背包的裝備擺上去。</p>',
-      menu: [...shown, ...(bag.length ? [{ label: '<b>── 背包 ──</b>', value: null, className: 'menu-sep', disabled: true }] : []), ...bag],
+      menu: [...shown, ...(bag.length ? [{ label: '背包', value: null, className: 'menu-sep', disabled: true }] : []), ...bag],
       menuClass: 'menu-grid', actions: [{ label: '關閉', value: null }],
     });
     if (!pick) return;
@@ -1774,6 +1775,7 @@ function renderHouseBar(ch) {
   $('house-edit-btn').classList.toggle('on', editing);
   $('house-edit-btn').textContent = editing ? '完成' : '佈置';
   $('house-back-btn').hidden = editing;
+  $('house').querySelector('a.portal').classList.toggle('away', editing);
   $('house-title').textContent = editing ? '佈置模式' : `${ch.name} 的家`;
   renderHouseEditUI(ch);
   if (!editing) {
@@ -5378,6 +5380,7 @@ async function leaveToPortal(e) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   e.preventDefault();
   const { href } = e.currentTarget;
+  if (app.house) await store.saveProgress(currentChar());
   await saveBeforeUpdate();
   location.href = href;
 }

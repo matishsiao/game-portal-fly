@@ -1,5 +1,5 @@
 // 截下選單的實際畫面並檢查版面（需要本機 Chrome；加 --webkit 改用 macOS 內建的 WebKit）。
-// 用法：node scripts/ui-shots.mjs <輸出目錄> [--only 正規式] [--sizes 375x812,320x568] [--themes light,dark] [--webkit] [--long] [--src 其他版本的 src 目錄]
+// 用法：node scripts/ui-shots.mjs <輸出目錄> [--only 正規式] [--sizes 375x812,320x568] [--themes light,dark] [--webkit] [--long] [--contrast] [--src 其他版本的 src 目錄]
 // 檔名為「<畫面>-<寬>x<高>[-dark].png」。
 
 import { spawn } from 'node:child_process';
@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { findChrome, launch, sleep } from '../../../tests/cdp.mjs';
 import { launchWebKit } from '../../../tests/webkit.mjs';
-import { SCREENS, CHECK } from './ui-screens.mjs';
+import { SCREENS, CHECK, TEXTS, CONTRAST } from './ui-screens.mjs';
 
 const [out, ...rest] = process.argv.slice(2);
 /**
@@ -21,6 +21,7 @@ const only = new RegExp(arg('--only', '.'));
 const sizes = arg('--sizes', '375x812').split(',').map((s) => s.split('x').map(Number));
 const themes = arg('--themes', 'light').split(',');
 const long = rest.includes('--long');
+const contrast = rest.includes('--contrast') && !rest.includes('--webkit');
 const PORT = Number(process.env.PORT) || 5391;
 const HERE = resolve(import.meta.dirname, '..');
 const src = arg('--src', '');
@@ -72,6 +73,13 @@ async function take({ name, query = '', run = '', width, height, theme }, slot) 
       const clip = long ? { clip: { x: 0, y: 0, width, height: Math.ceil(metrics.cssContentSize.height), scale: 1 } } : {};
       const shot = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: long, ...clip });
       writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      if (contrast) {
+        const texts = await page.evaluate(TEXTS);
+        await page.evaluate("document.head.insertAdjacentHTML('beforeend', '<style>*, *::before, *::after { color: transparent !important; text-shadow: none !important; }</style>')");
+        const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+        const low = await page.evaluate(`(${CONTRAST})(${JSON.stringify(data)}, ${JSON.stringify(texts)}, 2)`);
+        if (low.length) console.log('　對比不足', id, low.join('、'));
+      }
     }
   } catch (error) {
     bad++;

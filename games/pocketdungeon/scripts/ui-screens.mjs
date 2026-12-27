@@ -6,6 +6,15 @@ const go = (tab, more = '') => `await tap('[data-char="warrior"]'); await until(
 /** 繼續探險並立刻以指定的方式結束，等結算出現。 */
 const end = (how) => `await tap('#continue-btn'); await until(() => app.world); await tap('#resume-btn'); window.${how}(); await until(() => !$('#modal').hidden);`;
 
+/** 走進家裡，再與指定的物件或田地互動。 */
+const house = (more = '') => go('home', `await tap('[data-go-house]'); await until(() => app.house); ${more}`);
+
+/** 接續正在顯示題目卡的探險。 */
+const card = (more = '') => `await tap('#continue-btn'); await until(() => app.world); $('#pause-cover').hidden = true; await until(() => app.quiz && app.quiz.phase !== 'wait'); ${more}`;
+
+/** 等防誤觸時間過去，再點第幾個選項：對的或錯的。 */
+const answer = (right) => `await until(() => performance.now() > app.quiz.ready); const q = app.quiz.question || app.world.altar.question; await tap('#quiz-options button:nth-child(' + ((${right} ? q.answer : (q.answer + 1) % q.options.length) + 1) + ')');`;
+
 /** 所有畫面：名稱對應 query（ui-check.html 的參數）與 run（在頁面執行的步驟）。 */
 export const SCREENS = {
   home: {},
@@ -103,20 +112,98 @@ export const SCREENS = {
   leech: { run: go('hero', "await tap('[data-info=leech]');") },
   'hero-delete': { run: go('hero', "await tap('[data-delete]');") },
   ability: { run: go('bag', "await tap('[data-ability]');") },
+  'home-tab': { query: 'state=home', run: go('home') },
+  'home-tab-new': { run: go('home') },
+  'home-goods': { query: 'state=home', run: go('home', "await tap('[data-home-tab=goods]');") },
+  'home-book': { query: 'state=home', run: go('home', "await tap('[data-home-tab=book]');") },
+  'home-festival': { query: 'state=home', run: go('home', "await tap('[data-home-tab=book]'); await tap('[data-home-book=festival]');") },
+  'home-diary': { query: 'state=home', run: go('home', "await tap('[data-home-tab=diary]');") },
+  'home-market': { query: 'state=home', run: go('home', "await tap('[data-home-tab=market]');") },
+  'home-item': { query: 'state=home', run: go('home', "await tap('[data-home-tab=book]'); await tap('[data-home-item]');") },
+  'home-item-lock': { query: 'state=home', run: go('home', "await tap('[data-home-tab=book]'); await tap('[data-home-item].locked');") },
+  'shop-home': { query: 'state=home', run: go('shop', "[...document.querySelectorAll('.village-panel h3')].find((h) => h.textContent.startsWith('種子')).scrollIntoView();") },
+  house: { query: 'state=home', run: house() },
+  'house-edit': { query: 'state=home', run: house("await tap('#house-edit-btn');") },
+  'house-place': { query: 'state=home', run: house("await tap('#house-edit-btn'); await tap('[data-house-pick]');") },
+  'house-select': { query: 'state=home', run: house("await tap('#house-edit-btn'); app.house.selected = 0; app.house.hooks.select(0);") },
+  'house-tile': { query: 'state=home', run: house("await tap('#house-edit-btn'); await tap('[data-house-tab=tile]');") },
+  workbench: { query: 'state=home', run: house("app.house.hooks.interact({ kind: 'item', index: 0 }); await until(() => !$('#modal').hidden);") },
+  herb: { query: 'state=home', run: house("__place('brew'); await until(() => !$('#modal').hidden);") },
+  'herb-one': { query: 'state=home', run: house("__place('brew'); await until(() => !$('#modal').hidden); await tap('#modal .inv-cell:nth-child(6)');") },
+  chest: { query: 'state=home', run: house("app.chars.get('warrior').home.chest.push(...app.chars.get('warrior').bag.splice(0, 3)); __place('chest'); await until(() => !$('#modal').hidden);") },
+  shelf: { query: 'state=home', run: house("__place('display'); await until(() => !$('#modal').hidden);") },
+  dye: { query: 'state=home', run: house("await tap('#house-edit-btn'); app.house.selected = 0; app.house.hooks.select(0); await tap('[data-float=dye]');") },
+  animal: { query: 'state=home', run: house("__place('animal'); await until(() => !$('#modal').hidden);") },
+  plant: { query: 'state=home', run: house("app.house.hooks.interact({ kind: 'plot', index: 0 }); await until(() => !$('#modal').hidden);") },
+  crop: { query: 'state=home', run: house("Object.assign(app.chars.get('warrior').home.plots[0], { crop: 'apple', grown: 60000 }); app.house.hooks.interact({ kind: 'plot', index: 0 }); await until(() => !$('#modal').hidden);") },
+  'crop-clear': { query: 'state=home', run: house("Object.assign(app.chars.get('warrior').home.plots[0], { crop: 'apple', grown: 60000 }); app.house.hooks.interact({ kind: 'plot', index: 0 }); await until(() => !$('#modal').hidden); await tap('#modal-actions button:nth-child(2)');") },
+  harvest: { query: 'state=home', run: house("app.chars.get('warrior').home.diary = []; Object.assign(app.chars.get('warrior').home.plots[0], { crop: 'apple', grown: 1e12 }); app.house.hooks.interact({ kind: 'plot', index: 0 }); await until(() => !$('#modal').hidden);") },
+  'quiz-level': { query: 'card=break-level', run: card() },
+  'quiz-math': { query: 'card=break-ask', run: card() },
+  'quiz-word': { query: 'card=break-word', run: card() },
+  'quiz-right': { query: 'card=break-ask', run: card(answer(true)) },
+  'quiz-wrong': { query: 'card=break-word', run: card(answer(false)) },
+  'altar-ask': { query: 'card=altar-ask', run: card() },
+  'altar-fix': { query: 'card=altar-ask', run: card(answer(false)) },
+  'altar-math': { query: 'card=altar-math', run: card() },
+  'altar-pick': { query: 'card=altar-pick', run: card() },
+  'elem-ask': { query: 'card=elem-ask', run: card("await until(() => performance.now() > app.quiz.ready); await tap('#quiz-options button:nth-child(2)');") },
+  'elem-tip': { query: 'card=elem-tip', run: "await tap('#continue-btn'); await until(() => app.world); await tap('#resume-btn'); await until(() => app.quiz);" },
 };
 
 /** 檢查水平捲動、超出畫面、小於 44 的觸控區、被截斷或溢出按鈕的文字，以及最小字級。 */
 export const CHECK = `(() => {
-  const root = document.querySelector('#modal').hidden ? document.querySelector('#pause-cover:not([hidden])') || document.querySelector('main:not([hidden])') : document.querySelector('#modal');
+  const root = document.querySelector('#modal').hidden ? document.querySelector('#quiz:not([hidden])') || document.querySelector('#pause-cover:not([hidden])') || document.querySelector('main:not([hidden])') : document.querySelector('#modal');
   const seen = [...root.querySelectorAll('button, a, input')].filter((e) => e.getClientRects().length);
   const name = (e) => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 14);
   const scrolls = (e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowX);
   return {
     overflow: document.documentElement.scrollWidth - innerWidth,
     outside: seen.filter((e) => { const r = e.getBoundingClientRect(); return (r.left < -1 || r.right > innerWidth + 1) && !e.closest('.scroll-x, .palette, .house-stage'); }).map(name),
-    small: seen.map((e) => [name(e), e.getBoundingClientRect(), e]).filter(([, r, e]) => !e.matches('.static, [tabindex="-1"], input[type=checkbox]') && (r.width < 43.5 || r.height < 43.5)).map(([n, r]) => n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)),
+    small: seen.map((e) => [name(e), e.getBoundingClientRect(), e]).filter(([, r, e]) => !e.matches('.static, .menu-sep, [tabindex="-1"], input[type=checkbox]') && (r.width < 43.5 || r.height < 43.5)).map(([n, r]) => n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)),
     cut: [...root.querySelectorAll('*')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible' && !scrolls(e) && !e.closest('.may-cut')).map((e) => e.className + ':' + e.textContent.trim().slice(0, 12)),
     spill: seen.flatMap((e) => { const b = e.getBoundingClientRect(); return [...e.querySelectorAll('b, small, span'), e].filter((t) => { if (![...t.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) return false; const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1 || r.bottom > b.bottom + 1 || r.top < b.top - 1); }).map((t) => t.textContent.trim().slice(0, 14)); }),
     minFont: Math.min(...[...root.querySelectorAll('*')].filter((e) => e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
   };
 })()`;
+
+/** 列出畫面上看得到的文字：位置、顏色（含透明度）與字級，供對比檢查使用；停用的按鈕另外標示。 */
+export const TEXTS = `(() => {
+  const root = document.querySelector('#modal').hidden ? document.querySelector('#quiz:not([hidden])') || document.querySelector('#pause-cover:not([hidden])') || document.querySelector('main:not([hidden])') : document.querySelector('#modal');
+  const out = [];
+  for (const e of root.querySelectorAll('*')) {
+    const own = [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim());
+    if (!own.length || !e.getClientRects().length || e.closest('canvas, .hud, .pad')) continue;
+    const g = document.createRange(); g.selectNodeContents(own[0]);
+    const r = g.getClientRects()[0];
+    if (!r || r.width < 2) continue;
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx > innerWidth || cy > innerHeight) continue;
+    const hit = document.elementFromPoint(cx, cy);
+    if (hit && hit !== e && !e.contains(hit) && !hit.contains(e)) continue;
+    let alpha = 1; for (let p = e; p; p = p.parentElement) alpha *= Number(getComputedStyle(p).opacity);
+    out.push({ text: own[0].data.trim().slice(0, 12), cls: e.className || e.tagName, off: !!e.closest(':disabled'), alpha, color: getComputedStyle(e).color, box: [r.left, r.top, r.width, r.height] });
+  }
+  return out;
+})()`;
+
+/** 比對文字顏色與「把字變透明後」的實際背景，回傳對比不到 4.5 的文字。 */
+export const CONTRAST = `async (png, texts, scale) => {
+  const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode();
+  const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+  const lin = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+  const lum = ([r, g2, b]) => 0.2126 * lin(r) + 0.7152 * lin(g2) + 0.0722 * lin(b);
+  const bad = [];
+  for (const t of texts) {
+    const [x, y, w, h] = t.box.map((v) => Math.max(1, Math.round(v * scale)));
+    const d = g.getImageData(x, y, w, h).data; const bg = [0, 0, 0];
+    for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) bg[j] += d[k + j];
+    for (let j = 0; j < 3; j++) bg[j] /= d.length / 4;
+    const m = t.color.match(/[\\d.]+/g).map(Number); const a = (m[3] ?? 1) * t.alpha;
+    const fg = bg.map((v, j) => v * (1 - a) + m[j] * a);
+    const [hi, lo] = [lum(fg), lum(bg)].sort((p, q) => q - p); const ratio = (hi + 0.05) / (lo + 0.05);
+    if (ratio < 4.5) bad.push((t.off ? '（停用）' : '') + t.text + ' ' + ratio.toFixed(1) + ' [' + t.cls + ']');
+  }
+  return [...new Set(bad)];
+}`;

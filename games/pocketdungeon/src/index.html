@@ -83,10 +83,11 @@
   </main>
 
   <main id="house" class="screen house" hidden>
-    <header class="village-bar house-bar-top">
-      <button type="button" id="house-back-btn" class="bar-btn">‹ 村莊</button>
-      <b id="house-title" class="house-title">我的家</b>
-      <button type="button" id="house-edit-btn" class="bar-btn house-edit-btn">佈置</button>
+    <header class="village-bar">
+      <a class="bar-btn portal" href="../" aria-label="回到大廳（先存檔）" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="house-back-btn" class="bar-btn" aria-label="回村莊"><img class="gi" src="img/guild/i-back.webp" alt="" width="32" height="32"></button>
+      <b id="house-title" class="house-title may-cut">我的家</b>
+      <button type="button" id="house-edit-btn" class="house-edit-btn">佈置</button>
     </header>
     <div class="house-view">
       <div id="house-stage" class="house-stage"><canvas id="house-canvas" class="house-canvas" aria-label="我的家：點地板走過去，點工作台製作家具"></canvas></div>
