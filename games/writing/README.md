@@ -23,6 +23,8 @@
 - `src/js/writing/`：題庫查詢與挑題。
 - `src/js/storage.js`：進度、統計、待練習、獎勵與草稿。
 - `src/js/playlog.js`：共用遊玩歷程與凍結模組的原樣複本。
+- `src/css/ui.css`、`src/js/ui.js`、`src/img/ui/`：共用介面套件的複本，不得直接修改；主題色與特有畫面寫在 `src/css/style.css`。
+- `src/img/`、`design/`：首頁主圖、背景與角色，以及它們的設計圖。
 - `src/data/questions.json`：原創固定題庫（四級各 100 題，已經獨立審題）。
 - `scripts/`：建置、預覽、圖示與題庫檢查。
 - `tests/`：Node.js 單元測試。

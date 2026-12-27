@@ -6,7 +6,7 @@ import { createEditor } from './editor.js';
 import { drawLive, drawOverview, LIVE_LIMIT } from './wave.js';
 import { loadAll, save, remove, saveSummary } from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
-import { setupShell } from './shell.js';
+import { ask, closeDialogs, setupShell } from './shell.js';
 
 /** 單段錄音的長度上限（秒）；錄音中的原始音訊放在記憶體，避免手機記憶體不足。 */
 const MAX_SECONDS = 30 * 60;
@@ -126,11 +126,31 @@ function startTicking() {
 
 // ---------- 錄音 ----------
 
+/**
+ * 更新錄音長度；頂部列也顯示，捲動到列表時仍看得到。
+ * @param {number} seconds 秒數。
+ */
+function renderTime(seconds) {
+  const text = formatTime(seconds);
+  if ($('time').textContent === text) return;
+  $('time').textContent = text;
+  $('rec-flag-time').textContent = text;
+}
+
+/** 錄音按鈕停用前是否有焦點。 */
+let recFocused = false;
+
 /** 依錄音狀態更新按鈕與標示。 */
 function renderMode() {
   const busy = mode === 'recording' || mode === 'paused';
   $('rec-btn').classList.toggle('active', busy);
+  // 準備與儲存時會短暫停用而失去焦點，恢復後還給它，鍵盤使用者才能直接按下停止。
+  if (document.activeElement === $('rec-btn')) recFocused = true;
   $('rec-btn').disabled = !busy && mode !== 'idle';
+  if (recFocused && !$('rec-btn').disabled) {
+    recFocused = false;
+    if (document.activeElement === document.body) $('rec-btn').focus({ preventScroll: true });
+  }
   for (const id of ['edit-btn', 'import-btn', 'delete-btn']) $(id).disabled = mode !== 'idle';
   $('convert-btn').disabled = mode !== 'idle' && mode !== 'converting';
   $('rec-label').textContent = busy ? '停止並儲存' : mode === 'starting' ? '準備中…' : mode === 'saving' ? '儲存中…' : '開始錄音';
@@ -140,7 +160,11 @@ function renderMode() {
   $('seek').disabled = mode !== 'idle';
   const playing = !audio.paused;
   $('state').textContent = { recording: '● 錄音中', paused: '錄音已暫停', starting: '等待麥克風', saving: '儲存中', converting: '轉檔中', importing: '匯入中' }[mode] || (playing ? '▶ 播放中' : '待命');
-  $('state').classList.toggle('rec', mode === 'recording');
+  // 樣式依狀態改變整個畫面：錄音中為紅框紅底，暫停為黃框；頂部列同時改為顯示狀態與時間。
+  document.body.dataset.mode = busy ? mode : '';
+  $('rec-flag').hidden = !busy;
+  $('rec-flag-text').textContent = mode === 'paused' ? '❚❚ 錄音已暫停' : '● 錄音中';
+  document.title = busy ? `${mode === 'paused' ? '❚❚ 已暫停' : '● 錄音中'}｜錄音程式` : '錄音程式';
 }
 
 /**
@@ -150,6 +174,9 @@ function renderMode() {
 function setMode(next) {
   mode = next;
   renderMode();
+  // 聲波的顏色隨狀態改變。
+  live.dirty = true;
+  startTicking();
 }
 
 /** 錄音中保持螢幕開啟；手機鎖定螢幕會中斷麥克風。 */
@@ -180,7 +207,7 @@ async function startRecording() {
   setMode('starting');
   resetLive();
   renderLive();
-  $('time').textContent = formatTime(0);
+  renderTime(0);
   try {
     setSession('play-and-record');
     ensureContext();
@@ -188,7 +215,7 @@ async function startRecording() {
       ctx,
       ({ peak, power, seconds }) => {
         pushLevel(peak, power);
-        $('time').textContent = formatTime(seconds);
+        renderTime(seconds);
         if (seconds >= MAX_SECONDS) stopRecording('已達單段 30 分鐘上限，錄音已自動停止並儲存。');
       },
       () => stopRecording('麥克風中斷，已儲存中斷前的錄音。'),
@@ -407,7 +434,8 @@ async function togglePlay() {
 /** 播放狀態改變時更新按鈕與畫面。 */
 function onPlayState() {
   const playing = !audio.paused;
-  $('play-btn').textContent = playing ? '❚❚ 暫停' : '▶ 播放';
+  $('play-btn').textContent = playing ? '暫停' : '播放';
+  $('play-btn').classList.toggle('pause', playing);
   renderMode();
   renderLive();
   renderPosition();
@@ -466,7 +494,7 @@ function shareFile(rec) {
 /** 重新命名目前選取的錄音。 */
 async function rename() {
   const rec = selected;
-  const name = (window.prompt('錄音名稱', rec.name) || '').trim().slice(0, 60);
+  const name = ((await ask({ title: '改名', ok: '儲存', input: { label: '錄音名稱', value: rec.name, max: 60 } })) || '').trim().slice(0, 60);
   if (!name || name === rec.name) return;
   const before = rec.name;
   rec.name = name;
@@ -483,7 +511,7 @@ async function rename() {
 /** 確認後刪除目前選取的錄音。 */
 async function removeSelected() {
   const rec = selected;
-  if (!window.confirm(`確定刪除「${rec.name}」？刪除後無法復原。`)) return;
+  if ((await ask({ title: '確定刪除這段錄音？', text: `「${rec.name}」刪除後無法復原。`, ok: '刪除', danger: true })) === null) return;
   try {
     if (!rec.unsaved) await remove(rec.id);
   } catch {
@@ -528,6 +556,41 @@ async function openEditor() {
   }
 }
 
+/** 使用者已同意離開；離開時不再由瀏覽器詢問一次。 */
+let leaving = false;
+
+/**
+ * 是否有離開頁面就會消失的內容：錄音中、處理中、編輯結果尚未另存，或錄音無法存入瀏覽器。
+ * @returns {boolean} 有時為 true。
+ */
+const risky = () => mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved);
+
+/**
+ * 按左上角的小房子時：沒有會遺失的內容就直接離開，否則先留下並詢問。
+ * @returns {boolean} 是否直接離開。
+ */
+function beforeLeave() {
+  if (!risky()) return true;
+  confirmLeave();
+  return false;
+}
+
+/** 錄音中先確認、存好再回大廳；其他會遺失的內容也先確認。 */
+async function confirmLeave() {
+  if (mode === 'recording' || mode === 'paused') {
+    if ((await ask({ title: '還在錄音', text: '會先停止並儲存這段錄音，再回到大廳。', ok: '儲存並離開' })) === null) return;
+    await stopRecording();
+    // 沒有錄到聲音或存檔失敗時留在這裡，讓使用者看到原因。
+    if (!$('notice').hidden) return;
+  }
+  if (risky()) {
+    const text = editor.isDirty() ? '編輯結果尚未另存，離開後會消失。' : mode !== 'idle' ? '還在處理音檔，離開會中斷。' : '有錄音無法存入這個瀏覽器，離開後會消失，請先下載。';
+    if ((await ask({ title: '確定回到大廳？', text, ok: '離開', danger: true })) === null) return;
+  }
+  leaving = true;
+  window.location.href = document.querySelector('a.lobby-home').href;
+}
+
 /** 綁定所有事件。 */
 function bindEvents() {
   $('rec-btn').addEventListener('click', () => (mode === 'idle' ? startRecording() : stopRecording()));
@@ -560,7 +623,8 @@ function bindEvents() {
     } else if (mode === 'recording' || mode === 'paused') keepAwake();
   });
   window.addEventListener('beforeunload', (e) => {
-    if (mode !== 'idle' || editor.isDirty() || list.some((r) => r.unsaved)) e.preventDefault();
+    if (leaving) return;
+    if (risky()) e.preventDefault();
   });
   new ResizeObserver(() => {
     renderLive();
@@ -575,7 +639,7 @@ async function init() {
     const ok = mode === 'idle' && !editor.isDirty();
     if (!ok) notice('請先停止錄音或另存編輯結果，再更新。');
     return ok;
-  });
+  }, beforeLeave);
   if (window.history.state === 'editor') window.history.replaceState(null, '');
   bindEvents();
   renderMode();
@@ -583,6 +647,7 @@ async function init() {
     /** 凍結時停止播放，並儲存錄到一半的內容。 */
     onLock: () => {
       play.flush();
+      closeDialogs();
       audio.pause();
       editor.stop();
       stopRecording();
