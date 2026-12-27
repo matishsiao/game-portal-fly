@@ -14,6 +14,8 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/frames.css">
+  <link rel="stylesheet" href="css/guild.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
@@ -55,27 +57,27 @@
 
   <main id="village" class="screen village" hidden>
     <header class="village-bar">
-      <button type="button" id="village-home-btn" class="bar-btn" aria-label="回首頁">‹ 首頁</button>
+      <a class="bar-btn portal" href="../" aria-label="回到大廳（先存檔）" hidden><img class="gi" src="img/guild/i-home.webp" alt="" width="32" height="32"></a>
+      <button type="button" id="village-home-btn" class="bar-btn" aria-label="回遊戲首頁"><img class="gi" src="img/guild/i-back.webp" alt="" width="32" height="32"></button>
       <div class="village-info">
         <img id="village-avatar" class="avatar" alt="">
         <div>
-          <strong id="village-name"></strong>
-          <span id="village-level" class="muted"></span>
+          <strong id="village-name" class="may-cut"></strong>
+          <span class="info-line"><span id="village-level"></span><b id="village-gold" class="gold-chip" aria-label="金幣"></b></span>
         </div>
       </div>
-      <button type="button" id="codex-btn" class="gift-btn codex-btn" aria-label="怪物研究冊">📖<b id="codex-count"></b></button>
-      <button type="button" id="gift-btn" class="gift-btn" aria-label="獲得紀錄" hidden>🎁<b id="gift-count"></b></button>
-      <span id="village-gold" class="gold-chip" aria-label="金幣"></span>
+      <button type="button" id="codex-btn" class="bar-btn" aria-label="怪物研究冊"><img class="gi" src="img/guild/i-codex.webp" alt="" width="32" height="32"><b id="codex-count"></b></button>
+      <button type="button" id="gift-btn" class="bar-btn" aria-label="獲得紀錄" hidden><img class="gi" src="img/guild/i-chest.webp" alt="" width="32" height="32"><b id="gift-count"></b></button>
     </header>
     <nav id="village-tabs" class="village-tabs" role="tablist">
-      <button type="button" role="tab" data-tab="gate">地城</button>
-      <button type="button" role="tab" data-tab="shop">商店</button>
-      <button type="button" role="tab" data-tab="smith">鐵匠</button>
-      <button type="button" role="tab" data-tab="gem">寶石</button>
-      <button type="button" role="tab" data-tab="bag">倉庫</button>
-      <button type="button" role="tab" data-tab="home">家園</button>
-      <button type="button" role="tab" data-tab="skill">技能</button>
-      <button type="button" role="tab" data-tab="hero">角色</button>
+      <button type="button" role="tab" data-tab="gate"><img class="gi" src="img/guild/i-gate.webp" alt="" width="32" height="32"><span>地城</span></button>
+      <button type="button" role="tab" data-tab="shop"><img class="gi" src="img/guild/i-shop.webp" alt="" width="32" height="32"><span>商店</span></button>
+      <button type="button" role="tab" data-tab="smith"><img class="gi" src="img/guild/i-smith.webp" alt="" width="32" height="32"><span>鐵匠</span></button>
+      <button type="button" role="tab" data-tab="gem"><img class="gi" src="img/guild/i-gem.webp" alt="" width="32" height="32"><span>寶石</span></button>
+      <button type="button" role="tab" data-tab="bag"><img class="gi" src="img/guild/i-bag.webp" alt="" width="32" height="32"><span>倉庫</span></button>
+      <button type="button" role="tab" data-tab="home"><img class="gi" src="img/guild/i-garden.webp" alt="" width="32" height="32"><span>家園</span></button>
+      <button type="button" role="tab" data-tab="skill"><img class="gi" src="img/guild/i-skill.webp" alt="" width="32" height="32"><span>技能</span></button>
+      <button type="button" role="tab" data-tab="hero"><img class="gi" src="img/guild/i-hero.webp" alt="" width="32" height="32"><span>角色</span></button>
     </nav>
     <section id="village-panel" class="village-panel" role="tabpanel"></section>
     <p id="village-message" class="village-message" aria-live="polite"></p>
