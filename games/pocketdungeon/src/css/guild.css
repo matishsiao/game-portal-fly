@@ -126,9 +126,11 @@ body:not(.in-game) {
   border-image-source: var(--f-plate);
 }
 
-.tool-btn:disabled, .expand-btn:disabled, .modal-actions button:disabled, .menu-list button:disabled {
+/* 停用的按鈕：變淡的木牌，文字維持清楚。 */
+.primary-btn:disabled, .tool-btn:disabled, .expand-btn:disabled, .modal-actions button:disabled, .menu-list button:disabled, .menu-row button:disabled {
   border-image-source: var(--f-dim);
-  opacity: 0.7;
+  color: var(--text);
+  opacity: 1;
 }
 
 .tool-btn:active:not(:disabled), .expand-btn:active:not(:disabled), .modal-actions button:active:not(:disabled), .menu-list button:active:not(:disabled), .menu-row button:active {
@@ -605,7 +607,7 @@ body:not(.in-game) {
 }
 
 .pause-card .tool-btn small {
-  color: #f0cf98;
+  color: #f8dfb4;
   font-size: 13px;
   font-weight: 400;
 }
@@ -726,7 +728,7 @@ body:not(.in-game) {
 .info-line {
   display: flex;
   gap: 8px;
-  color: #f0cf98;
+  color: #f8dfb4;
   font-size: 13px;
   white-space: nowrap;
 }
@@ -2430,7 +2432,7 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
 
 .codex-banner small {
   display: block;
-  color: #f0cf98;
+  color: #f8dfb4;
   font-size: 13px;
 }
 

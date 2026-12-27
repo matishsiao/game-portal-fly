@@ -21,7 +21,7 @@ const FRAMES = {
     well: { line: '#d9b272', face: '#fae3b2' },
     empty: { line: '#cfa566', face: '#f1d6a0', lo: '#e2c083' },
     wood: { line: '#2f150a', face: '#8b4f2b', hi: '#bd7b46', lip: '#54290f', lipH: 1 },
-    dim: { line: '#4a2410', face: '#a8683a', hi: '#c98a54', lip: '#7a4420', lipH: 1 },
+    dim: { line: '#7a4a26', face: '#cf9a62', hi: '#e2b580', lip: '#9c6434', lipH: 1 },
     sign: { line: '#2f150a', face: '#8b4f2b', hi: '#bd7b46', lo: '#6d3a1c', lip: '#54290f', lipH: 1, stud: '#e8c27a' },
     plate: { line: '#33070e', rim: '#f2b93f', face: '#9a1f30', hi: '#ffe08a', lip: '#a4640f', lipH: 1 },
     slot: { line: '#1d1420', rim: '#7f7888', face: '#352b3b' },
