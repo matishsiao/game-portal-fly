@@ -12,13 +12,15 @@
 | `npm run preview:https` | 同上但使用 HTTPS（mkcert 憑證），供手機透過區網測試 |
 | `npm test` | 單元測試 |
 | `npm run icons` | 重新產生 `src/icons/` 圖示 |
+| `npm run art` | 從 `design/` 重新產生 `src/img/`，並從 `shared/ui/` 更新 `src/js/ui.js` 與圖示（需要本機 Chrome） |
 
 ## 專案結構
 
 ```
 src/
   index.html, manifest.webmanifest, icons/, sw.js
-  css/base.css          工具共用樣式（與另一個工具逐字相同）
+  img/                  標題小圖、按鈕圖示與空白狀態的角色（由 scripts/make-art.mjs 產生）；ui/ 為共用介面套件的圖示
+  css/base.css          工具共用樣式：按鈕、頂部列、卡片、對話框（與另一個工具逐字相同）
   css/style.css         本工具樣式
   js/app.js             畫面、錄音與播放流程、列表、下載與分享
   js/audio.js           分貝、WAV 檔頭、波形縮減、格式與檔名（純邏輯）
@@ -30,9 +32,11 @@ src/
   js/dsp.js             分析與效果的運算（純邏輯）
   js/dsp-worker.js      在背景執行 dsp.js
   js/storage.js         IndexedDB 錄音檔與大廳摘要
-  js/shell.js           工具共用外殼：主題、返回大廳、離線狀態（與另一個工具逐字相同）
+  js/shell.js           工具共用外殼：主題、返回大廳、離線狀態、確認對話框（與另一個工具逐字相同）
+  js/ui.js              小房子與主題按鈕（共用介面套件 shared/ui/ui.js 的複本）
   js/playlog.js         遊玩歷程與帳號凍結（大廳 src/playlog.js 的複本）
-scripts/                build、serve、make-icons
+design/                 設計圖原稿（不隨網站散布）
+scripts/                build、serve、make-icons、make-art
 tests/                  node:test 單元測試
 ```
 
