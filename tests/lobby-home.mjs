@@ -30,6 +30,21 @@ export const FLOWS = {
     move: "document.querySelector('.tile:not(.used)').click()",
     subpages: [],
   },
+  olympiad: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  social: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
+  writing: {
+    start: ["document.querySelector('.difficulty-btn').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [],
+  },
   roll: {
     start: ["document.querySelector('.chapter-card').click()", "document.querySelector('.level-btn').click()", "document.querySelector('.modal-actions .primary')?.click()"],
     move: "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))",

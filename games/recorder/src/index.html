@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>錄音程式</title>
   <meta name="description" content="可離線使用的錄音程式：錄音、播放、聲波、分貝，下載 WAV 或 M4A">
-  <meta name="theme-color" content="#a8457f">
+  <meta name="theme-color" content="#fdeaf5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2a1530" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="錄音程式">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -23,18 +24,19 @@
     <button type="button" id="update-btn">重新整理以更新</button>
   </div>
   <header class="bar">
-    <a id="portal-link" href="../" hidden>‹ 所有遊戲</a>
-    <h1>錄音程式</h1>
-    <button type="button" id="theme-btn"></button>
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <button type="button" id="ed-back" class="bar-btn" aria-label="返回錄音程式首頁" hidden><img class="ico" src="img/ui/back.webp" alt="" width="96" height="96" draggable="false"></button>
+    <h1><img src="img/tool.webp" alt="" width="96" height="96" draggable="false"><span>錄音程式</span></h1>
+    <p id="rec-flag" class="rec-flag" aria-hidden="true" hidden><span id="rec-flag-text"></span><span id="rec-flag-time"></span></p>
+    <button type="button" id="theme-btn" class="bar-btn"></button>
   </header>
   <p id="notice" class="notice" role="alert" hidden></p>
 
   <main id="ed-screen" class="editor" hidden>
     <div class="row">
-      <button type="button" id="ed-back">‹ 返回</button>
-      <button type="button" id="ed-save" class="primary">另存新錄音</button>
+      <h2 id="ed-name" class="ed-name"></h2>
+      <button type="button" id="ed-save" class="go">另存新錄音</button>
     </div>
-    <h2 id="ed-name" class="ed-name"></h2>
     <label id="ed-part-row" class="field" hidden>較長的錄音分段開啟<select id="ed-part"></select></label>
     <div id="ed-panel" class="ed-panel">
       <section class="card" aria-label="波形">
@@ -58,7 +60,7 @@
           <button type="button" id="ed-zoom-all">看全部</button>
         </div>
         <div class="row">
-          <button type="button" id="ed-play" class="primary">▶ 播放</button>
+          <button type="button" id="ed-play" class="main sign play">播放</button>
           <span id="ed-db" class="play-db" aria-label="播放分貝"></span>
           <span id="ed-position" class="position"></span>
         </div>
@@ -96,19 +98,19 @@
             <option value="16384">16384（細）</option>
           </select></label>
           <div id="ed-analysis-params" class="params"></div>
-          <button type="button" id="ed-analyze" class="primary">開始分析</button>
+          <button type="button" id="ed-analyze" class="main">開始分析</button>
           <div id="ed-result" class="stack" aria-live="polite"></div>
         </div>
         <div id="ed-panel-edit" class="tools" role="tabpanel" aria-labelledby="ed-tab-edit" hidden>
-          <button type="button" id="ed-undo">復原</button>
-          <button type="button" id="ed-redo">重做</button>
-          <button type="button" id="ed-cut">剪下</button>
-          <button type="button" id="ed-copy">複製</button>
-          <button type="button" id="ed-paste">貼上</button>
-          <button type="button" id="ed-delete">刪除</button>
-          <button type="button" id="ed-trim">只留選取</button>
-          <button type="button" id="ed-silence">靜音</button>
-          <button type="button" id="ed-export">下載 WAV</button>
+          <button type="button" id="ed-undo" class="ico" data-icon="undo">復原</button>
+          <button type="button" id="ed-redo" class="ico" data-icon="redo">重做</button>
+          <button type="button" id="ed-cut" class="ico" data-icon="cut">剪下</button>
+          <button type="button" id="ed-copy" class="ico" data-icon="copy">複製</button>
+          <button type="button" id="ed-paste" class="ico" data-icon="clipboard">貼上</button>
+          <button type="button" id="ed-delete" class="ico" data-icon="trash">刪除</button>
+          <button type="button" id="ed-trim" class="ico" data-icon="trim">只留選取</button>
+          <button type="button" id="ed-silence" class="ico" data-icon="mute">靜音</button>
+          <button type="button" id="ed-export" class="ico" data-icon="download">下載 WAV</button>
         </div>
         <div id="ed-panel-effect" class="stack" role="tabpanel" aria-labelledby="ed-tab-effect" hidden>
           <label class="field">效果<select id="ed-effect"></select></label>
@@ -118,7 +120,7 @@
             <span id="ed-profile-state" class="info"></span>
           </div>
           <div id="ed-effect-params" class="params"></div>
-          <button type="button" id="ed-apply" class="primary">套用</button>
+          <button type="button" id="ed-apply" class="main">套用</button>
         </div>
       </section>
     </div>
@@ -126,8 +128,8 @@
   </main>
 
   <main id="home">
-    <section class="card" aria-label="錄音與即時聲波">
-      <div class="row">
+    <section id="recorder" class="card" aria-label="錄音與即時聲波">
+      <div class="row status">
         <span id="state" class="state" role="status">待命</span>
         <span id="time" class="time" aria-label="錄音長度">00:00</span>
       </div>
@@ -150,13 +152,16 @@
 
     <section id="player" class="card" aria-label="播放" hidden>
       <h2 id="player-name"></h2>
-      <p id="player-info" class="info"></p>
+      <div class="row">
+        <p id="player-info" class="info"></p>
+        <span id="play-db" class="play-db" aria-label="播放分貝"></span>
+      </div>
       <div class="overview">
         <canvas id="overview"></canvas>
         <input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="播放位置">
       </div>
       <div class="row">
-        <button type="button" id="play-btn">▶ 播放</button>
+        <button type="button" id="play-btn" class="main sign play">播放</button>
         <select id="rate" aria-label="播放速度">
             <option value="0.5">0.5×</option>
             <option value="0.75">0.75×</option>
@@ -165,29 +170,28 @@
             <option value="1.5">1.5×</option>
             <option value="2">2×</option>
         </select>
-        <span id="play-db" class="play-db" aria-label="播放分貝"></span>
         <span id="position" class="position"></span>
       </div>
-      <button type="button" id="edit-btn">分析與編輯</button>
+      <button type="button" id="edit-btn" class="ico" data-icon="wave">分析與編輯</button>
       <div class="files">
         <button type="button" id="wav-btn"></button>
         <button type="button" id="packed-btn"></button>
         <button type="button" id="convert-btn"></button>
       </div>
       <div class="manage">
-        <button type="button" id="share-btn" hidden>分享</button>
-        <button type="button" id="rename-btn">改名</button>
-        <button type="button" id="delete-btn" class="danger">刪除</button>
+        <button type="button" id="share-btn" class="ico" data-icon="share" hidden>分享</button>
+        <button type="button" id="rename-btn" class="ico" data-icon="notes">改名</button>
+        <button type="button" id="delete-btn" class="ico warn" data-icon="trash">刪除</button>
       </div>
     </section>
 
     <section class="card">
       <div class="row">
         <h2 id="list-title">我的錄音</h2>
-        <button type="button" id="import-btn">匯入音檔</button>
+        <button type="button" id="import-btn" class="ico" data-icon="import">匯入音檔</button>
         <input type="file" id="import-file" accept="audio/*,.m4a,.wav,.mp3" hidden>
       </div>
-      <p id="list-empty" class="info" hidden>還沒有錄音，按「開始錄音」錄下第一段。</p>
+      <p id="list-empty" class="empty" hidden><img src="img/empty.webp" alt="" width="336" height="336" loading="lazy">還沒有錄音，按「開始錄音」錄下第一段。</p>
       <ul id="list" class="list"></ul>
       <p class="hint">錄音只存在這台裝置的瀏覽器，清除網站資料會一起刪除，重要的錄音請下載保存。</p>
     </section>
