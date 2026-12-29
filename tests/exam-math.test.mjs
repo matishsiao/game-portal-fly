@@ -22,8 +22,8 @@ test('單元表涵蓋小四到小六的所有學習內容', () => {
   for (const u of bank.units) assert.ok(u.codes.every((c) => c.split('-')[1] === String(u.grade)) && ['上', '下'].includes(u.semester), u.id);
 });
 
-test('第一批單元都有題目，整個題庫通過規則與獨立驗算', () => {
-  for (const u of bank.units.filter((x) => x.batch === 1)) assert.ok(bank.questions.some((q) => q.unit === u.id), `${u.id} 沒有題目`);
+test('每個單元都有題目，整個題庫通過規則與獨立驗算', () => {
+  for (const u of bank.units) assert.ok(bank.questions.some((q) => q.unit === u.id), `${u.id} 沒有題目`);
   assert.deepEqual(checkBank(bank).errors, []);
 });
 
@@ -41,6 +41,14 @@ test('檢查程式抓得到改壞的題目', () => {
   label.figure.spec.lines[0].label = '4 公分';
   assert.equal(checkShapes(label.figure.spec).length, 1);
   assert.equal(checkEquations('3 × 4 ＝ 11').errors.length, 1);
+  assert.equal(checkEquations('9 時 45 分 ＋ 1 小時 30 分 ＝ 11 時 20 分').errors.length, 1);
+  assert.deepEqual(checkEquations('9 時 45 分 ＋ 1 小時 30 分 ＝ 11 時 15 分，2.5 公頃 ＝ 250 公畝').errors, []);
+  const depth = copy('m5-181');
+  depth.figure.spec.depthLabel = '6 公分';
+  assert.match(checkQuestion(depth, units).join(), /往後的邊標示/);
+  const pie = copy('m6-196');
+  pie.keys[0] = '公車是 20%。';
+  assert.match(checkQuestion(pie, units).join(), /提示寫出答案 20/);
   assert.equal(checkEquations('17 ÷ 5 ＝ 3 …… 3').errors.length, 1);
   assert.deepEqual(checkEquations('3 公里 ＝ 3000 公尺，17 ÷ 5 ＝ 3 …… 2').errors, []);
   const twin = { ...copy('m4-069'), id: 'x' };
@@ -72,5 +80,7 @@ test('附圖只用允許的元素與樣式，文字不超出畫面', () => {
   const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">${body}</svg>`;
   assert.deepEqual(checkSvg(svg('<path class="f-line" d="M0 0L9 9"/>')), []);
   assert.match(checkSvg(svg('<path style="x" d="M0 0L9 9"/>')).join(), /不可使用屬性 style/);
+  const small = svg('<text class="f-text" x="100" y="50" text-anchor="middle" dy="0.35em" font-size="14">字</text>').replace('0 0 200', '0 0 350');
+  assert.match(checkSvg(small).join(), /手機上只有/);
   assert.match(checkSvg(svg('<text class="f-text" x="195" y="50" text-anchor="middle" dy="0.35em" font-size="16">公分</text>')).join(), /超出畫面/);
 });

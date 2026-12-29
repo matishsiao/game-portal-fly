@@ -25,15 +25,21 @@ const SHAPES = { integer: /^\d{1,9}$/, decimal: /^(?=[\d.]{1,10}$)\d+(\.\d+)?$/,
 const SVG_TAGS = new Set(['svg', 'g', 'path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text', 'tspan']);
 const SVG_ATTRS = new Set(['xmlns', 'viewBox', 'class', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points', 'transform', 'text-anchor', 'dy', 'font-size']);
 const SVG_CLASSES = new Set(['f-line', 'f-thin', 'f-dash', 'f-fill', 'f-fill2', 'f-mark', 'f-dot', 'f-text']);
+/** 320 CSS px 寬的手機上，附圖最窄的顯示寬度（CSS px；畫面與卡片兩側的留白合計 56）。 */
+const PHONE_WIDTH = 264;
+/** 附圖的字在這種手機上至少要有的大小（CSS px）。 */
+const MIN_PHONE_TEXT = 12;
 /** 不使用的字與應改用的寫法。 */
 const WORDS = [['台灣', '臺灣'], ['台北', '臺北'], ['平方厘米', '平方公分'], ['厘米', '公分'], ['千克', '公斤'], ['質量', '重量'], ['視頻', '影片'], ['公里/', '每小時幾公里'], ['目前', '（不寫會變動的事實）']];
 /** 換算與公式中本來就有的數，驗算式可以直接使用。 */
-const CONSTANTS = new Set([1, 2, 10, 12, 24, 60, 90, 100, 180, 360, 1000, 10000, 100000, 10000000, 1000000, 3.14, 0.1, 0.01, 0.001].map(String));
+const CONSTANTS = new Set([1, 2, 7, 10, 12, 24, 60, 90, 100, 180, 360, 1000, 10000, 100000, 10000000, 1000000, 3.14, 0.1, 0.01, 0.001].map(String));
 
 /** 等式中可以略去的單位。 */
-const UNITS = / ?(平方公分|平方公尺|公分|公尺|公里|公升|公斤|毫升|小時|分鐘|元|人|度|個|張|顆|片|秒|分|本|瓶|公克|棵|塊|段|倍|天|歲|幾|點|排|盒|條|年)(?=[ ，。；、）]|$)/g;
-/** 換算用的單位大小（長度以公尺、時間以分鐘為準）。 */
-const SIZE = { 公里: '1000', 公尺: '1', 公分: '1/100', 小時: '60', 分鐘: '1' };
+const UNITS = / ?(平方公分|平方公尺|平方公里|立方公分|立方公尺|公分|公尺|公里|公升|公噸|公斤|公頃|公畝|毫升|小時|分鐘|元|人|度|個|張|顆|片|秒|分|本|瓶|公克|棵|塊|段|倍|天|歲|幾|點|排|盒|條|年|格|隻|種|瓶|臺|趟|頁|桶|根|層|組|包|次|週|天|幾)(?=[ ，。；、）]|$)/g;
+/** 換算用的單位大小：每一種量各自以公尺、平方公尺、立方公分（毫升）、公斤、分鐘為 1。 */
+const SIZE = { 平方公里: '1000000', 平方公尺: '1', 公頃: '10000', 公畝: '100', 立方公分: '1', 公升: '1000', 毫升: '1', 公噸: '1000', 公斤: '1', 公里: '1000', 公尺: '1', 公分: '1/100', 小時: '60', 分鐘: '1', 時: '60', 分: '1', 秒: '1/60' };
+/** 一個或連續幾個帶單位的數，例如「3 公里 250 公尺」。 */
+const SIZED = new RegExp(`\\d+(?:\\.\\d+)? (?:${Object.keys(SIZE).join('|')})(?: \\d+(?:\\.\\d+)? (?:${Object.keys(SIZE).join('|')}))*`, 'g');
 
 /** 是否為非空字串。 */
 const text = (s) => typeof s === 'string' && s.trim().length > 0;
@@ -53,7 +59,7 @@ export async function loadBank() {
   const questions = readdirSync(ROOT).filter((f) => /^g\d(-[a-z0-9-]+)?\.json$/.test(f)).sort().flatMap((f) => json(f).questions);
   for (const q of questions) if (q.figure) q.figure.spec = specs[q.figure.svg];
   const solvers = {};
-  for (const f of readdirSync(new URL('solvers/', ROOT)).filter((n) => /^g\d\.mjs$/.test(n))) Object.assign(solvers, (await import(new URL(`solvers/${f}`, ROOT))).default);
+  for (const f of readdirSync(new URL('solvers/', ROOT)).filter((n) => /^g\d(-[a-z0-9-]+)?\.mjs$/.test(n))) Object.assign(solvers, (await import(new URL(`solvers/${f}`, ROOT))).default);
   return { units, questions, specs, solvers };
 }
 
@@ -63,6 +69,9 @@ export async function loadBank() {
  * @returns {string[]} 解題重點、錯誤選項、卡片與常見錯誤的提示。
  */
 export const hintsOf = (q) => [...q.keys, ...(q.options || []).map((o) => o.hint), ...(q.cards || []).map((c) => c.hint), ...(q.wrong || []).map((m) => m.hint)].filter(Boolean);
+
+/** 附圖中玩家看得到的參數：圓形圖寫成「？」的百分率不算題目給的數。 */
+export const shownSpec = (f) => (f?.hide ? { ...f, parts: f.parts.map(([name, v], i) => [name, f.hide.includes(i) ? '？' : v]) } : f || '');
 
 /** 題目所有文字。 */
 const textsOf = (q) => [q.question, q.explain, ...hintsOf(q), ...(q.options || []).map((o) => o.text), ...(q.items || []), ...(q.bins || []), ...(q.cards || []).map((c) => c.text), q.suffix || '', q.prefix || '', q.figure?.alt || ''];
@@ -92,7 +101,7 @@ export function checkEquations(s) {
     return '';
   });
   /** 換掉單位後，取出每一段算式並比較等號兩邊。 */
-  const compare = (t) => (t.match(/[\d.又/＋－×÷（）＝： ]+/g) || []).flatMap((run) => {
+  const compare = (t) => (t.match(/[\d.又/＋－×÷（）＝：% ]+/g) || []).flatMap((run) => {
     const parts = run.split('＝').map((p) => p.trim().replace(/^[：.]+|[：.]+$/g, '').trim());
     return parts.slice(1).map((p, i) => {
       const [a, b] = [parts[i], p].map((x) => evaluate(x));
@@ -102,7 +111,7 @@ export function checkEquations(s) {
     });
   });
   const plain = compare(rest.replace(UNITS, ''));
-  const sized = compare(rest.replace(/(\d+(?:\.\d+)?) (公里|公尺|公分|小時|分鐘)(?: (?=\d))?/g, (m, v, u) => `（${v} × ${SIZE[u]}）${m.endsWith(' ') ? '＋' : ''}`));
+  const sized = compare(rest.replace(SIZED, (m) => { const p = m.split(' '); return `（${p.flatMap((v, i) => (i % 2 ? [] : [`${v} × ${SIZE[p[i + 1]]}`])).join(' ＋ ')}）`; }).replace(UNITS, ''));
   plain.forEach((r, i) => {
     if (!r) return;
     checked++;
@@ -161,6 +170,7 @@ export function checkSvg(svg) {
   const shift = Number(/translate\(0 ([\d.]+)\)/.exec(svg)?.[1] || 0);
   for (const [, x, y, anchor, size, t] of svg.matchAll(/<text class="f-text" x="([\d.-]+)" y="([\d.-]+)" text-anchor="(\w+)" dy="0.35em" font-size="(\d+)">([^<]*)</g)) {
     if (size < 14 || size > 20) e.push(`「${t}」的字級 ${size} 不在 14～20`);
+    if ((size * PHONE_WIDTH) / w < MIN_PHONE_TEXT) e.push(`「${t}」在 320 寬的手機上只有 ${((size * PHONE_WIDTH) / w).toFixed(1)} CSS px`);
     const width = [...t].reduce((sum, c) => sum + (/[\d. A-Za-z°]/.test(c) ? 0.6 : 1), 0) * size;
     const left = Number(x) - { start: 0, middle: width / 2, end: width }[anchor];
     if (left < -1 || left + width > w + 1 || Number(y) + shift < size * 0.4 || Number(y) + shift > h - size * 0.4) e.push(`文字「${t}」超出畫面`);
@@ -187,9 +197,23 @@ function checkFigure(q) {
   if (f.name === 'chart') {
     if (f.labels.length !== f.values.length) errors.push('統計圖的項目與數值個數不同');
     f.values.forEach((v, i) => {
+      if (v === null) { if (!alt.includes('還沒畫')) errors.push('文字說明沒有寫出還沒畫的點'); return; }
       if (v > f.max || v < f.from) errors.push(`${f.labels[i]} 超出縱軸`);
       if (((v - (f.from || 0)) * 2) % f.step) errors.push(`${f.labels[i]} 不在刻度或刻度的一半上，讀不出來`);
       if (!alt.includes(String(v)) && !/正中間|到 /.test(alt)) errors.push(`文字說明沒有寫出 ${f.labels[i]} 的數值`);
+    });
+  }
+  if (f.name === 'extrude') {
+    // 正面的邊與往後的邊，標示要和座標、depth 相同。
+    errors.push(...checkShapes({ shapes: [{ points: f.profile, sides: f.edges }] }));
+    const d = /^(\d+(?:\.\d+)?) /.exec(f.depthLabel || '');
+    if (d && Number(d[1]) !== f.depth) errors.push(`往後的邊標示 ${f.depthLabel}，實際 ${f.depth}`);
+  }
+  if (f.name === 'cubes' && f.heights.some((row, r) => row.some((n, c) => r > 0 && n > f.heights[r - 1][c]))) errors.push('前排比後排高，後排的積木會被擋住');
+  if (f.name === 'pie') {
+    if (f.parts.reduce((sum, p) => sum + p[1], 0) !== 100) errors.push('圓形圖合計不是 100%');
+    f.parts.forEach(([name, v], i) => {
+      if (f.hide?.includes(i) ? alt.includes(`${v}%`) && !f.parts.some((p, j) => j !== i && p[1] === v) : !alt.includes(`${name} ${v}%`)) errors.push(`圓形圖「${name}」與文字說明不一致`);
     });
   }
   return errors;
@@ -226,7 +250,7 @@ export function checkQuestion(q, units) {
   const hints = hintsOf(q);
   if (/下圖|上圖|看(長條|折線)圖|下表/.test(q.question) !== Boolean(q.figure) ) e.push('題目提到圖表，與有沒有附圖不一致');
   if (q.figure) e.push(...checkFigure(q));
-  const given = new Set([...numbersIn(q.question), ...numbersIn(JSON.stringify(q.figure?.spec || ''))].map(keyOf));
+  const given = new Set([...numbersIn(q.question), ...numbersIn(JSON.stringify(shownSpec(q.figure?.spec)))].map(keyOf));
   /** 提示寫出答案的數值（題目原本就有的數除外）。 */
   const leaks = (value, list) => { if (!given.has(keyOf(value))) for (const h of list) if (numbersIn(h).some((x) => keyOf(x) === keyOf(value))) e.push(`提示寫出答案 ${value}：${h}`); };
 
@@ -242,7 +266,7 @@ export function checkQuestion(q, units) {
     const values = q.options.map((o) => evaluate(o.text.replace(/ ?[^\d又/.：＋－×÷（）]+$/, '')));
     if (values.every(Boolean) && q.options.every((o) => /^\d+(\.\d+|\/\d+|又\d+\/\d+)?( ?[^\d＋－×÷：]*)?$/.test(o.text))) {
       const units4 = q.options.map((o) => o.text.replace(/^[\d.又/]+ ?/, ''));
-      if (!/最簡分數|約分/.test(q.question) && new Set(values.map((v, i) => `${v.n}/${v.d}${units4[i]}`)).size !== 4) e.push('有兩個選項的數值相同');
+      if (!/最簡分數|約分|分子/.test(q.question) && new Set(values.map((v, i) => `${v.n}/${v.d}${units4[i]}`)).size !== 4) e.push('有兩個選項的數值相同');
       if (!(/\//.test(right) && values[q.answer].d === 1)) leaks(right.replace(/ ?[^\d又/.]+$/, ''), hints);
     }
     const others = q.options.filter((_, i) => i !== q.answer).map((o) => o.text.length);
@@ -266,7 +290,7 @@ export function checkQuestion(q, units) {
     } else if (q.accept !== undefined) e.push('accept 只用於分數題');
     if (/帶分數回答|假分數回答/.test(q.question)) e.push('遊戲不限制帶分數或假分數，題目不得要求');
     for (const k of ['prefix', 'suffix']) if (q[k] !== undefined && (!text(q[k]) || q[k].length > 8)) e.push(`${k} 須為 1～8 個字`);
-    if (q.suffix && !`${q.question}${JSON.stringify(q.figure?.spec || '')}`.includes(q.suffix)) e.push(`題目沒有寫出單位「${q.suffix}」`);
+    if (q.suffix && !(q.suffix === '%' && q.question.includes('百分之幾')) && !`${q.question}${JSON.stringify(q.figure?.spec || '')}`.includes(q.suffix)) e.push(`題目沒有寫出單位「${q.suffix}」`);
     leaks(written(q.answer), hints);
     for (const w of q.wrong || []) {
       if (typeof w.value !== 'string' || !shape.test(w.value) || !toFrac(written(w.value)) || !text(w.hint)) e.push(`常見錯誤「${w.value}」格式不合`);
