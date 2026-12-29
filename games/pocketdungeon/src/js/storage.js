@@ -8,6 +8,7 @@ import { parseDaily, dailyTickets, passCount } from './learnReward.js';
 import { normalizeHint } from './pd/skillHint.js';
 import { normalizeCodex } from './pd/codex.js';
 import { STUDY_GAMES } from './pd/study.js';
+import { noteTrip } from './pd/examReview.js';
 import { levelCap, parseGem, socketCount, makeItem } from './pd/rules.js';
 
 /** IndexedDB 資料庫名稱。 */
@@ -26,6 +27,7 @@ const KEYS = {
   tips: 'pocketdungeon.tips',
   altar: 'pocketdungeon.altar',
   books: 'pocketdungeon.books',
+  exam: 'pocketdungeon.exam',
 };
 
 /** 記住最近幾題祭壇題目。 */
@@ -683,6 +685,39 @@ export function loadLearnedWords() {
  */
 export function loadStudyRecords() {
   return Object.fromEntries(Object.keys(STUDY_GAMES).map((game) => [game, readJson(`${game}.record`)]));
+}
+
+/**
+ * 讀取評量闖關的題目紀錄與進行中的評量，供挑錯題用（唯讀，不寫回；內容由 examReview.js 檢查）。
+ * @returns {{record: any, save: any}} 原始紀錄；save 在沒有進行中的評量時為 undefined，讀不出內容時為 null。
+ */
+export function loadExamData() {
+  const save = readJson('exam.save');
+  let has = true;
+  try {
+    has = localStorage.getItem('exam.save') !== null;
+  } catch {
+    // 忽略：讀不到時視為損毀，不出評量錯題。
+  }
+  return { record: readJson('exam.record'), save: has ? save : undefined };
+}
+
+/**
+ * 讀取最近幾趟出過的評量錯題。
+ * @returns {{run: number, keys: string[]}[]} 各趟的種子與題目代碼，最舊的在前；格式不對的略過。
+ */
+export function loadExamTrips() {
+  const data = readJson(KEYS.exam);
+  return Array.isArray(data) ? data.filter((t) => t && Number.isFinite(t.run) && Array.isArray(t.keys) && t.keys.every((k) => typeof k === 'string')) : [];
+}
+
+/**
+ * 記下這一趟出過的評量錯題（只留最近幾趟），避免同一題每趟都出現。
+ * @param {number} run 這一趟的種子。
+ * @param {string} [key] 題目代碼；這次沒有出題時省略。
+ */
+export function addExamTrip(run, key) {
+  writeJson(KEYS.exam, noteTrip(loadExamTrips(), run, key));
 }
 
 /**

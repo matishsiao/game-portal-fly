@@ -1,8 +1,9 @@
 // Boss 的三條血與破綻（純邏輯）：每一條血有一次破綻題。看準預警再閃開可以提早打出破綻，沒有閃也會在這條血快見底時自動露出；答對使出重擊。
-// 題目由 app.js 以 quiz.js 產生；這裡只管判定、暫停等待作答、重擊與中途存檔。
+// 題目由 app.js 以 quiz.js 或 examReview.js 產生；這裡只管判定、暫停等待作答、重擊與中途存檔。
 
 import { AREA_KEYS, BREAK } from './data.js';
 import { isValidQuestion } from './quiz.js';
+import { isValidExam } from './examReview.js';
 
 /** 翻滾的無敵時間（秒）：這段時間內命中的招式算是用翻滾閃開。 */
 const ROLL_SAFE = 0.3;
@@ -65,13 +66,14 @@ export function drainHp(w, m, dmg) {
  * @param {object} w 探險（會被修改）。
  */
 export function resetBreak(w) {
-  if (w.brk) Object.assign(w.brk, newBreak(), { used: w.brk.used, total: w.brk.total });
+  if (w.brk) Object.assign(w.brk, newBreak(), { used: w.brk.used, total: w.brk.total, exam: false });
 }
 
 /**
  * 建立一趟探險的看破進度。
  * @returns {{gauge: number, count: number, bar: number, total: number, at: number, down: number, asking: boolean, strike: boolean, question: object | null, used: string[], dash: object | null}}
  *   目前的看破次數、目前的 Boss 已打出的破綻次數、最近顯示的是第幾條血、這一趟的破綻總次數、上次看破的時間、破綻剩餘秒數、是否等待作答、是否要使出重擊、目前的題目、這趟出過的題目、正在判定的衝撞。
+ *   另有 exam：這個 Boss 的三題已經有一題換成評量錯題（有換過才有這個欄位）。
  */
 export function newBreak() {
   return { gauge: 0, count: 0, bar: 0, total: 0, at: -9, down: 0, asking: false, strike: false, question: null, used: [], dash: null };
@@ -259,7 +261,7 @@ export function answerBreak(w, correct) {
  */
 export function packBreak(w) {
   const b = w.brk;
-  return { bars: BREAK.bars, gauge: b.gauge, count: b.count, total: b.total, down: b.down, asking: b.asking, strike: b.strike, question: b.question, used: b.used, safe: b.down > 0 ? Math.max(0, w.player.invuln) : 0 };
+  return { ...(b.exam && { exam: true }), bars: BREAK.bars, gauge: b.gauge, count: b.count, total: b.total, down: b.down, asking: b.asking, strike: b.strike, question: b.question, used: b.used, safe: b.down > 0 ? Math.max(0, w.player.invuln) : 0 };
 }
 
 /**
@@ -290,13 +292,14 @@ export function restoreBreak(w, data) {
   b.count = Math.floor(num(data.count, BREAK.bars));
   b.total = Math.max(b.count, Math.floor(num(data.total, 99)));
   if (Array.isArray(data.used)) b.used = data.used.filter((k) => typeof k === 'string');
+  if (data.exam === true) b.exam = true;
   const m = w.boss();
   if (!m) return;
   b.bar = barIndex(m);
   b.down = num(data.down, BREAK.stun);
   b.asking = data.asking === true;
   b.strike = data.strike === true && !b.asking;
-  b.question = b.asking && isValidQuestion(data.question) ? data.question : null;
+  b.question = b.asking && (isValidQuestion(data.question) || isValidExam(data.question)) ? data.question : null;
   // 只有兩次破綻時的存檔（沒有 bars）：對應到目前這條血。題目開著或剛答完，就是這條的題目；
   // 用過的次數比打掉的血條多時，後面的血條照樣各有一題。
   if (data.bars !== BREAK.bars) b.count = Math.min(b.count, b.bar + 1);

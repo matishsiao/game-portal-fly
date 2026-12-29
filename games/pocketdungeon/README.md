@@ -24,6 +24,7 @@
 | `npm run icons` | 重新產生 `src/icons/` 圖示 |
 | `node scripts/gen-quiz-words.mjs` | 從英文單字連線的詞庫重新產生破綻題目的單字表（`src/js/pd/quizWords.js`；詞庫變動時執行，測試會檢查是否一致） |
 | `node scripts/gen-home-links.mjs` | 從自然探險與社會科學題庫重新產生家園學科連動的知識卡清單（`src/js/pd/homeLinks.js`；題庫變動時執行，測試會檢查是否一致） |
+| `node scripts/check-exam-cards.mjs` | 逐題檢查評量錯題的題目卡不跑版、選項按得到（Chrome；加 `--webkit` 改用 WebKit，加 `--measure` 量測字數上限） |
 | `node scripts/gen-study-bank.mjs` | 從自然探險與社會科學題庫重新產生求知祭壇的短題（`src/data/study.json`；題庫變動時執行，測試會檢查是否一致） |
 | `npm run heroes` | 把 `design/heroes/` 的角色攻擊動作設計圖轉成 `src/js/pd/heroSprites.js`（去白底、換算像素格、減成 24 色）；`--preview 檔名.png` 另外輸出預覽圖、`--only 職業` 只轉換一個職業檢查（不寫檔）。需要 Chrome 與 puppeteer-core（先執行 `npm i --no-save puppeteer-core`；非 macOS 以 `CHROME_PATH` 指定 Chrome）。格子位置與各職業的轉換參數在 `scripts/hero-sprites/sheets.mjs` |
 | `npm run monsters` | 同上，把 `design/monsters/` 的一般怪物動作圖（版面同 Boss）轉成 `src/js/pd/monsterSprites.js`；缺圖的怪物略過並沿用舊圖 |
@@ -67,6 +68,8 @@ src/
   js/pd/booksData.js    書的 48 篇短文與 96 題（來源與審查見 data/reviews/books.md）
   js/pd/altar.js        求知祭壇：進度、抽祝福、祝福效果、中途存檔
   js/pd/study.js        祭壇的自然與社會題：讀作答紀錄、依序挑題
+  js/pd/examReview.js   評量闖關的錯題：讀紀錄、挑短題、避開最近出過的
+  js/exam/              評量闖關的文字排版與複習日期（逐字相同的複本，測試會檢查）
   js/pd/codex.js        怪物研究冊：打倒數、印章、回村提問、傷害加成
   js/pd/codexData.js    研究冊的 15 頁內容與 30 題（來源見 data/reviews/codex.md）
   js/pd/skillHint.js    技能還沒用的提醒：判斷與已提醒的紀錄

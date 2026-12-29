@@ -4056,6 +4056,94 @@ button.inv-cell:active, button.gem-cell:active:not(:disabled) {
   text-align: left;
 }
 
+/* 評量闖關的錯題（破綻與祭壇共用）：小標示、短選項兩欄；結果只留正解與選錯的，解說才看得到。 */
+.exam-tag {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #1a4c9c;
+  color: #fff;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.quiz-options.short { grid-template-columns: repeat(2, 1fr); }
+.quiz-options.punct button { font-size: 32px; line-height: 1; }
+.quiz.exam .quiz-options button:disabled:not(.right, .wrong) { display: none; }
+
+/* 內容比畫面高時，按鈕固定在卡片底部；捲軸不佔寬度。 */
+.quiz.exam .quiz-card { scroll-padding-bottom: 60px; scrollbar-width: none; }
+.quiz.exam .quiz-card::-webkit-scrollbar { display: none; }
+
+.quiz.exam .quiz-foot {
+  position: sticky;
+  bottom: -2px;
+  margin: 0 -8px;
+  background: var(--surface);
+}
+
+/* 直式分數與注音（結構見 js/exam/text.js，樣式與評量闖關相同）。 */
+.mixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px;
+  vertical-align: middle;
+}
+
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.86em;
+  line-height: 1.2;
+}
+
+.frac > span:first-child {
+  align-self: stretch;
+  padding: 0 3px;
+  border-bottom: 1.5px solid currentColor;
+  text-align: center;
+}
+
+/* 注音直排在字的右側，聲調在最後一個符號的右邊，輕聲在最上面。 */
+.zy {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.12em;
+  vertical-align: middle;
+  text-indent: 0;
+}
+
+.zy-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0.76em;
+  margin-left: 0.04em;
+}
+
+.zy-col i {
+  position: relative;
+  left: -0.22em;
+  display: block;
+  font-size: 0.5em;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.02;
+}
+
+.zy-col .zy-light {
+  line-height: 0.5;
+}
+
+.zy-col b {
+  position: absolute;
+  left: 0.92em;
+  top: -0.35em;
+  font-weight: 700;
+}
+
 /* 樓層的書：短文行距放大；結果頁附上短文並標出答案的依據。 */
 .quiz.book .quiz-prompt { line-height: 1.7; }
 .quiz.book .quiz-options:empty { display: none; }
