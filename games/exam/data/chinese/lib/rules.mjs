@@ -7,9 +7,11 @@ export const TYPES = ['choice', 'order', 'sort'];
 /** 難度：1 基礎、2 應用、3 挑戰。 */
 export const LEVELS = [1, 2, 3];
 /** 短文的文體代碼與名稱。 */
-export const GENRES = { story: '記敘', info: '說明', argue: '議論', poem: '詩歌', chart: '圖表與應用文' };
+export const GENRES = { story: '記敘', info: '說明', argue: '議論', poem: '詩歌', chart: '圖表與應用文', tale: '童話與寓言', letter: '書信、日記與採訪', classic: '古文' };
 /** 每個單元的題數下限。 */
 export const UNIT_MIN = 15;
+/** 每個年級的短文篇數下限。 */
+export const PASSAGE_MIN = 10;
 /** 各年級短文字數上限（含標點，不含附表），確保手機上讀得完。 */
 export const PASSAGE_MAX = { 4: 450, 5: 550, 6: 650 };
 /** 表格每格的字數上限。 */
@@ -275,6 +277,8 @@ export function bankErrors({ units, questions, passages }) {
     }
   }
   for (const g of GRADES) {
+    const count = passages.filter((p) => p.grade === g).length;
+    if (count < PASSAGE_MIN) e.push(`小${'四五六'[g - 4]}只有 ${count} 篇短文，至少 ${PASSAGE_MIN} 篇`);
     const d = distribution(questions.filter((q) => q.grade === g));
     if (!d.total) continue;
     d.position.forEach((n, i) => {

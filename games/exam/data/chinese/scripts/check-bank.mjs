@@ -32,6 +32,10 @@ const writing = join(games, 'writing/src/data/questions.json');
 if (existsSync(writing)) for (const q of JSON.parse(readFileSync(writing, 'utf8')).questions) others.push([`作文工坊 ${q.id}`, bigrams(q.question + q.choices.join(''))]);
 const books = join(games, 'pocketdungeon/src/js/pd/booksData.js');
 if (existsSync(books)) for (const b of (await import(pathToFileURL(books))).BOOKS) others.push([`口袋地城「${b.title}」`, bigrams(b.title + b.text)]);
+// 成語填字只有單一成語：以「成語＋例句」比對題目，並列出兩邊都有的成語（題型不同，列出供人工判斷）。
+const idiomFile = join(games, 'idiom/src/data/idioms.json');
+const idioms = existsSync(idiomFile) ? JSON.parse(readFileSync(idiomFile, 'utf8')) : [];
+for (const i of idioms) for (const s of i.examples.flat()) others.push([`成語填字「${i.text}」例句`, bigrams(s)]);
 const mine = [...bank.questions.map((q) => [q.id, bigrams(signature(q))]), ...bank.passages.map((p) => [p.id, bigrams(p.title + p.text)])];
 let near = 0;
 for (const [id, a] of mine) {
@@ -43,6 +47,8 @@ for (const [id, a] of mine) {
     }
   }
 }
+const used = idioms.filter((i) => bank.questions.some((q) => /-idiom$/.test(q.unit) && signature(q).includes(i.text)));
+console.log(`成語填字共 ${idioms.length} 個成語，其中 ${used.length} 個也出現在成語單元的題目裡`);
 console.log(`與其他遊戲比對 ${others.length} 筆，相似 ${near} 筆`);
 
 for (const e of errors) console.log(`✕ ${e}`);
