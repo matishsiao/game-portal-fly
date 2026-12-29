@@ -67,7 +67,7 @@
 
 ### 本機儲存鍵
 
-- 遊戲寫入的所有 localStorage 鍵都以 `<目錄>.` 開頭（例如 `sudoku.save`）；不得寫入其他前綴的鍵，例外只有讀取 `games.portal`（見下方）、口袋地城唯讀 `words.book`（只出學過的單字，見其規格）、`science.record` 與 `social.record`（求知祭壇只出做過的題目，不改變複習進度，見其規格）與其他遊戲的統計、知識卡、學習遊戲附加寫入共用的 `games.rewards`（見「跨遊戲獎勵紀錄」），以及由共用模組 `playlog.js` 寫入的 `games.history`、讀取的 `games.freeze`（見「遊玩歷程與帳號凍結」）。
+- 遊戲寫入的所有 localStorage 鍵都以 `<目錄>.` 開頭（例如 `sudoku.save`）；不得寫入其他前綴的鍵，例外只有讀取 `games.portal`（見下方）、口袋地城唯讀 `words.book`（只出學過的單字，見其規格）、`science.record` 與 `social.record`（求知祭壇只出做過的題目，不改變複習進度，見其規格）與其他遊戲的統計、知識卡、共用模組 `learnReward.js` 唯讀共用題目的遊戲的 `<目錄>.tries`、學習遊戲附加寫入共用的 `games.rewards`（見「跨遊戲獎勵紀錄」），以及由共用模組 `playlog.js` 寫入的 `games.history`、讀取的 `games.freeze`（見「遊玩歷程與帳號凍結」）。
 - 大廳以**唯讀**方式讀取下列兩個鍵，格式須維持相容；欄位可以增加，但不得刪除或改變意義：
 
   | 鍵 | 大廳使用的欄位 |
@@ -80,7 +80,7 @@
 ### 跨遊戲獎勵紀錄
 
 - **只有學習遊戲寫入獎勵紀錄**：玩家**達標**過關時，第一次過關、第一次全對給口袋地城的「獎勵禮包」，每天前三個達標局給入場卷，完成「今日複習」給少量金幣。
-  - 學習遊戲：數學填字（`crossmath`）、成語填字（`idiom`）、英文單字連線（`words`）、英文單字拼圖（`spelling`）、奧數挑戰（`olympiad`）、自然探險（`science`）、社會科學（`social`）、作文工坊（`writing`）。新遊戲是否為學習遊戲在遊戲規格的「產品範圍」寫明；學習遊戲必須寫入獎勵紀錄（上架條件之一）。
+  - 學習遊戲：數學填字（`crossmath`）、成語填字（`idiom`）、英文單字連線（`words`）、英文單字拼圖（`spelling`）、奧數挑戰（`olympiad`）、自然探險（`science`）、社會科學（`social`）、作文工坊（`writing`）、評量闖關（`exam`）。新遊戲是否為學習遊戲在遊戲規格的「產品範圍」寫明；學習遊戲必須寫入獎勵紀錄（上架條件之一）。
   - 益智遊戲（數獨、數字連線、滾滾解謎、密碼偵探，以及口袋地城本身）不寫入 `games.rewards`。改為益智遊戲之前已寫入的紀錄保留，口袋地城仍可領取。
   - 學習遊戲清單有兩處，須保持一致：大廳 `src/portal.js` 的 `GAMES`（`reward: true`）與口袋地城 `games/pocketdungeon/src/js/pd/data.js` 的 `GIFT.learning`。
 - `games.rewards` 是所有遊戲共用的**附加式**紀錄（JSON 陣列），口袋地城讀取後換成「獎勵禮包」。每筆為 `{ id, game, type, tier, label, at }`：
@@ -98,14 +98,16 @@
   - 因此降級的題目不算答對，也不給「第一次全對」；完成畫面說明有幾題今天已經作答過。
   - 出題時，今天作答過的題目排在最後，題庫足夠時不出現。
   - 進行中的一局以 `noted` 記住已寫入的題目，隔天繼續時不會算成今天作答；沒有 `noted` 的舊存檔照常讀取，讀到時補記已作答的題目。
+  - **題目取自其他學習遊戲的遊戲**（共用模組的 `SHARED_QUESTIONS`，目前只有評量闖關取自自然探險與社會科學）：題目 `id` 寫成 `<來源目錄>:<原題 id>`，`loadTries()` 會合併兩邊今天的紀錄，同一題一天只能在其中一款換獎勵。只讀取對方的 `<目錄>.tries`，各遊戲仍只寫自己的鍵。
   - 數學填字每盤都是新產生的盤面，不記錄 `crossmath.tries`。
-- **累計幾盤再判定**：一盤題數太少、亂猜也容易達標的難度，累計幾盤才判定一次（`LEARN_REWARD.sets`、共用模組的 `addToSet()`），達標比例仍是 60%。累計中的盤存在 `<目錄>.set`，跨日保留；結算後重新累計。沒玩完就換掉的盤，若已答錯或用過提示仍會計入（見遊戲規格）。目前只有數學填字的簡單、中等盤使用。
+- **累計幾盤再判定**：一盤題數太少、亂猜也容易達標的難度，累計幾盤才判定一次（`LEARN_REWARD.sets`、共用模組的 `addToSet()`），達標比例仍是 60%。累計中的盤存在 `<目錄>.set`，跨日保留；結算後重新累計。沒玩完就換掉的盤，若已答錯或用過提示仍會計入（見遊戲規格）。目前只有數學填字的簡單、中等盤使用。評量闖關另以「累計 10 題判定一次」處理（題數由玩家選，見其規格「統計與獎勵」），同樣存在 `exam.set`。
 - **數值集中在一處**：`src/learnReward.js` 的 `LEARN_REWARD`（`passRate`、`dailyTickets`、`reviewGold`、`sets`）。
 - **第一次作答的成績**（每個遊戲 `src/js/game.js` 的 `firstTryScore()`，回傳 `{ correct, total }`）：
 
   | 遊戲 | 計算單位 | 算一次答對的條件 |
   | --- | --- | --- |
   | 奧數挑戰、自然探險、社會科學、作文工坊 | 題 | 第一次就答對（排順序、分類題為第一次檢查就全對）；答對前先看解題重點仍算 |
+  | 評量闖關 | 題（每個難度累計 10 題判定一次） | 第一次就答對；今天在來源遊戲或本遊戲作答過的題目不加入累計 |
   | 成語填字 | 成語 | 沒填錯過、沒用提示 |
   | 英文單字連線 | 單字 | 第一次就連對、沒用提示；每盤最後一對必然會對，不列入 |
   | 英文單字拼圖 | 單字 | 第一次就拼對、沒用提示 |
@@ -113,7 +115,7 @@
 
   - 新的學習遊戲選最接近「不看答案、第一次就會」的單位；不必思考就會對的部分不列入。
   - 每個遊戲另以 `triesOf()` 列出已有結果的題目 id 與等級，`storage.js` 的 `writeSave()` 與 `scoreRound()` 使用。
-  - 亂猜一次判定的達標機率必須低於 15%（`tests/learnReward.test.mjs` 以真正的題庫模擬）；數學填字每個難度必須低於 5%（`tests/crossmath.test.mjs`），一填錯就換盤也一樣。
+  - 亂猜一次判定的達標機率必須低於 15%（`tests/learnReward.test.mjs` 以真正的題庫模擬，評量闖關另在 `tests/exam.test.mjs` 逐科目、年級模擬）；數學填字每個難度必須低於 5%（`tests/crossmath.test.mjs`），一填錯就換盤也一樣。
 - 寫入時機：完成一局並更新 `<目錄>.stats` 之後；判斷「第一次」使用更新前的統計（`passed` 為 0、`passedNoHint` 為 0 且這局全對）。只保留最新 1,000 筆；不得刪除或修改既有紀錄。
 - 統計欄位：學習遊戲的 `<目錄>.stats` 每個難度多兩個選用欄位 `passed`（達標局數）與 `passedNoHint`（達標且全對的局數）。改版前的統計沒有這兩個欄位，以 `completed`、`noHint` 代替，之前拿過的獎勵不受影響。
 - **大廳分區**：大廳的遊戲列表分成「獎勵遊戲」（學習遊戲，卡片標示「🎁 獎勵」）與「益智遊戲」（說明過關不送獎勵）。「獎勵遊戲」開頭顯示作答獎勵提示（達標門檻、第一次過關與第一次全對的獎勵禮包、每天前三局的入場卷），並依 `games.rewards` 中今天的每日紀錄顯示今天已達標幾局；點提示開啟口袋地城。
@@ -362,6 +364,6 @@
 ## 參考資料
 
 - 大廳說明：`README.md`（專案根目錄），含遊玩網址與部署方式；上架流程以本文件「上架到大廳」為準。
-- 現有遊戲規格：`games/sudoku/spec.md`、`games/crossmath/cm_spec.md`、`games/numberlink/spec.md`、`games/idiom/spec.md`、`games/roll/spec.md`、`games/codebreaker/spec.md`、`games/spelling/spec.md`、`games/olympiad/spec.md`、`games/science/spec.md`、`games/social/spec.md`、`games/writing/spec.md`、`games/pocketdungeon/spec.md`。
+- 現有遊戲規格：`games/sudoku/spec.md`、`games/crossmath/cm_spec.md`、`games/numberlink/spec.md`、`games/idiom/spec.md`、`games/roll/spec.md`、`games/codebreaker/spec.md`、`games/spelling/spec.md`、`games/olympiad/spec.md`、`games/science/spec.md`、`games/social/spec.md`、`games/writing/spec.md`、`games/exam/spec.md`、`games/pocketdungeon/spec.md`。
 - 工具程式規格：`games/calc/spec.md`、`games/recorder/spec.md`。
 - [mkcert 開發憑證說明](https://github.com/FiloSottile/mkcert)：選用的區網 HTTPS 開發模式參考。

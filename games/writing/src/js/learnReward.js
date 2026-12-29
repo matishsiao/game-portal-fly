@@ -65,16 +65,45 @@ export const TRY = { MISS: 0, HINT: 1, CLEAN: 2 };
 export const triesKey = (game) => `${game}.tries`;
 
 /**
- * 讀取今天作答過的題目；不是今天的紀錄或資料損毀時視為空白。
+ * 題目取自其他學習遊戲的遊戲 → 來源遊戲。題目 id 為「<來源>:<原題 id>」；兩邊今天作答過的題目互相讀取，
+ * 同一題不能在兩款遊戲各換一次獎勵。只讀取對方的紀錄，各遊戲仍只寫自己的鍵。
+ */
+export const SHARED_QUESTIONS = { exam: ['science', 'social'] };
+
+/**
+ * 讀取某個遊戲自己的作答紀錄；不是今天的紀錄或資料損毀時視為空白。
+ * @param {{read: (key: string) => any}} io 讀寫函式。
+ * @param {string} game 遊戲目錄。
+ * @param {Date} now 時間。
+ * @returns {Record<string, number>} 題目 id → 等級（見 TRY）。
+ */
+function ownTries(io, game, now) {
+  const data = io.read(triesKey(game));
+  if (!data || data.day !== rewardDay(now) || !data.items || typeof data.items !== 'object') return {};
+  return Object.fromEntries(Object.entries(data.items).filter(([, level]) => Object.values(TRY).includes(level)));
+}
+
+/**
+ * 讀取今天作答過的題目，包含在共用題目的其他遊戲（見 SHARED_QUESTIONS）作答的；同一題取最低的等級。
  * @param {{read: (key: string) => any}} io 讀寫函式。
  * @param {string} game 遊戲目錄。
  * @param {Date} [now=new Date()] 時間。
  * @returns {Record<string, number>} 題目 id → 等級（見 TRY）。
  */
 export function loadTries(io, game, now = new Date()) {
-  const data = io.read(triesKey(game));
-  if (!data || data.day !== rewardDay(now) || !data.items || typeof data.items !== 'object') return {};
-  return Object.fromEntries(Object.entries(data.items).filter(([, level]) => Object.values(TRY).includes(level)));
+  const out = ownTries(io, game, now);
+  // 併入一題；id 為這個遊戲使用的題目 id。
+  const merge = (id, level) => {
+    out[id] = Math.min(level, out[id] ?? level);
+  };
+  for (const [reader, sources] of Object.entries(SHARED_QUESTIONS)) {
+    for (const source of sources) {
+      const prefix = `${source}:`;
+      if (game === reader) for (const [id, level] of Object.entries(ownTries(io, source, now))) merge(prefix + id, level);
+      if (game === source) for (const [id, level] of Object.entries(ownTries(io, reader, now))) if (id.startsWith(prefix)) merge(id.slice(prefix.length), level);
+    }
+  }
+  return out;
 }
 
 /**
@@ -85,7 +114,7 @@ export function loadTries(io, game, now = new Date()) {
  * @param {Date} [now=new Date()] 時間。
  */
 export function noteTries(io, game, tries, now = new Date()) {
-  const items = loadTries(io, game, now);
+  const items = ownTries(io, game, now);
   const changed = tries.filter(({ id, level }) => !(items[id] <= level));
   if (!changed.length) return;
   for (const { id, level } of changed) items[id] = Math.min(level, items[id] ?? level);

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>離線評量闖關</title>
+  <meta name="description" content="可離線遊玩的評量複習遊戲（國小到國中）：選考試範圍組成一份評量，一關一關闖，答錯的題目在訂正關弄懂">
+  <meta name="theme-color" content="#ffe9a8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#3a2c10" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="評量闖關">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="update-banner" class="banner" hidden>
+    <span>有新版本可以使用</span>
+    <button type="button" id="update-btn" class="banner-btn">重新整理以更新</button>
+  </div>
+
+  <main id="home" class="screen home">
+    <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+    <header class="hero">
+      <img class="hero-art" src="img/hero.webp" alt="" width="1152" height="768" draggable="false">
+      <div class="hero-title">
+        <h1>評量闖關</h1>
+        <p class="hero-sub">選好考試範圍，一關一關闖</p>
+      </div>
+      <button type="button" id="theme-btn" class="icon-btn" aria-label="切換主題"></button>
+    </header>
+
+    <p id="offline-status" class="offline-status" role="status"></p>
+    <div id="home-notice" class="notice" role="alert" hidden></div>
+
+    <button type="button" id="continue-btn" class="continue-btn" hidden>
+      <img class="ico" src="img/ui/play.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">繼續遊戲</span>
+      <span id="continue-detail" class="continue-detail"></span></span>
+    </button>
+
+    <h2 class="section-title">選一科開始</h2>
+    <div id="subject-list" class="subject-list"></div>
+
+    <button type="button" id="review-btn" class="btn gold review-btn">
+      <img class="ico" src="img/ui/today.webp" alt="" width="96" height="96" draggable="false">
+      <span class="continue-text"><span class="continue-title">錯題複習</span>
+      <span id="review-detail" class="continue-detail"></span></span>
+    </button>
+
+    <p class="reward-note"><img class="ico" src="img/ui/gift.webp" alt="" width="96" height="96" draggable="false"><span>每作答 10 題開一次寶箱：第一次就答對 6 題以上，有口袋地城獎勵</span></p>
+
+    <nav class="home-links">
+      <button type="button" id="parent-btn" class="link-btn"><img class="ico" src="img/ui/clipboard.webp" alt="" width="96" height="96" draggable="false">家長頁</button>
+      <button type="button" id="rules-btn" class="link-btn"><img class="ico" src="img/ui/rules.webp" alt="" width="96" height="96" draggable="false">玩法</button>
+      <button type="button" id="stats-btn" class="link-btn"><img class="ico" src="img/ui/stats.webp" alt="" width="96" height="96" draggable="false">統計</button>
+      <button type="button" id="rest-btn" class="link-btn"><img class="ico" src="img/ui/eye.webp" alt="" width="96" height="96" draggable="false"><span id="rest-label"></span></button>
+    </nav>
+  </main>
+
+  <main id="setup" class="screen setup" hidden>
+    <header class="game-bar">
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+      <h1 id="setup-title" class="bar-title"></h1>
+      <button type="button" id="setup-back" class="bar-btn" aria-label="返回遊戲首頁"><img class="ico" src="img/ui/back.webp" alt="" width="96" height="96" draggable="false"></button>
+    </header>
+    <h2 id="level-title" class="section-title"></h2>
+    <div id="level-list" class="level-list" role="tablist" aria-labelledby="level-title"></div>
+    <h2 id="size-title" class="section-title">題數</h2>
+    <div id="size-list" class="tabs" role="tablist" aria-labelledby="size-title"></div>
+    <h2 id="mode-title" class="section-title">怎麼玩</h2>
+    <div id="mode-list" class="tabs" role="tablist" aria-labelledby="mode-title"></div>
+    <label id="timed-row" class="check-row"><input type="checkbox" id="timed"><span>計時<small id="timed-note"></small></span></label>
+    <div class="scope-head">
+      <h2 class="section-title">考試範圍</h2>
+      <button type="button" id="scope-all" class="btn small-btn">全選</button>
+      <button type="button" id="scope-none" class="btn small-btn">全部不選</button>
+    </div>
+    <div id="semester-row" class="semester-row" hidden>
+      <div id="semester-list" class="semester-list" role="group" aria-label="依學期勾選範圍"></div>
+      <p class="semester-note">每間學校的順序不一定相同，請對照課本再調整。</p>
+    </div>
+    <div id="scope-list" class="scope-list"></div>
+    <div class="setup-foot">
+      <p id="setup-count" class="setup-count" role="status"></p>
+      <button type="button" id="start-btn" class="btn go">開始</button>
+    </div>
+  </main>
+
+  <main id="map" class="screen map" hidden>
+    <header class="game-bar">
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+      <h1 id="map-title" class="bar-title"></h1>
+      <button type="button" id="map-back" class="bar-btn" aria-label="返回遊戲首頁"><img class="ico" src="img/ui/back.webp" alt="" width="96" height="96" draggable="false"></button>
+    </header>
+    <p id="map-note" class="map-note"></p>
+    <ol id="path" class="path"></ol>
+    <p id="map-chest" class="reward-note"></p>
+    <div class="map-actions">
+      <button type="button" id="map-new" class="btn">換一份評量</button>
+      <button type="button" id="map-go" class="btn go"></button>
+    </div>
+  </main>
+
+  <main id="game" class="screen game" hidden>
+    <header class="game-bar">
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+      <div class="game-info">
+        <span><span id="game-stage"></span> <span id="progress"></span></span>
+        <span class="info-line"><span id="timer" aria-label="耗時">00:00</span><span id="game-extra"></span></span>
+      </div>
+      <button type="button" id="menu-btn" class="bar-btn" aria-label="選單"><img class="ico" src="img/ui/menu.webp" alt="" width="96" height="96" draggable="false"></button>
+    </header>
+
+    <div id="play-area" class="play-area">
+      <div id="sheet" class="sheet">
+        <p id="topic" class="topic"></p>
+        <details id="passage" class="passage" hidden><summary id="passage-title"></summary><div id="passage-text"></div></details>
+        <div id="material"></div>
+        <div id="question" class="question"></div>
+        <div id="figure" class="figure" hidden></div>
+        <section id="hints" class="hints" aria-live="polite" hidden>
+          <h3><img class="ico" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">想一想</h3>
+          <ul id="hints-list"></ul>
+        </section>
+        <section id="explain" class="explain" aria-live="polite" hidden>
+          <h3 id="explain-title"></h3>
+          <div id="explain-text"></div>
+        </section>
+        <p id="game-message" class="game-message" aria-live="polite"></p>
+      </div>
+      <div id="work" class="work" role="group" aria-label="作答區"></div>
+      <div id="pause-cover" class="pause-cover" hidden>
+        <img class="pause-art" src="img/rest.webp" alt="" width="336" height="336">
+        <p id="pause-title">已暫停</p>
+        <p id="pause-sub" class="pause-sub" hidden>看看遠方 20 秒，讓眼睛放鬆一下</p>
+        <button type="button" id="resume-btn" class="primary-btn">繼續</button>
+      </div>
+    </div>
+
+    <div class="tools">
+      <button type="button" id="prev-btn" class="tool-btn" hidden>‹ 上一題</button>
+      <button type="button" id="sheet-btn" class="tool-btn" hidden><img class="tool-icon" src="img/ui/grid.webp" alt="" width="96" height="96" draggable="false">答案卡</button>
+      <button type="button" id="hint-btn" class="tool-btn"><img class="tool-icon" src="img/ui/hint.webp" alt="" width="96" height="96" draggable="false">解題重點<span id="hint-count" class="tool-badge">0</span></button>
+      <button type="button" id="pause-btn" class="tool-btn"><img class="tool-icon" src="img/ui/pause.webp" alt="" width="96" height="96" draggable="false">暫停</button>
+      <button type="button" id="check-btn" class="btn go next-btn" hidden>檢查</button>
+      <button type="button" id="next-btn" class="btn go next-btn" hidden>下一題 ›</button>
+    </div>
+  </main>
+
+  <main id="parent" class="screen parent" hidden>
+    <header class="game-bar">
+      <a class="bar-btn lobby-home" href="../" aria-label="回到大廳" hidden><img class="ico" src="img/ui/home.webp" alt="" width="96" height="96" draggable="false"></a>
+      <h1 class="bar-title">家長頁</h1>
+      <button type="button" id="parent-back" class="bar-btn" aria-label="返回遊戲首頁"><img class="ico" src="img/ui/back.webp" alt="" width="96" height="96" draggable="false"></button>
+    </header>
+    <p class="parent-note">答對率只算每題第一次作答，是練習的參考，不是成績。紀錄只存在這台裝置。</p>
+    <div id="history"></div>
+  </main>
+
+  <div id="modal" class="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h2 id="modal-title"></h2>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-actions" class="modal-actions"></div>
+    </div>
+  </div>
+  <dialog id="figure-zoom" class="figure-zoom" aria-label="放大的附圖">
+    <div id="zoom-box" class="figure zoom-box" role="img" tabindex="0"></div>
+    <p id="zoom-note" class="zoom-note">左右拖動可以看整張圖</p>
+    <button type="button" id="zoom-close" class="btn go">關閉</button>
+  </dialog>
+</body>
+</html>

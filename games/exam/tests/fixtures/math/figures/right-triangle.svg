@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 170">
+  <!-- 直角在左下 -->
+  <path class="f-fill" d="M50 140 L230 140 L50 20 Z"/>
+  <path class="f-mark" d="M50 124 L66 124 L66 140"/>
+  <path class="f-mark" d="M196 140 A34 34 0 0 1 202 121"/>
+  <text class="f-text" x="176" y="124" font-size="16" text-anchor="middle" dy="0.35em">35°</text>
+  <text class="f-text" x="64" y="54" font-size="18" text-anchor="middle" dy="0.35em">?</text>
+</svg>

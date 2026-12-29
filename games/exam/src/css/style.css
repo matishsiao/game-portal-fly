@@ -1,0 +1,1759 @@
+/* 評量闖關：主題色（蜂蜜黃配青綠）、選範圍、闖關地圖、護眼的作答區、數字鍵盤、短文與家長頁。其餘畫面由共用介面套件 ui.css 提供。
+   作答區維持護眼配色：米白底、深灰字、低彩度的對錯標示，不使用漸層、亮面與高彩度底色。 */
+
+:root {
+  --t-bg: #fff3d1;
+  --t-surface-2: #fff1cc;
+  --t-face-2: #fff7e0;
+  --t-lip: #ecc977;
+  --t-text: #4a3208;
+  --t-text-muted: #765720;
+  --t-accent: #0b6e66;
+  --t-c1: #16958a;
+  --t-c2: #0d7168;
+  --t-c3: #084f49;
+  --t-hero-text: #6b4200;
+  --t-bg-dark: #33270f;
+  --t-surface-dark: #4a3a1a;
+  --t-surface-2-dark: #5e4a24;
+  --t-face-1-dark: #66512a;
+  --t-face-2-dark: #503f1e;
+  --t-lip-dark: #241a08;
+  --t-text-muted-dark: #e2cfa4;
+  --t-accent-dark: #7fdccf;
+  --t-night: #3a2f1c;
+  /* 地圖的步道。 */
+  --trail-edge: #d9a544;
+  --trail-stone: #fff6dd;
+  /* 作答區：不用純白、純黑，對比度介於 4.5：1 與 15：1。 */
+  --desk: #f3ead2;
+  --paper: #fffdf8;
+  --paper-2: #ece6d9;
+  --ink: #3b3a36;
+  --ink-muted: #6b665c;
+  --line: #d8d0c0;
+  --selected: #0b6e66;
+  --selected-bg: #e0efec;
+  --key-bg: #f3ead2;
+  --key-line: #d9c896;
+  /* 附圖的淡色填滿：主要圖形、對照圖形。 */
+  --fig-1: #f6dfa6;
+  --fig-2: #c9e4df;
+  /* 答對、答錯，另有「✓」「✕」。 */
+  --correct: #2f6b3d;
+  --correct-bg: #e3efe1;
+  --wrong: #a2453c;
+  --wrong-bg: #f6e3df;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --trail-edge: #8a6a2c;
+    --trail-stone: #d8bd80;
+    --desk: #262320;
+    --paper: #302e2b;
+    --paper-2: #403c37;
+    --ink: #e4dfd4;
+    --ink-muted: #b0a99b;
+    --line: #56514a;
+    --selected: #8fd6cb;
+    --selected-bg: #2a3a38;
+    --key-bg: #3a3426;
+    --key-line: #6b6146;
+    --fig-1: #6a5626;
+    --fig-2: #2f5550;
+    --correct: #9fd0a8;
+    --correct-bg: #2a3a2e;
+    --wrong: #f0a59b;
+    --wrong-bg: #3d2b29;
+  }
+}
+
+:root[data-theme="dark"] {
+  --trail-edge: #8a6a2c;
+  --trail-stone: #d8bd80;
+  --desk: #262320;
+  --paper: #302e2b;
+  --paper-2: #403c37;
+  --ink: #e4dfd4;
+  --ink-muted: #b0a99b;
+  --line: #56514a;
+  --selected: #8fd6cb;
+  --selected-bg: #2a3a38;
+  --key-bg: #3a3426;
+  --key-line: #6b6146;
+  --fig-1: #6a5626;
+  --fig-2: #2f5550;
+  --correct: #9fd0a8;
+  --correct-bg: #2a3a2e;
+  --wrong: #f0a59b;
+  --wrong-bg: #3d2b29;
+}
+
+/* ---------- 首頁 ---------- */
+
+.subject-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 12px;
+  margin-bottom: 4px;
+}
+
+.category-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 8px 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 5px 0 var(--lip), var(--shadow), inset 0 2px 0 var(--gloss);
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.category-card small {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.subject-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  background: var(--surface-2);
+  font-size: 29px;
+  line-height: 1;
+}
+
+.review-btn {
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  min-height: 62px;
+  padding: 7px 18px;
+  border-radius: 20px;
+  text-align: left;
+}
+
+.review-btn > img {
+  width: 38px;
+  height: 38px;
+}
+
+/* 還不能複習時改成白色，不變淡，說明文字仍要看得清楚。 */
+.review-btn[aria-disabled="true"] {
+  --edge: var(--lip);
+  background: var(--surface);
+  color: var(--text);
+  filter: none;
+  opacity: 1;
+}
+
+:is(.category-card, .stage-node:not(.goal)):active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--lip);
+}
+
+/* ---------- 選範圍 ---------- */
+
+.setup,
+.map,
+.parent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.level-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 9px;
+  padding-bottom: 4px;
+}
+
+.level-list.wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.scope-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.scope-head .section-title {
+  margin-right: auto;
+}
+
+.small-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.semester-row[hidden] {
+  display: none;
+}
+
+.semester-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.semester-list .small-btn[aria-pressed="true"] {
+  outline: 3px solid var(--c2);
+}
+
+.semester-list .small-btn[aria-pressed="true"]::after {
+  content: "✓";
+}
+
+.semester-note {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.scope-list fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: none;
+}
+
+.scope-list legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+/* 可以勾選的一列：整列都能點，勾選時有框線與勾號，不只靠顏色。 */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 3px 0 var(--lip);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.check-row:has(input:checked) {
+  box-shadow: 0 3px 0 var(--lip), inset 0 0 0 2px var(--accent);
+}
+
+.check-row input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.check-row > span {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+}
+
+.check-row small {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* 題數與「開始」固定在下方，範圍很長時也看得到。 */
+.setup-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: auto calc(-1 * max(16px, env(safe-area-inset-right))) calc(-1 * max(12px, env(safe-area-inset-bottom))) calc(-1 * max(16px, env(safe-area-inset-left)));
+  padding: 10px max(16px, env(safe-area-inset-right)) calc(max(12px, env(safe-area-inset-bottom)) + 4px) max(16px, env(safe-area-inset-left));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -4px 14px rgba(60, 40, 0, 0.2);
+}
+
+.setup-count {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.setup-foot .btn {
+  min-width: 112px;
+  min-height: 52px;
+  font-size: 19px;
+}
+
+/* ---------- 闖關地圖：節點左右交錯，步道在後面 ---------- */
+
+.map-note {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.path {
+  position: relative;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 高度與 app.js 的 ROW_HEIGHT 相同。 */
+.path li:not(.trail) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 108px;
+}
+
+.path li:nth-child(even) {
+  flex-direction: row-reverse;
+}
+
+.trail {
+  position: absolute;
+  inset: 0;
+}
+
+.trail svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.trail path {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.trail-edge {
+  stroke: var(--trail-edge);
+  stroke-width: 26;
+}
+
+.trail-stone {
+  stroke: var(--trail-stone);
+  stroke-width: 14;
+  stroke-dasharray: 1 24;
+}
+
+.stage-node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 64%;
+  min-height: 76px;
+  padding: 8px 12px 8px 9px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--face-1), var(--face-2));
+  box-shadow: 0 5px 0 var(--lip), var(--shadow), inset 0 2px 0 var(--gloss);
+  text-align: left;
+}
+
+.stage-node[data-status="now"] {
+  box-shadow: 0 5px 0 var(--go-3), var(--shadow), inset 0 0 0 3px var(--go-2);
+}
+
+.node-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.stage-node[data-status="now"] .node-badge {
+  background: linear-gradient(180deg, var(--go-1), var(--go-2));
+  color: var(--go-text);
+}
+
+.node-badge img {
+  width: 32px;
+  height: 32px;
+}
+
+.node-text {
+  min-width: 0;
+}
+
+.node-text b {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.node-note {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.node-art {
+  width: min(31%, 104px);
+  height: auto;
+}
+
+.stars {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+
+.stars img {
+  width: 22px;
+  height: 22px;
+}
+
+.stars i {
+  width: 22px;
+  font-size: 20px;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
+}
+
+.map-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  gap: 12px;
+  margin: auto calc(-1 * max(16px, env(safe-area-inset-right))) calc(-1 * max(12px, env(safe-area-inset-bottom))) calc(-1 * max(16px, env(safe-area-inset-left)));
+  padding: 10px max(16px, env(safe-area-inset-right)) calc(max(12px, env(safe-area-inset-bottom)) + 4px) max(16px, env(safe-area-inset-left));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -4px 14px rgba(60, 40, 0, 0.2);
+}
+
+.map-actions .btn {
+  flex: 1;
+  min-height: 54px;
+  padding: 0 10px;
+}
+
+.map-actions .go {
+  flex: 1.4;
+  font-size: 19px;
+}
+
+/* ---------- 關卡與評量的結果 ---------- */
+
+.modal-body .center {
+  text-align: center;
+  font-weight: 700;
+}
+
+.chest-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.modal-body .stamp {
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.stamp span {
+  display: inline-block;
+  padding: 4px 18px;
+  border: 4px double var(--warn);
+  border-radius: 14px;
+  color: var(--warn);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  transform: rotate(-4deg);
+}
+
+.modal-body .scope-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.modal-body .scope-tags li {
+  margin: 0;
+  padding: 3px 13px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.result-head img {
+  width: 24px;
+  height: 24px;
+}
+
+/* 模擬考的答案卡。 */
+.answer-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 10px 8px;
+  padding-bottom: 6px;
+}
+
+.cell {
+  min-height: 54px;
+  border: 2px dashed var(--lip);
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cell small {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cell.done {
+  border-style: solid;
+  background: var(--surface-2);
+}
+
+.cell.now {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+/* ---------- 家長頁 ---------- */
+
+.parent-note {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+#history {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 8px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.history > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.history > summary::-webkit-details-marker,
+.result-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.result-item summary {
+  list-style: none;
+}
+
+.history > summary::after {
+  content: "▾";
+  color: var(--text-muted);
+}
+
+.history[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.history-head {
+  flex: 1;
+  min-width: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.history-head b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.history-rate {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-rate b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.history small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.scope-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scope-bars li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.scope-bars .progress-bar {
+  grid-column: 1 / -1;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.history .btn.danger {
+  margin-top: 10px;
+}
+
+/* ---------- 作答區：題目、解題重點與詳解在上方捲動，選項固定在下方 ---------- */
+
+/* 作答時背景改成單一淡色，畫面上沒有圖案。 */
+body:has(#game:not([hidden]))::before {
+  background: var(--desk);
+}
+
+.game {
+  gap: 10px;
+}
+
+.play-area {
+  gap: 10px;
+  color: var(--ink);
+}
+
+.sheet {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+/* 內容超出時由 .sheet 捲動，各區塊不得被壓扁。 */
+.sheet > * {
+  flex: none;
+}
+
+.play-area.covered > .sheet,
+.play-area.covered > .work {
+  visibility: hidden;
+}
+
+.topic {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+/* 題目：20 px、行高 1.7，每行最多約 22 個中文字。 */
+.question {
+  max-width: 22em;
+  font-size: 20px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.hints,
+.explain {
+  max-width: 26em;
+  padding: 9px 12px;
+  border: 1px solid;
+  border-radius: 14px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.hints {
+  background: var(--key-bg);
+  border-color: var(--key-line);
+}
+
+.explain {
+  background: var(--correct-bg);
+  border-color: var(--correct);
+}
+
+/* 作答後才出現的中文最多用 700：第一次出現 800 以上的中文時，瀏覽器要重新找字型，低階手機會停頓約 0.15 秒。 */
+:is(.hints, .explain) h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+:is(.hints, .explain) h3 img {
+  width: 24px;
+  height: 24px;
+}
+
+.explain h3 {
+  color: var(--correct);
+}
+
+.hints ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.hints li + li {
+  margin-top: 6px;
+}
+
+.hints li.hint-wrong::marker {
+  content: "✕ ";
+  color: var(--wrong);
+}
+
+.explain p {
+  margin: 0;
+}
+
+.sheet .game-message {
+  align-self: flex-start;
+  min-height: 1.6em;
+  padding: 0;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+.work {
+  flex: none;
+  max-height: 58%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 14px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  text-align: left;
+}
+
+/* 題目以外的區塊（材料、附圖）沒有內容時不留空隙。 */
+#material:empty {
+  display: none;
+}
+
+.choice-letter,
+.slot-no {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--paper-2);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.choice-text {
+  flex: 1;
+}
+
+/* 選項只有標點符號時放大置中，「、」和「，」才分得出來。 */
+.marks .choice {
+  padding-block: 2px;
+}
+
+.marks .choice-text {
+  font-size: 32px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.marks .choice-mark {
+  min-width: 20px;
+}
+
+.choice-mark {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.choice.wrong {
+  border-color: var(--wrong);
+  background: var(--wrong-bg);
+  color: var(--wrong);
+}
+
+.choice.wrong .choice-text {
+  text-decoration: line-through;
+}
+
+.choice.correct {
+  border-color: var(--correct);
+  background: var(--correct-bg);
+  color: var(--correct);
+  font-weight: 700;
+}
+
+:is(.choice.wrong, .choice.correct) .choice-letter {
+  background: var(--paper);
+}
+
+:is(.choice, .chip, .slot, .bin-head):active:not(:disabled) {
+  background: var(--paper-2);
+}
+
+/* 回饋：單次、200 毫秒以內的淡入，不閃爍、不晃動。 */
+.choice.wrong,
+.choice.correct,
+.hints,
+.explain {
+  animation: fade-in 0.18s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0.4;
+  }
+}
+
+/* ---------- 排順序與分類 ---------- */
+
+.work-note {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.slots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 17px;
+  text-align: left;
+}
+
+.slot-no {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+.slot.filled {
+  border-style: solid;
+}
+
+.slot.locked,
+.chip.locked {
+  border-color: var(--correct);
+  background: var(--correct-bg);
+  color: var(--correct);
+}
+
+.pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pool:empty {
+  display: none;
+}
+
+.chip {
+  padding: 4px 13px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 17px;
+  text-align: left;
+}
+
+.chip.selected {
+  border-color: var(--selected);
+  box-shadow: inset 0 0 0 2px var(--selected);
+  font-weight: 700;
+}
+
+.chip.wrong-back {
+  border-color: var(--wrong);
+}
+
+.chip-state {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.bins {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.bin {
+  flex: 1;
+  min-width: 0;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 2px dashed var(--line);
+  border-radius: 16px;
+  background: var(--paper-2);
+}
+
+.bin-head {
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.bin.target .bin-head {
+  box-shadow: inset 0 0 0 2px var(--selected);
+}
+
+.bin .chip {
+  width: 100%;
+  font-size: 15px;
+}
+
+/* ---------- 工具列與暫停 ---------- */
+
+/* 三個按鈕時「解題重點」較寬，不換行。 */
+.tools {
+  display: flex;
+}
+
+.tools > * {
+  flex: 1;
+}
+
+.tools > #hint-btn {
+  flex: 1.4;
+}
+
+.tool-btn {
+  flex-direction: row;
+  gap: 6px;
+  min-height: 52px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.next-btn {
+  min-height: 52px;
+  font-size: 19px;
+}
+
+.pause-cover {
+  color: var(--text);
+}
+
+.pause-sub {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ---------- 資料判讀：表格與短文 ---------- */
+
+.material {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  white-space: normal;
+}
+
+.modal-body .material-text,
+.material-text {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.modal-body .material-note,
+.material-note {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.material-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.material-table :is(th, td) {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.material-table th {
+  background: var(--paper-2);
+}
+
+/* 手機直向：表格每列改成一張小卡（欄名：值），避免水平捲動。 */
+@media (max-width: 520px) {
+  .material-table thead {
+    display: none;
+  }
+
+  .material-table tr {
+    display: block;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .material-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .material-table td {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0;
+    border: none;
+  }
+
+  .material-table td::before {
+    content: attr(data-label) "：";
+    flex: none;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+}
+
+/* ---------- 模擬考：選了哪一個，不表示對錯 ---------- */
+
+.choice.chosen {
+  border-color: var(--selected);
+  background: var(--selected-bg);
+  font-weight: 700;
+}
+
+.choice.chosen .choice-mark {
+  color: var(--selected);
+}
+
+.explain .again {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+#explain-text p + p {
+  margin-top: 6px;
+}
+
+/* ---------- 閱讀題組的短文、附圖、直式分數與注音 ---------- */
+
+.passage {
+  max-width: 26em;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.8;
+}
+
+.passage summary {
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.75;
+  cursor: pointer;
+}
+
+.passage p {
+  margin: 0 0 8px;
+  text-indent: 2em;
+}
+
+.passage :is(.stanza, .passage-author) {
+  text-indent: 0;
+}
+
+.passage .stanza + .stanza {
+  margin-top: 1.4em;
+}
+
+.passage .passage-author {
+  color: var(--ink-muted);
+  font-size: 16px;
+}
+
+/* 作答時短文自己捲動，題目盡量留在畫面上；選項在下方的作答區，不受短文長度影響。 */
+.sheet > * {
+  flex-shrink: 0;
+}
+
+.sheet > .passage[open] {
+  flex-shrink: 1;
+  min-height: 170px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 矮的畫面：題目排在短文前面，不必先捲過短文才看得到題目。 */
+@media (max-height: 640px) {
+  .sheet:has(> .passage:not([hidden])) > .topic {
+    order: -2;
+  }
+
+  .sheet:has(> .passage:not([hidden])) > .question {
+    order: -1;
+  }
+
+  .sheet > .passage[open] {
+    min-height: 120px;
+  }
+}
+
+.sheet > .passage summary {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+
+.figure {
+  max-width: 360px;
+  color: var(--ink);
+}
+
+.figure-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.figure-note {
+  display: block;
+  font-size: 14px;
+  color: var(--ink-muted);
+  text-align: right;
+}
+
+.figure-zoom {
+  width: min(760px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  padding: 12px;
+  border: none;
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.figure-zoom[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.figure-zoom::backdrop {
+  background: rgba(20, 30, 60, 0.6);
+}
+
+.zoom-box {
+  max-width: none;
+  min-height: 0;
+  overflow: auto;
+}
+
+.zoom-box svg {
+  min-width: 520px;
+  max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
+}
+
+.zoom-note {
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.figure :is(.f-line, .f-thin, .f-dash, .f-fill, .f-fill2, .f-mark) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.figure .f-thin {
+  stroke-width: 1.2;
+}
+
+.figure .f-dash {
+  stroke-width: 1.8;
+  stroke-dasharray: 5 5;
+}
+
+.figure .f-fill {
+  fill: var(--fig-1);
+}
+
+.figure .f-fill2 {
+  fill: var(--fig-2);
+}
+
+.figure .f-mark {
+  stroke: var(--wrong);
+  stroke-width: 2;
+}
+
+.figure .f-dot,
+.figure .f-text {
+  fill: currentColor;
+  stroke: none;
+}
+
+.figure .f-text {
+  font-weight: 700;
+}
+
+.mixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px;
+  vertical-align: middle;
+}
+
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.86em;
+  line-height: 1.2;
+}
+
+.frac > span:first-child {
+  align-self: stretch;
+  padding: 0 3px;
+  border-bottom: 1.5px solid currentColor;
+  text-align: center;
+}
+
+/* 注音直排在字的右側，聲調在最後一個符號的右邊，輕聲在最上面。 */
+.zy {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.12em;
+  vertical-align: middle;
+  text-indent: 0;
+}
+
+.zy-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 0.76em;
+  margin-left: 0.04em;
+}
+
+.zy-col i {
+  position: relative;
+  left: -0.22em;
+  display: block;
+  font-size: 0.5em;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.02;
+}
+
+.zy-col .zy-light {
+  line-height: 0.5;
+}
+
+.zy-col b {
+  position: absolute;
+  left: 0.92em;
+  top: -0.35em;
+  font-weight: 700;
+}
+
+/* ---------- 填數字題 ---------- */
+
+.answer-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  margin-bottom: 8px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.answer-line.correct {
+  color: var(--correct);
+}
+
+.num-box,
+.num-field {
+  display: grid;
+  place-items: center;
+  min-width: 120px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--selected);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.correct :is(.num-box, .num-field) {
+  border-color: var(--correct);
+  background: var(--correct-bg);
+  color: var(--correct);
+}
+
+:is(.num-box, .num-field) small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.num-fraction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.num-field {
+  min-width: 74px;
+  min-height: 44px;
+  border: 2px dashed var(--line);
+  font-size: 22px;
+}
+
+.num-field.active {
+  border: 2px solid var(--selected);
+  background: var(--selected-bg);
+}
+
+.num-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.num-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 1.15fr;
+  gap: 7px;
+  max-width: 420px;
+  margin: 0 auto 4px;
+}
+
+.key {
+  min-height: 46px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.key.side,
+.key[data-key="next"] {
+  background: var(--paper-2);
+  font-size: 17px;
+}
+
+/* 右側兩個鍵各佔兩列；最下面一列的 0 佔滿剩下的寬度。 */
+.key.side {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+}
+
+.key.side[data-key="clear"] {
+  grid-row: 3 / span 2;
+}
+
+.key[data-key="0"] {
+  grid-column: 1 / span 2;
+}
+
+.no-extra .key[data-key="0"] {
+  grid-column: 1 / span 3;
+}
+
+.key:active {
+  background: var(--paper-2);
+}
+
+.reveal-btn {
+  width: 100%;
+  margin: 4px 0;
+}
+
+.tools > #sheet-btn {
+  flex: 1.2;
+}
+
+/* ---------- 每題結果的清單 ---------- */
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.result-item {
+  margin: 0 0 8px !important;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.result-item summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 48px;
+  padding: 6px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 可以展開的項目在右側標「▾」，展開後轉向。 */
+.result-item summary > :first-child {
+  flex: 1 1 60%;
+}
+
+.result-item summary::after {
+  content: "▾";
+  color: var(--text-muted);
+}
+
+.result-item[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.result-item[open] {
+  padding-bottom: 12px;
+}
+
+.result-tag {
+  font-size: 14px;
+  color: var(--warn);
+}
+
+.result-tag.clean {
+  color: var(--ok);
+}
+
+.detail-q {
+  font-size: 17px;
+}
+
+.modal-body .detail-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 2px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.detail-label img {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- 尺寸與動態 ---------- */
+
+@media (max-height: 700px) {
+  .tool-btn,
+  .next-btn {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 350px) {
+  .tool-btn {
+    gap: 3px;
+    font-size: 15px;
+  }
+
+  .tool-btn .tool-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .bins {
+    gap: 5px;
+  }
+
+  .bin {
+    padding: 4px;
+  }
+
+  .bin .chip {
+    padding-inline: 8px;
+  }
+}
+
+/* 手機橫向：題目在左、選項在右，兩邊都看得到。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .play-area {
+    flex-direction: row;
+  }
+
+  .work {
+    flex: 1;
+    max-height: none;
+  }
+}
+
+/* 橫向時共用套件把子頁面的內容撐滿置中；標題維持原寬，對齊內容的左緣。 */
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .screen:not(.home, .game) > .section-title.section-title {
+    width: fit-content;
+    margin-inline: max(0px, (100% - 608px) / 2) auto;
+  }
+}
+
+/* 平板橫向與桌面：題目維持可讀寬度，不左右拉開。 */
+@media (orientation: landscape) and (min-height: 501px) {
+  .game {
+    max-width: 760px;
+  }
+}
+
+/* 矮的畫面：數字鍵盤改成一列 5 個，三列就放得下。 */
+@media (max-height: 640px) {
+  .keypad {
+    grid-template-columns: repeat(10, 1fr);
+    gap: 5px;
+  }
+
+  .key,
+  .no-extra .key[data-key="0"] {
+    grid-column: span 2;
+    grid-row: auto;
+    min-height: 44px;
+  }
+
+  .key.side,
+  .key[data-key="next"] {
+    order: 1;
+    grid-row: auto;
+    grid-column: span 4;
+  }
+
+  .key.side[data-key="clear"] {
+    grid-row: auto;
+  }
+
+  .key[data-key="0"] {
+    grid-column: span 2;
+  }
+
+  .key[data-key="."] {
+    order: 1;
+  }
+
+  .no-extra .key.side {
+    grid-column: span 5;
+  }
+
+  .keypad:has([data-key="next"]) .key.side {
+    grid-column: span 3;
+  }
+
+  .answer-line {
+    min-height: 50px;
+    margin-bottom: 5px;
+  }
+}
+
+@media (min-width: 560px) {
+  .subject-list {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .scope-list fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stage-node {
+    width: 52%;
+  }
+}
+
+@media (max-width: 350px) {
+  .stage-node {
+    width: 67%;
+    gap: 7px;
+    padding-inline: 7px;
+  }
+
+  .node-badge {
+    width: 42px;
+    height: 42px;
+  }
+
+  .category-card {
+    gap: 8px;
+    padding-inline: 9px;
+  }
+
+  .subject-icon {
+    width: 44px;
+    height: 44px;
+    font-size: 25px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice.wrong,
+  .choice.correct,
+  .hints,
+  .explain {
+    animation: none;
+  }
+}

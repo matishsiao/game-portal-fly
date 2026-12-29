@@ -12,8 +12,8 @@ globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v)
 
 /** 每款遊戲的 storage 模組。 */
 const stores = Object.fromEntries(await Promise.all(GIFT.learning.map(async (g) => [g, await import(`../games/${g}/src/js/storage.js`)])));
-/** 以題目 id 計算「同一題只算第一次」的遊戲（數學填字每盤都是新產生的，不需要）。 */
-const BY_ID = GIFT.learning.filter((g) => g !== 'crossmath');
+/** 以題目 id 計算「同一題只算第一次」的遊戲（數學填字每盤都是新產生的，不需要；評量闖關累計 10 題判定，另見 tests/exam.test.mjs）。 */
+const BY_ID = GIFT.learning.filter((g) => !['crossmath', 'exam'].includes(g));
 
 /** 目前的獎勵紀錄代碼。 */
 const rewardIds = () => JSON.parse(data.get(L.REWARD_KEY) || '[]').map((r) => r.id);
