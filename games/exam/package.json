@@ -15,7 +15,7 @@
     "preview": "node scripts/build.mjs && node scripts/serve.mjs --dist",
     "preview:https": "node scripts/build.mjs && node scripts/serve.mjs --dist --https",
     "test": "node --test tests/*.test.mjs",
-    "check:puzzles": "node scripts/check-bank.mjs",
+    "check:puzzles": "node scripts/check-bank.mjs && node data/math/check.mjs && node data/chinese/scripts/check-bank.mjs",
     "art:map": "node scripts/make-map-art.mjs",
     "icons": "node scripts/make-icons.mjs"
   }

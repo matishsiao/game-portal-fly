@@ -96,7 +96,7 @@
 
 | 檔案 | 內容 |
 | --- | --- |
-| `units.json` | 單元表；`codes`、`semester`、`batch`、`note` 是本題庫的補充欄位，遊戲不使用 |
+| `units.json` | 單元表；`semester` 用來把範圍分成上、下學期；`codes`、`batch`、`note` 是本題庫的補充欄位，遊戲不使用 |
 | `g4.json`、`g5.json`、`g6.json` | 第一批題目 |
 | `g4-2.json`、`g5-2.json`、`g6-2.json` | 第二批題目 |
 | `figures/specs.json` | 附圖的參數（實際長度、角度、資料） |
@@ -131,7 +131,7 @@
 node games/exam/data/math/figures.mjs             重新產生附圖
 node games/exam/data/math/check.mjs               檢查題庫並列出題數、題型與深淺
 node games/exam/data/math/check.mjs --similar 0.5 另外列出文字相似的題目，供人工判讀
-node --test tests/exam-math.test.mjs              題庫測試（npm test 也會執行）
+node --test games/exam/tests/math-bank.test.mjs   題庫測試（npm test 也會執行）
 ```
 
 檢查內容：格式、答案以獨立程式驗算、選擇題只有一個選項成立、文字中的等式相等、提示沒有寫出答案、附圖標示與座標一致且與參數產生的結果相同、附圖的字在手機上夠大、題目沒有重複或只換數字。沒有可計算答案的觀念題在 `solvers/` 標為 `CONCEPT`，由盲答審查把關。
@@ -144,14 +144,13 @@ node --test tests/exam-math.test.mjs              題庫測試（npm test 也會
 4. 審查者再看含答案的完整內容，檢查題意、年級、提示與詳解；改過題意或答案的題目重新盲答。
 5. 結果寫入 `reviews/`。題目 `id` 發布後不得更改或重複使用，盲答卷的選項順序也由 `id` 決定。
 
-## 接上遊戲時要補的部分
+## 遊戲中的顯示
 
-題目格式已用遊戲的建置規則驗證過，不需要轉換。接上時請在遊戲補上：
+題目不需要轉換，由 `games/exam/scripts/bank.mjs` 在建置時檢查並產生。遊戲的處理方式見 [`games/exam/spec.md`](../../spec.md)：
 
-- 分數中的空格：`2/3 ＝ □/15`、`2又□/6` 目前只會照原文顯示，請把分子或分母是「□」「△」的也排成直式分數，並報讀成「15 分之□」。
-- 排序題與分類題必須打亂顯示順序：資料中的 `items` 就是正確順序。
-- 附圖的字在 320 CSS px 寬的手機上，以附圖寬 264 CSS px 計算至少 12 CSS px；遊戲的附圖不能比 264 CSS px 窄，並在實機確認。
-- 填數字題的 `suffix` 新增「%」，題目寫「百分之幾」。
-- 附圖有 `alt`，畫面上的圖請以 `alt` 作為報讀文字；內嵌的 SVG 沒有 `role` 與 `aria-label`。
-- 選用：依 `semester` 讓玩家選「上學期」「下學期」範圍；依 `depth` 讓同一份評量由基本排到較難，或平均搭配深淺。
-- 把 `tests/exam-math.test.mjs` 移到 `games/exam/tests/`，並把 `check.mjs` 接到遊戲的 `check:puzzles`。
+- 分子或分母是「□」「△」時排成直式分數，報讀為「15 分之□」。
+- 排序題與分類題一律打亂；資料中的 `items` 就是正確順序。
+- 填數字題的 `integer` 與 `decimal` 使用相同的鍵盤，不透露答案是不是整數。
+- 附圖以 `alt` 報讀，點一下放大；同一份評量依 `depth` 由基本排到較難；範圍依 `semester` 分成上、下學期。
+
+接上遊戲時的修正：`m5-166` 的 `alt` 原本直接寫出要讀的度數，改成描述點在哪兩格中間（題目與答案不變）。

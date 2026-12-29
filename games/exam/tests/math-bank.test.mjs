@@ -1,11 +1,10 @@
 // 評量闖關數學題庫的測試：單元表涵蓋課綱、題庫規則與獨立驗算、附圖。
-// 題庫還沒接上遊戲，先由根目錄的 npm test 執行；接上後可移到 games/exam/tests/。
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkBank, checkEquations, checkQuestion, checkShapes, checkSvg, findSimilar, loadBank, verify } from '../games/exam/data/math/lib/check.mjs';
-import { figureSvg } from '../games/exam/data/math/lib/figures.mjs';
-import { eq, evaluate } from '../games/exam/data/math/lib/rational.mjs';
+import { checkBank, checkEquations, checkQuestion, checkShapes, checkSvg, findSimilar, loadBank, verify } from '../data/math/lib/check.mjs';
+import { figureSvg } from '../data/math/lib/figures.mjs';
+import { eq, evaluate } from '../data/math/lib/rational.mjs';
 
 const bank = await loadBank();
 /** 以 id 取得題目的複本，測試時可以改壞。 */

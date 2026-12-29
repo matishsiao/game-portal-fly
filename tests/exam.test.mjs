@@ -54,13 +54,17 @@ test('亂猜：每個科目與年級，累計 10 題的達標機率都低於 15%
   for (const s of bank.subjects) {
     for (const l of s.levels) {
       const scopes = bank.scopesOf(s.id, l.id).map((x) => x.id);
-      // 連續作答，每 10 題判定一次，與實際的累計方式相同。
-      const pool = [];
-      while (pool.length < 10000) pool.push(...guessExam(s.id, scopes, 24, rng));
-      let pass = 0;
-      for (let k = 0; k < 1000; k++) if (pool.slice(k * 10, k * 10 + 10).filter((r) => r.ok).length >= 6) pass++;
-      rates.push([`${s.title}${l.label}`, pass / 1000]);
-      assert.ok(pass / 1000 < 0.15, `${s.title}${l.label} 亂猜達標率 ${pass / 1000}`);
+      // 只有數學有填數字題，兩種亂填方式都要試。
+      for (const style of s.id === 'math' ? ['random', 'numbers'] : ['numbers']) {
+        // 連續作答，每 10 題判定一次，與實際的累計方式相同。
+        const pool = [];
+        while (pool.length < 10000) pool.push(...guessExam(s.id, scopes, 24, rng, style));
+        let pass = 0;
+        for (let k = 0; k < 1000; k++) if (pool.slice(k * 10, k * 10 + 10).filter((r) => r.ok).length >= 6) pass++;
+        const typed = pool.filter((r) => r.type === 'number');
+        rates.push([`${s.title}${l.label}`, style, pass / 1000, typed.length ? `填數字猜中 ${((typed.filter((r) => r.ok).length / typed.length) * 100).toFixed(1)}%` : '']);
+        assert.ok(pass / 1000 < 0.15, `${s.title}${l.label} 亂猜達標率 ${pass / 1000}`);
+      }
     }
   }
   if (process.env.SHOW_RATES) console.log(rates.map((r) => r.join(' ')).join('\n'));
@@ -110,4 +114,14 @@ test('口袋地城：領得到評量闖關的禮包；完成但沒達標的評�
   assert.deepEqual(loadRewards().filter((r) => r.game === 'exam'), []);
   playAll(idsOf('science', 'easy').slice(0, 10));
   assert.deepEqual(loadRewards().filter((r) => r.id.startsWith('exam:')).map((r) => [r.id, r.tier]), [['exam:easy:clear', 1], ['exam:easy:perfect', 2]]);
+});
+
+test('加入數學與國語後，同難度的第一次過關仍只有一次，每日入場卷仍最多 3 張', () => {
+  playAll(idsOf('science', 'easy').slice(0, 10));
+  playAll(idsOf('math', 'g4').slice(0, 20));
+  playAll(idsOf('chinese', 'g4').slice(0, 20));
+  playAll(idsOf('math', 'g5').slice(0, 20));
+  playAll(idsOf('chinese', 'g6').slice(0, 20));
+  assert.deepEqual(rewardIds().filter((id) => id.startsWith('exam:')).sort(), ['exam:easy:clear', 'exam:easy:perfect', 'exam:medium:clear', 'exam:medium:perfect']);
+  assert.equal(rewardIds().filter((id) => id.startsWith('daily:')).length, 3);
 });

@@ -27,6 +27,7 @@ import { buildBanks } from '../games/exam/scripts/bank.mjs';
 import { createBank as examBank } from '../games/exam/src/js/exam/bank.js';
 import { pickExam } from '../games/exam/src/js/exam/pick.js';
 import * as examGame from '../games/exam/src/js/game.js';
+import { parseNumber } from '../games/exam/src/js/exam/number.js';
 import { generateRound } from '../games/spelling/src/js/deck.js';
 import { LEVELS, unpackLevel } from '../games/spelling/src/js/lexicon.js';
 import * as spellingGame from '../games/spelling/src/js/game.js';
@@ -97,14 +98,49 @@ const eBank = examBank(buildBanks());
 export const BANKS = { olympiad: oBank, writing: wBank, science: sBank, social: cBank, socialLookup, idioms, spellWords, spellById: (id) => spellById.get(id), exam: eBank };
 
 /**
+ * 填數字題的亂填方式。
+ * - `random`：不看題目，隨便按 1～3 個數字；分數題亂填分子與分母，小數題有一半機會加小數點。
+ * - `numbers`：看得到題目裡的數字，但不會算：直接抄一個，或任選兩個數加、減、乘、除。
+ */
+export const NUMBER_GUESS = {
+  random: (q, rng) => {
+    /** 1～n 位、不以 0 開頭的數字。 */
+    const digits = (n) => String(1 + Math.floor(rng() * (10 ** (1 + Math.floor(rng() * n)) - 1)));
+    if (q.input === 'fraction') return rng() < 0.25 ? digits(1) : `${digits(1)}/${digits(1)}`;
+    return rng() < 0.5 && /\d\.\d/.test(q.question) ? `${digits(2)}.${digits(1)}` : digits(3);
+  },
+  numbers: (q, rng) => {
+    const seen = q.question.match(/\d+又\d+\/\d+|\d+\/\d+|\d+\.\d+|\d+/g) || ['1'];
+    /** 數值，寫成 [分子, 分母]。 */
+    const value = (t) => {
+      const v = parseNumber(t.replace('又', ' '));
+      return [v.n, v.d];
+    };
+    const [[a, b], [c, d]] = [value(any(seen, rng)), value(any(seen, rng))];
+    const [n, m] = any([[a, b], [a * d + c * b, b * d], [a * d > c * b ? a * d - c * b : c * b - a * d, b * d], [a * c, b * d], c ? [a * d, b * c] : [a, b]], rng);
+    if (q.input === 'fraction') {
+      /** 最大公因數。 */
+      const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+      const g = gcd(n, m);
+      return m === g ? String(n / g) : `${n / g}/${m / g}`;
+    }
+    // 除不盡時取到小數第二位。
+    const hundredths = (n * 100n) / m;
+    const text = `${hundredths / 100n}.${String(hundredths % 100n).padStart(2, '0')}`;
+    return text.replace(/\.?0+$/, '');
+  },
+};
+
+/**
  * 評量闖關：亂猜一份評量，每題猜到答對為止（不做訂正關）。
  * @param {string} subject 科目代碼。
  * @param {string[]} scopes 範圍。
  * @param {number} size 題數。
  * @param {() => number} rng 亂數。
- * @returns {{ok: boolean, difficulty: string}[]} 依作答順序，每題第一次是否答對。
+ * @param {'random' | 'numbers'} [style='numbers'] 填數字題的亂填方式，預設用比較容易猜中的一種。
+ * @returns {{ok: boolean, type: string, difficulty: string}[]} 依作答順序，每題第一次是否答對。
  */
-export function guessExam(subject, scopes, size, rng) {
+export function guessExam(subject, scopes, size, rng, style = 'numbers') {
   const { ids, stages } = pickExam({ questions: eBank.inScopes(subject, scopes), size, today: '2026-12-25', rng });
   const s = examGame.createGame({ difficulty: eBank.lookup(ids[0]).difficulty, mode: 'quest', subject, level: '', scopes, size, ids, stages, lookup: eBank.lookup, now: 1, rng });
   while (s.phase === 'play' && s.index < s.items.length) {
@@ -112,14 +148,24 @@ export function guessExam(subject, scopes, size, rng) {
     const q = eBank.lookup(item.id);
     while (!item.done) {
       const empty = item.place.findIndex((p) => p < 0);
-      if (q.type === 'choice') examGame.choose(s, any(item.order.map((_, i) => i).filter((i) => !item.picked.includes(i)), rng), q);
+      if (q.type === 'number') {
+        if (examGame.reveal(s)) continue;
+        // 和玩家一樣逐鍵輸入；超過位數的鍵不會有作用。題目裡的數字能組出的答案有限，第一次之後改成隨便按，才不會一直重複。
+        examGame.typeKey(s, 'clear', q);
+        const [whole, n, d] = NUMBER_GUESS[item.first ? 'random' : style](q, rng).match(/^(?:([\d.]+)|(\d+)\/(\d+))$/).slice(1);
+        [whole, n, d].forEach((text, field) => {
+          examGame.setField(s, field, q);
+          for (const k of text || '') examGame.typeKey(s, k, q);
+        });
+        examGame.check(s, q);
+      } else if (q.type === 'choice') examGame.choose(s, any(item.order.map((_, i) => i).filter((i) => !item.picked.includes(i)), rng), q);
       else if (empty < 0) examGame.check(s, q);
       else if (q.type === 'order') examGame.placeOrder(s, any(item.order.map((_, i) => i).filter((i) => !item.place.includes(i)), rng));
       else examGame.placeSort(s, empty, Math.floor(rng() * q.bins.length), q);
     }
     examGame.nextQuestion(s, eBank.lookup, rng);
   }
-  return s.items.map((it) => ({ ok: it.first === 'ok', difficulty: eBank.lookup(it.id).difficulty }));
+  return s.items.map((it) => ({ ok: it.first === 'ok', type: it.type, difficulty: eBank.lookup(it.id).difficulty }));
 }
 
 /** 每款學習遊戲：亂猜玩完一局並回傳成績。 */

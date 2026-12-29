@@ -2,7 +2,7 @@
 
 import { TRY, isPass } from './learnReward.js';
 import { HINTS_PER_8, MOCK_TIME, REVEAL_AFTER } from './exam/config.js';
-import { entryText, judgeNumber, pressKey, sameValue } from './exam/number.js';
+import { entryText, judgeNumber, pressKey, pressSlash, sameValue } from './exam/number.js';
 import { shuffle } from './exam/pick.js';
 
 /** 存檔格式版本。 */
@@ -278,6 +278,19 @@ export function setField(state, field, q) {
   const item = currentItem(state);
   if (!item || item.done || item.type !== 'number' || q.input !== 'fraction' || ![0, 1, 2].includes(field)) return false;
   item.field = field;
+  return true;
+}
+
+/**
+ * 分數題：實體鍵盤的「/」，換到分母（只填了整數格時，把它當成分子）。
+ * @param {object} state 遊戲狀態（會被修改）。
+ * @param {object} q 題目。
+ * @returns {boolean} 是否有變化。
+ */
+export function typeSlash(state, q) {
+  const item = currentItem(state);
+  if (!item || item.done || item.type !== 'number' || q.input !== 'fraction') return false;
+  Object.assign(item, pressSlash(item.entry, item.field));
   return true;
 }
 

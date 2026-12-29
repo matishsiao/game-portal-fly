@@ -245,6 +245,27 @@
   color: var(--text-muted);
 }
 
+/* 只有黑色線條的 emoji（➕✖➗），深色模式時反白。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ink-icon {
+    filter: invert(1);
+  }
+}
+
+:root[data-theme="dark"] .ink-icon {
+  filter: invert(1);
+}
+
+.ink-icon {
+  display: inline-block;
+}
+
+.semester-title {
+  margin: 4px 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+}
+
 /* 可以勾選的一列：整列都能點，勾選時有框線與勾號，不只靠顏色。 */
 .check-row {
   display: flex;
@@ -963,6 +984,8 @@ body:has(#game:not([hidden]))::before {
 }
 
 .chip {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 4px 13px;
   border: 2px solid var(--line);
   border-radius: 14px;
@@ -1208,14 +1231,35 @@ body:has(#game:not([hidden]))::before {
   -webkit-overflow-scrolling: touch;
 }
 
-/* 矮的畫面：題目排在短文前面，不必先捲過短文才看得到題目。 */
-@media (max-height: 640px) {
+/* 短文還附有表格，或畫面矮的時候：題目排在短文前面，不必先捲過短文才看得到題目。 */
+.sheet:has(> .passage:not([hidden])):has(> #material:not(:empty)) > .topic {
+  order: -2;
+}
+
+.sheet:has(> .passage:not([hidden])):has(> #material:not(:empty)) > .question {
+  order: -1;
+}
+
+@media (max-height: 740px) {
   .sheet:has(> .passage:not([hidden])) > .topic {
     order: -2;
   }
 
   .sheet:has(> .passage:not([hidden])) > .question {
     order: -1;
+  }
+}
+
+@media (max-height: 640px) {
+  /* 選項排緊一點，盡量不必捲動就看得到四個。 */
+  .choices {
+    gap: 5px;
+  }
+
+  .choice {
+    min-height: 46px;
+    padding-block: 4px;
+    line-height: 1.4;
   }
 
   .sheet > .passage[open] {
@@ -1512,10 +1556,6 @@ body:has(#game:not([hidden]))::before {
   grid-column: 1 / span 2;
 }
 
-.no-extra .key[data-key="0"] {
-  grid-column: 1 / span 3;
-}
-
 .key:active {
   background: var(--paper-2);
 }
@@ -1583,6 +1623,29 @@ body:has(#game:not([hidden]))::before {
 
 .result-tag.clean {
   color: var(--ok);
+}
+
+/* 清單裡的附圖向兩側多用一點寬度，小螢幕上圖中的字才夠大。 */
+.result-item .figure {
+  margin-inline: -14px;
+}
+
+.result-item .figure-note {
+  padding-right: 18px;
+}
+
+@media (max-width: 350px) {
+  .result-item {
+    padding-inline: 10px;
+  }
+
+  .result-item .figure {
+    margin-inline: -18px;
+  }
+
+  .history.card {
+    padding-inline: 12px;
+  }
 }
 
 .detail-q {
@@ -1671,8 +1734,7 @@ body:has(#game:not([hidden]))::before {
     gap: 5px;
   }
 
-  .key,
-  .no-extra .key[data-key="0"] {
+  .key {
     grid-column: span 2;
     grid-row: auto;
     min-height: 44px;
@@ -1695,10 +1757,6 @@ body:has(#game:not([hidden]))::before {
 
   .key[data-key="."] {
     order: 1;
-  }
-
-  .no-extra .key.side {
-    grid-column: span 5;
   }
 
   .keypad:has([data-key="next"]) .key.side {

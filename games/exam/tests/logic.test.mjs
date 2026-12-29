@@ -1,7 +1,7 @@
 // 純邏輯：數值比較與數字鍵盤、文字排版、組卷與分關、錯題複習的日期。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entryText, judgeNumber, parseNumber, pressKey, sameValue } from '../src/js/exam/number.js';
+import { entryText, judgeNumber, parseNumber, pressKey, pressSlash, sameValue } from '../src/js/exam/number.js';
 import { esc, isPunctuation, passageHtml, plainText, richText } from '../src/js/exam/text.js';
 import { dueQuestions, pickExam, pickReview, stageSizes } from '../src/js/exam/pick.js';
 import { addDays, dateKey, isDue, nextReview } from '../src/js/exam/srs.js';
@@ -30,13 +30,22 @@ test('輸入格：還沒填完整時沒有答案', () => {
   assert.equal(entryText(['1', '3', ''], 'fraction'), null);
   assert.equal(entryText(['', '3', '0'], 'fraction'), null);
   assert.equal(entryText(['5', '', ''], 'fraction'), '5');
+  assert.equal(entryText(['0', '3', '4'], 'fraction'), '3/4', '整數格填 0 和留空相同');
+});
+
+test('實體鍵盤的「/」：3/4 的 3 是分子，1 3/4 的 1 是整數', () => {
+  assert.deepEqual(pressSlash(['3', '', ''], 0), { entry: ['', '3', ''], field: 2 });
+  assert.deepEqual(pressSlash(['1', '3', ''], 1), { entry: ['1', '3', ''], field: 2 });
+  assert.deepEqual(pressSlash(['', '', ''], 0), { entry: ['', '', ''], field: 2 });
 });
 
 test('數字鍵盤：小數點、開頭的 0、位數上限、刪除與清除', () => {
   /** 依序按鍵。 */
   const type = (keys, input) => keys.reduce((e, k) => pressKey(e, 0, k, input) || e, ['', '', ''])[0];
   assert.equal(type(['.', '5', '.', '2'], 'decimal'), '0.52');
-  assert.equal(type(['.', '5'], 'integer'), '5');
+  // 整數題也能按小數點，鍵盤才不會透露答案是不是整數。
+  assert.equal(type(['1', '.', '5'], 'integer'), '1.5');
+  assert.equal(type(['1', '.', '5'], 'fraction'), '15');
   assert.equal(type(['0', '5'], 'integer'), '5');
   assert.equal(type([...'1234567890'], 'integer'), '123456789');
   assert.equal(type([...'12345'], 'fraction'), '1234');
@@ -76,6 +85,30 @@ test('組卷：有標深淺時由基本排到較難', () => {
   const depths = pickExam({ questions: deep, size: 24, today: TODAY, rng: seeded(3) }).ids.map((id) => by.get(id));
   assert.deepEqual(depths, depths.slice().sort());
   assert.ok(new Set(depths).size > 1);
+});
+
+test('數學題庫的每一題填數字題：用鍵盤輸入正解、等值寫法與常見錯誤，判定都正確', () => {
+  /** 逐鍵輸入一個答案字串；超過位數時回傳的字串會不同。 */
+  const type = (text, input) => {
+    const parts = input === 'fraction' && text.includes('/') ? [text.includes(' ') ? text.split(' ')[0] : '', ...text.split(' ').at(-1).split('/')] : [text];
+    let entry = ['', '', ''];
+    parts.forEach((part, field) => { for (const k of part) entry = pressKey(entry, field, k, input) || entry; });
+    return entryText(entry, input);
+  };
+  const list = real.subject('math').questions.filter((q) => q.type === 'number');
+  assert.ok(list.length > 300);
+  for (const q of list) {
+    assert.equal(type(q.answer, q.input), q.answer, q.id);
+    assert.equal(judgeNumber(q, type(q.answer, q.input)), 'correct', q.id);
+    for (const w of q.wrong || []) assert.equal(judgeNumber(q, type(w.value, q.input)), 'wrong', `${q.id} ${w.value}`);
+    if (q.input === 'fraction') {
+      const { n, d } = parseNumber(q.answer);
+      assert.equal(judgeNumber(q, `${n * 2n}/${d * 2n}`), q.accept === 'simplest' ? 'form' : 'correct', `${q.id} 擴分`);
+      if (d > 1n) assert.equal(judgeNumber(q, `${n}/${d}`), 'correct', `${q.id} 假分數`);
+      if (n > d && d > 1n) assert.equal(judgeNumber(q, `${n / d} ${n % d}/${d}`), 'correct', `${q.id} 帶分數`);
+    } else if (!q.answer.includes('.') && q.answer.length < 8) assert.equal(judgeNumber(q, type(`${q.answer}.0`, q.input)), 'correct', `${q.id} 小數寫法`);
+    else if (q.answer.includes('.')) assert.equal(judgeNumber(q, `${q.answer}0`), 'correct', `${q.id} 補 0`);
+  }
 });
 
 test('分關：8、16、24、32 題各為 1、3、4、5 關，每關 5～8 題', () => {
@@ -127,6 +160,46 @@ test('閱讀題組：整組一起出、依題庫順序、在同一關；放不�
     assert.equal(stages.reduce((a, b) => a + b, 0), ids.length);
     const small = pickExam({ questions: pool, size: 2, today: TODAY, rng: seeded(seed) }).ids;
     assert.ok(small.every((id) => !group.includes(id)));
+  }
+});
+
+test('國語組卷：勾選閱讀就一定有短文；各種題數都剛好，題組完整，每關不超過 8 題', () => {
+  const [level] = real.subject('chinese').levels;
+  const all = real.scopesOf('chinese', level.id).map((s) => s.id);
+  const reading = all.find((id) => id.endsWith('-read'));
+  for (let seed = 0; seed < 40; seed++) {
+    for (const size of [8, 16, 24, 32]) {
+      for (const [scopes, passages] of [[all, [1, 1]], [[reading], [size / 4, size / 4]], [[reading, all[0]], [1, size / 4]]]) {
+        const { ids, stages } = pickExam({ questions: real.inScopes('chinese', scopes), size, today: TODAY, rng: seeded(seed) });
+        assert.equal(ids.length, scopes.length === 2 && size > 30 ? ids.length : size);
+        const qs = ids.map(real.lookup);
+        const used = [...new Set(qs.map((q) => q.passage).filter(Boolean))];
+        assert.ok(used.length >= passages[0] && used.length <= passages[1], `${size} 題有 ${used.length} 篇短文`);
+        let start = 0;
+        for (const n of stages) {
+          assert.ok(n >= 5 && n <= 8, `${size} 題分成 ${stages}`);
+          // 題組的 4 題都在同一關，而且連在一起。
+          const stage = qs.slice(start, start + n).map((q) => q.passage);
+          for (const p of new Set(stage.filter(Boolean))) assert.equal(stage.lastIndexOf(p) - stage.indexOf(p), 3);
+          assert.equal(stage.filter(Boolean).length % 4, 0);
+          start += n;
+        }
+      }
+    }
+  }
+});
+
+test('數學組卷：由基本排到較難；範圍小時同一重點平均分散', () => {
+  const { questions } = real.subject('math');
+  for (let seed = 0; seed < 40; seed++) {
+    const wide = pickExam({ questions: questions.filter((q) => q.level === 'g4'), size: 24, today: TODAY, rng: seeded(seed) }).ids.map(real.lookup);
+    assert.equal(new Set(wide.map((q) => q.card)).size, 24);
+    const depths = wide.map((q) => ['basic', 'apply', 'challenge'].indexOf(q.depth));
+    assert.deepEqual(depths, depths.slice().sort());
+    // 這個單元只有 5 個知識重點，8 題時每個重點最多 2 題。
+    const small = pickExam({ questions: real.inScopes('math', ['m4-triangle']), size: 8, today: TODAY, rng: seeded(seed) }).ids.map(real.lookup);
+    const counts = Object.values(small.reduce((c, q) => ({ ...c, [q.card]: (c[q.card] || 0) + 1 }), {}));
+    assert.ok(Math.max(...counts) <= 2, counts.join());
   }
 });
 

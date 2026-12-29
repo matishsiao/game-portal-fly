@@ -4,7 +4,7 @@
 
 - 純靜態網站，不需後端、不需安裝任何 npm 套件（只用 Node.js 內建模組）。
 - 需要 Node.js 20 以上（用於建置、測試與本機伺服器）。
-- 第一版的題目來自[自然探險](../science/)與[社會科學](../social/)的題庫，由 `scripts/bank.mjs` 在建置時轉換，**本目錄不另存一份題目**；要修正題目時，改原本遊戲的題庫。
+- 四科：數學與國語（小四～小六）的題目在 [`data/math/`](data/math/README.md) 與 [`data/chinese/`](data/chinese/README.md)；自然與社會取自[自然探險](../science/)與[社會科學](../social/)的題庫，**不另存一份**，要修正時改原本遊戲的題庫。都由 `scripts/bank.mjs` 在建置時轉換，遊戲依科目載入。
 
 ## 指令
 
@@ -16,7 +16,8 @@
 | `npm run preview` | 建置並以 `dist/` 啟動，**啟用** Service Worker，用於驗證離線功能 |
 | `npm run preview:https` | 同上但使用 HTTPS（mkcert 憑證），供手機透過區網測試（選用） |
 | `npm test` | 單元測試：題庫轉換與格式、組卷、作答與訂正、錯題複習、存檔與獎勵、休息提醒 |
-| `npm run check:puzzles` | 題庫檢查：格式、提示不洩題、短文與附圖，並列出各科目與年級的題數 |
+| `npm run check:puzzles` | 題庫檢查：格式、提示不洩題、短文與附圖，並列出各科目與年級的題數；接著執行數學的獨立驗算與國語題庫檢查 |
+| `node scripts/check-render.mjs [--webkit] [--size 320x568] [--dark] [--subject math,chinese]` | 逐題畫面檢查：以 Chrome（或 macOS 的 WebKit）顯示並作答每一題，檢查文字、附圖、選項與短文；每種組合約 1 分鐘，同時執行最多 3 個 |
 | `npm run art:map` | 由 `design/` 的原稿重新產生闖關地圖插圖（macOS） |
 | `npm run icons` | 重新產生 `src/icons/` 圖示（macOS） |
 
@@ -33,7 +34,8 @@ src/
   js/storage.js         本機儲存（存檔、統計、每 10 題的獎勵判斷、題目紀錄、評量紀錄、設定）
   js/learnReward.js、js/playlog.js、js/updater.js   大廳共用模組的逐字複本，不得修改
   js/exam/              config（遊戲名稱與常數）、bank（題目查詢）、pick（組卷）、srs（複習日期）、number（填數字）、text（注音與底線）
-scripts/                bank、bank-rules、build、serve、check-bank、make-map-art、make-icons
+data/                   math/、chinese/：本遊戲自己的題庫、出題規範與檢查程式
+scripts/                bank、bank-rules、build、serve、check-bank、check-render（render-page.js 在頁面內執行）、make-map-art、make-icons
 design/                 插圖原稿（不隨網站散布）
 tests/                  node:test 單元測試；fixtures/ 為測試用的數學與國語題目，不會出現在遊戲中
 ```

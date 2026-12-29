@@ -48,14 +48,14 @@ export function stageSizes(total) {
 const DEPTH = { basic: 0, apply: 1, challenge: 2 };
 
 /**
- * 一組題目的深淺。
+ * 一組題目的深淺；閱讀題組取平均。
  * @param {object[]} bundle 一起出的題目。
  * @returns {number} 0 基本、1 應用、2 較難；沒有標深淺時為 0。
  */
-const depthOf = (bundle) => DEPTH[bundle[0].depth] || 0;
+const depthOf = (bundle) => bundle.reduce((sum, q) => sum + (DEPTH[q.depth] || 0), 0) / bundle.length;
 
 /**
- * 把挑好的組排進各關：題組先放，單題補滿；有標深淺的題目由基本排到較難。
+ * 把挑好的組排進各關：題組先放，由最後一關往前，一關一篇；單題由前往後補滿，有標深淺的由基本排到較難。
  * @param {object[][]} bundles 挑好的組。
  * @param {() => number} rng 亂數產生器。
  * @returns {{ids: string[], stages: number[]}} 依出題順序的題目 id 與各關題數。
@@ -64,12 +64,18 @@ function arrange(bundles, rng) {
   const sizes = stageSizes(bundles.reduce((n, b) => n + b.length, 0));
   const stages = sizes.map((size) => ({ room: size, bundles: [] }));
   for (const bundle of shuffle(bundles, rng).sort((a, b) => b.length - a.length || depthOf(a) - depthOf(b))) {
-    // 題組放進剩餘空間最多的一關；單題由前往後補滿。
-    const spot = bundle.length > 1 ? stages.reduce((a, b) => (b.room > a.room ? b : a)) : stages.find((s) => s.room > 0) || stages[0];
+    const free = stages.filter((s) => !s.bundles.length && s.room >= bundle.length);
+    const spot = bundle.length > 1 ? free.at(-1) || stages.reduce((a, b) => (b.room > a.room ? b : a)) : stages.find((s) => s.room > 0) || stages[0];
     spot.bundles.push(bundle);
     spot.room -= bundle.length;
   }
-  const filled = stages.filter((s) => s.bundles.length).map((s) => shuffle(s.bundles, rng).sort((a, b) => depthOf(a) - depthOf(b)).flat());
+  const filled = [];
+  for (const stage of stages.filter((s) => s.bundles.length)) {
+    const list = shuffle(stage.bundles, rng).sort((a, b) => depthOf(a) - depthOf(b)).flat();
+    // 全是題組時可能剩下很短的關卡，和前一關合併。
+    if (filled.length && list.length < STAGE.min && filled.at(-1).length + list.length <= STAGE.max) filled.at(-1).push(...list);
+    else filled.push(list);
+  }
   return { ids: filled.flat().map((q) => q.id), stages: filled.map((s) => s.length) };
 }
 
@@ -101,14 +107,17 @@ export function pickExam({ questions, size, record = {}, today, tried = [], rng 
   const scopes = new Map();
   for (const bundle of shuffle(bundlesOf(questions), rng)) {
     const { scope } = bundle[0];
-    if (!scopes.has(scope)) scopes.set(scope, { count: 0, list: [] });
+    if (!scopes.has(scope)) scopes.set(scope, { count: 0, list: [], reading: false });
+    if (bundle.length > 1) scopes.get(scope).reading = true;
     const best = bundle.map(rank).sort((a, b) => a[0] - b[0])[0];
     scopes.get(scope).list.push({ bundle, rank: best, tried: bundle.some((q) => done.has(q.id)) });
   }
   for (const s of scopes.values()) s.list.sort((a, b) => a.rank[0] - b.rank[0] || (a.rank[1] < b.rank[1] ? -1 : a.rank[1] > b.rank[1] ? 1 : 0));
-  const order = [...scopes.values()];
+  // 勾選了閱讀題組的範圍時先放一篇，題數少（8 題）也一定讀得到短文，其餘的題數再分給其他範圍。
+  const order = [...scopes.values()].sort((a, b) => b.reading - a.reading);
   const picked = [];
-  const cards = new Set();
+  /** 各知識重點已經出了幾題。 */
+  const cards = new Map();
   let total = 0;
   let interactive = 0;
   const maxInteractive = Math.floor(size * INTERACTIVE_SHARE);
@@ -125,14 +134,16 @@ export function pickExam({ questions, size, record = {}, today, tried = [], rng 
       const typeOk = ({ bundle }) => bundle.length > 1 || (bundle[0].type !== 'order' && bundle[0].type !== 'sort') || interactive < maxInteractive;
       /** 這一組的知識重點是否還沒出過；到期或答錯過的題目要優先練，不受此限。 */
       const cardOk = ({ bundle, rank: [kind] }) => bundle.length > 1 || kind <= 1 || !cards.has(bundle[0].card);
-      // 題目不夠時先放寬「同一重點不重複」，最後才放寬題型的上限。
-      const chosen = list.find((x) => typeOk(x) && cardOk(x)) || list.find(typeOk) || list[0];
+      /** 出得最少的知識重點；同樣少時維持優先順序。 */
+      const rarest = (from) => from.reduce((a, b) => ((cards.get(b.bundle[0].card) || 0) < (cards.get(a.bundle[0].card) || 0) ? b : a), from[0]);
+      // 題目不夠時先放寬「同一重點不重複」（改挑出得最少的重點），最後才放寬題型的上限。
+      const chosen = list.find((x) => typeOk(x) && cardOk(x)) || rarest(list.filter(typeOk)) || rarest(list);
       scope.list.splice(scope.list.indexOf(chosen), 1);
       scope.count += chosen.bundle.length;
       total += chosen.bundle.length;
       picked.push(chosen.bundle);
       for (const q of chosen.bundle) {
-        cards.add(q.card);
+        cards.set(q.card, (cards.get(q.card) || 0) + 1);
         if (q.type === 'order' || q.type === 'sort') interactive++;
       }
     }

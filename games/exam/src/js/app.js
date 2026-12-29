@@ -2,13 +2,13 @@
 
 import {
   DIFFICULTIES, DIFFICULTY_KEYS, KEY_COUNT, canFix, canReveal, check, choose, createGame, currentItem, fixProgress, goTo, hintsLeft, inMock, isAnswered, isOver, isPerfect,
-  nextQuestion, placeOrder, placeSort, reveal, scopeResults, setField, showKey, stageAt, stageItems, starsOf, startFix, submitMock, typeKey, unplace, wrongItems, firstTryScore,
+  nextQuestion, placeOrder, placeSort, reveal, scopeResults, setField, showKey, stageAt, stageItems, starsOf, startFix, submitMock, typeKey, typeSlash, unplace, wrongItems, firstTryScore,
 } from './game.js';
 import { GAME_TITLE, JUDGE_SIZE, MIN_SIZE, MOCK_TIME, MODE_LABEL, REVIEW_SIZE, SIZES } from './exam/config.js';
-import { createBank } from './exam/bank.js';
+import { createBank, subjectOf } from './exam/bank.js';
 import { entryText, judgeNumber, sameValue } from './exam/number.js';
 import { dueQuestions, pickExam, pickReview } from './exam/pick.js';
-import { dateKey } from './exam/srs.js';
+import { dateKey, isDue } from './exam/srs.js';
 import { esc, isPunctuation, passageHtml, plainText, richText } from './exam/text.js';
 import * as rest from './rest.js';
 import * as store from './storage.js';
@@ -356,12 +356,15 @@ function showSetup() {
   if (!app.bank.subject(app.settings.subject)) app.settings.subject = app.bank.subjects[0].id;
   showScreen('setup');
   renderSetup();
+  // 畫面只需要索引；題目先在背景載入，按「開始」時就不必等。
+  ensureBanks([app.settings.subject]);
 }
 
-/** 顯示家長頁。 */
-function showParent() {
+/** 顯示家長頁；答錯的題目需要先載入那些科目的題庫。 */
+async function showParent() {
   showScreen('parent');
-  renderParent();
+  const loaded = await ensureBanks(store.loadHistory().flatMap((h) => h.wrong.map(subjectOf)));
+  if (app.screen === 'parent') renderParent(loaded);
 }
 
 /**
@@ -417,8 +420,16 @@ function currentSetup() {
  * @param {boolean} [options.restart] 是否為重開（換一組題目，不另計一次開局）。
  */
 async function startNewGame({ mode, subject = null, level = null, scopes = [], size = REVIEW_SIZE.max, timed = false, skipConfirm = false, restart = false }) {
-  if (!app.bank.questions.length) {
-    showHomeNotice(['題庫尚未載入，請連網後重新開啟。']);
+  // 進行中的存檔也要能讀出來，才知道要不要先確認；題庫載入失敗時不覆蓋存檔。
+  const needed = [...savedSubjects(), ...(mode === 'review' ? dueSubjects() : [subject])];
+  const from = app.screen;
+  if (!banksReady(needed)) els.setupCount.textContent = '題庫載入中…';
+  const loaded = await ensureBanks(needed);
+  // 等待載入時已經換了畫面，或又按了一次。
+  if (app.screen !== from) return;
+  if (!loaded) {
+    if (from === 'setup') renderSetupFoot();
+    await openModal({ title: '題庫還沒載入', html: '<p>請連網後再試一次。進行中的評量和紀錄都還在。</p>', actions: [{ label: '知道了', value: null, className: 'primary' }] });
     return;
   }
   if (!skipConfirm && hasTouchedGame()) {
@@ -684,6 +695,15 @@ function scopeNames(list) {
 }
 
 /**
+ * 範圍圖示的 HTML；只有黑色線條的運算符號加上樣式，深色模式才看得見。
+ * @param {string} icon emoji。
+ * @returns {string} HTML。
+ */
+function iconHtml(icon) {
+  return /^[➕➖➗✖]/u.test(icon) ? `<span class="ink-icon">${esc(icon)}</span>` : esc(icon);
+}
+
+/**
  * 答案字串的 HTML；分數排成直式。
  * @param {string} text 例如 `3.75`、`1 3/4`。
  * @returns {string} HTML。
@@ -713,7 +733,10 @@ function answerHtml(q) {
 function givenHtml(item, q) {
   if (!isAnswered(item, q)) return '沒有作答';
   if (q.type === 'choice') return rich(q.options[item.order[item.picked[0]]].text, q);
-  if (q.type === 'number') return numberHtml(entryText(item.entry, q.input));
+  if (q.type === 'number') {
+    const text = entryText(item.entry, q.input);
+    return `${numberHtml(text)}${judgeNumber(q, text) === 'form' ? `（${formNote(text)}）` : ''}`;
+  }
   if (q.type === 'order') return item.place.map((d) => rich(q.items[item.order[d]], q)).join(' → ');
   return q.bins.map((b, i) => `<b>${rich(b, q)}</b>：${item.place.flatMap((p, c) => (p === i ? [rich(q.cards[item.order[c]].text, q)] : [])).join('、') || '（沒有）'}`).join('<br>');
 }
@@ -753,7 +776,8 @@ function openZoom(button) {
   els.figureZoom.showModal();
   const hidden = els.zoomBox.scrollWidth - els.zoomBox.clientWidth;
   els.zoomNote.hidden = hidden <= 0;
-  els.zoomBox.scrollLeft = hidden / 2;
+  // 從左邊開始看，統計圖的座標軸才會先出現。
+  els.zoomBox.scrollLeft = 0;
 }
 
 /**
@@ -931,6 +955,13 @@ function onKeypad(key) {
   commit();
 }
 
+/** 分數題：實體鍵盤的「/」。 */
+function onSlash() {
+  if (!canPlay() || !typeSlash(app.state, lookup(currentItem(app.state).id))) return;
+  clearMessage();
+  commit();
+}
+
 /** 排序題、分類題與填數字題：檢查答案。 */
 function onCheck() {
   if (!canPlay() || inMock(app.state)) return;
@@ -947,12 +978,22 @@ function onCheck() {
     return;
   }
   app.selectedCard = -1;
-  if (r.result === 'form') showMessage('數值對了，請約成最簡分數');
+  if (r.result === 'form') showMessage(formNote(entryText(item.entry, q.input)));
   else if (r.result === 'same') showMessage('這個答案剛剛試過了，換一個想法');
   else if (item.type === 'number') showMessage('再想一想！看看上面的提示');
   else showMessage(`有 ${r.wrong.length} 個${item.type === 'order' ? '位置' : '卡片'}不對，已經退回來了，再想一想`);
   commit();
   if (r.result === 'wrong') revealInSheet(els.hints);
+}
+
+/**
+ * 數值正確、但不是最簡分數時的說明。
+ * @param {string} text 玩家的答案字串。
+ * @returns {string} 說明。
+ */
+function formNote(text) {
+  const [whole, n, d] = [text.includes(' '), ...text.split(' ').at(-1).split('/').map(Number)];
+  return whole && n >= d ? '數值對了，帶分數的分數部分要小於 1' : '數值對了，請約成最簡分數';
 }
 
 /** 填數字題：答錯夠多次後看答案。 */
@@ -1064,7 +1105,8 @@ function onKeyDown(e) {
   if (key === 'enter' && onButton && !(item.type === 'number' && !item.done && els.work.contains(onButton))) return;
   let handled = true;
   if (item.type === 'number' && /^[0-9.]$/.test(key)) onKeypad(key);
-  else if (item.type === 'number' && key === '/') onKeypad('next');
+  else if (item.type === 'number' && key === '/') onSlash();
+  else if (item.type === 'number' && key === ' ' && !onButton) onKeypad('next');
   else if (item.type === 'number' && key === 'backspace') onKeypad('back');
   else if (item.type === 'choice' && /^[1-4]$/.test(key)) onChoose(Number(key) - 1);
   else if (item.type === 'choice' && /^[a-d]$/.test(key)) onChoose(key.charCodeAt(0) - 97);
@@ -1166,10 +1208,12 @@ function openRules() {
         <li><b>選擇題</b>：點你覺得對的答案。</li>
         <li><b>排順序</b>：依照順序點選項目；點格子可以拿回來。</li>
         <li><b>分類</b>：先點一張卡片，再點要放進的類別。</li>
+        <li><b>填數字</b>：用畫面上的數字鍵盤輸入。分數有整數、分子、分母三格，點格子或按「換格」切換；沒有整數時留空。</li>
+        <li><b>閱讀題</b>：同一篇短文有好幾題，點短文的標題可以展開或收合；附圖點一下可以放大。</li>
       </ul>
       <p>🎁 每作答 ${JUDGE_SIZE} 題開一次寶箱。第一次就答對 6 題以上就達標：每個難度第一次達標、第一次 ${JUDGE_SIZE} 題全對，可以到「口袋地城」領獎勵禮包；每天前 3 次達標（所有學習遊戲合計）各送 1 張入場卷。同一題當天只算第一次作答，在自然探險、社會科學答過的題目也一樣。</p>
       <p>👀 連續玩 20 分鐘會提醒你看看遠方休息一下（可在首頁關閉）。</p>
-      <p><b>電腦鍵盤</b>：選擇題 1～4 或 A～D，填數字題直接輸入，Enter 檢查或下一題，H 解題重點，P 或 Esc 暫停；模擬考用左右鍵換題。</p>`,
+      <p><b>電腦鍵盤</b>：選擇題 1～4 或 A～D，填數字題直接輸入（分數用「/」，帶分數先按空白鍵換格），Enter 檢查或下一題，H 解題重點，P 或 Esc 暫停；模擬考用左右鍵換題。</p>`,
     actions: [{ label: '知道了', value: null, className: 'primary' }],
   });
 }
@@ -1181,11 +1225,14 @@ function renderHome() {
   const s = app.state || store.loadSave(lookup).state;
   els.continueBtn.hidden = !s;
   if (s) els.continueDetail.textContent = `${examName(s)} · ${progressText(s)}`;
-  els.subjectList.innerHTML = app.bank.subjects.map((x) => `<button type="button" class="category-card" data-subject="${x.id}"><span class="subject-icon" aria-hidden="true">${esc(x.icon)}</span><span>${esc(x.title)}<small>${x.questions.length} 題</small></span></button>`).join('');
+  els.subjectList.innerHTML = app.bank.subjects.map((x) => `<button type="button" class="category-card" data-subject="${x.id}"><span class="subject-icon" aria-hidden="true">${esc(x.icon)}</span><span>${esc(x.title)}<small>${x.count} 題</small></span></button>`).join('');
   const due = dueQuestions(app.bank.questions, store.loadRecord(), dateKey()).length;
   els.reviewDetail.textContent = due >= REVIEW_SIZE.min ? `今天有 ${due} 題可以複習` : due ? `今天有 ${due} 題，滿 ${REVIEW_SIZE.min} 題就能開始` : '答錯的題目，過幾天會在這裡出現';
   els.reviewBtn.setAttribute('aria-disabled', String(due < REVIEW_SIZE.min));
   renderRestButton();
+  // 放到隔天才回來時，新到期的題目可能屬於還沒載入的科目。
+  const waiting = [...savedSubjects(), ...dueSubjects()];
+  if (!banksReady(waiting)) ensureBanks(waiting).then((ok) => ok && app.screen === 'home' && renderHome());
 }
 
 /**
@@ -1217,12 +1264,13 @@ function renderSetup() {
   els.levelTitle.textContent = subject.levels.some((l) => l.note) ? '學習階段' : '年級';
   els.levelList.innerHTML = tabsHtml(subject.levels, cur.level);
   els.levelList.classList.toggle('wide', subject.levels.length <= 3);
-  const counts = {};
-  for (const q of subject.questions) counts[q.scope] = (counts[q.scope] || 0) + 1;
   const scopes = app.bank.scopesOf(cur.subject, cur.level);
-  els.scopeList.innerHTML = [...new Set(scopes.map((s) => s.group))].map((g) => `<fieldset><legend>${esc(g)}</legend>${scopes.filter((s) => s.group === g).map((s) => `<label class="check-row"><input type="checkbox" value="${s.id}"${cur.scopes.includes(s.id) ? ' checked' : ''}><span>${esc(s.icon)} ${esc(s.title)}<small>${counts[s.id]} 題</small></span></label>`).join('')}</fieldset>`).join('');
-  // 只有標了學期的單元（數學）才有「常見在上學期／下學期」。
-  els.semesterList.innerHTML = ['上', '下'].filter((x) => scopes.some((s) => s.semester === x)).map((x) => `<button type="button" class="btn small-btn" data-id="${x}">常見在${x}學期</button>`).join('');
+  /** 依分組列出範圍。 */
+  const groupsHtml = (list) => [...new Set(list.map((s) => s.group))].map((g) => `<fieldset><legend>${esc(g)}</legend>${list.filter((s) => s.group === g).map((s) => `<label class="check-row"><input type="checkbox" value="${s.id}"${cur.scopes.includes(s.id) ? ' checked' : ''}><span><span>${iconHtml(s.icon)} ${esc(s.title)}</span><small>${s.count} 題</small></span></label>`).join('')}</fieldset>`).join('');
+  // 只有標了學期的單元（數學）才分成「常見在上學期／下學期」，沒有標的排在最後。
+  const semesters = ['上', '下'].filter((x) => scopes.some((s) => s.semester === x));
+  els.scopeList.innerHTML = semesters.map((x) => `<section aria-labelledby="semester-${x}"><h3 id="semester-${x}" class="semester-title">常見在${x}學期</h3>${groupsHtml(scopes.filter((s) => s.semester === x))}</section>`).join('') + groupsHtml(scopes.filter((s) => !semesters.includes(s.semester)));
+  els.semesterList.innerHTML = semesters.map((x) => `<button type="button" class="btn small-btn" data-id="${x}">只選${x}學期</button>`).join('');
   els.semesterRow.hidden = !els.semesterList.innerHTML;
   renderSetupFoot();
 }
@@ -1230,9 +1278,9 @@ function renderSetup() {
 /** 更新選範圍畫面的題數、模式與開始按鈕（勾選範圍時只更新這裡，不重建清單）。 */
 function renderSetupFoot() {
   const cur = currentSetup();
-  const count = app.bank.inScopes(cur.subject, cur.scopes).length;
-  const size = Math.min(count, cur.size);
   const scopes = app.bank.scopesOf(cur.subject, cur.level);
+  const count = scopes.filter((s) => cur.scopes.includes(s.id)).reduce((n, s) => n + s.count, 0);
+  const size = Math.min(count, cur.size);
   for (const b of els.semesterList.children) b.setAttribute('aria-pressed', String(cur.scopes.length > 0 && scopes.every((s) => cur.scopes.includes(s.id) === (s.semester === b.dataset.id))));
   els.sizeList.innerHTML = tabsHtml(SIZES.map((n) => ({ id: n, label: `${n} 題` })), cur.size);
   els.modeList.innerHTML = tabsHtml([{ id: 'quest', label: '闖關', note: '有提示，可再試' }, { id: 'mock', label: '模擬考', note: '交卷才看對錯' }], cur.mode);
@@ -1342,8 +1390,11 @@ function onNode(go, locked) {
   }
 }
 
-/** 繪製家長頁的評量紀錄。 */
-function renderParent() {
+/**
+ * 繪製家長頁的評量紀錄。
+ * @param {boolean} [loaded=true] 答錯的題目所屬的題庫是否都已載入。
+ */
+function renderParent(loaded = true) {
   const list = store.loadHistory();
   if (!list.length) {
     els.history.innerHTML = emptyState('還沒有評量紀錄。完成一份評量的所有關卡後，會顯示在這裡。');
@@ -1359,7 +1410,7 @@ function renderParent() {
     return `<details class="history card" data-id="${h.id}"><summary><span class="history-head"><b>${esc(examName(h))}</b><small><span class="nowrap">${dateKey(at).replace(/-/g, '/')}</span>・<span class="nowrap">${h.fixed ? '✓ 已訂正' : '還沒訂正完'}</span></small></span><span class="history-rate"><b>${pct(h)}%</b><small>${h.correct} / ${h.total} 題</small></span></summary>
       <p>第一次就答對 ${h.correct} / ${h.total} 題，花了 ${formatTime(h.ms)}。</p>
       <h3 class="result-head">各範圍答對題數</h3><ul class="scope-bars">${scopes}</ul>
-      <h3 class="result-head">答錯的題目（${h.wrong.length} 題）</h3>${wrong || '<p>沒有答錯的題目。</p>'}
+      <h3 class="result-head">答錯的題目（${h.wrong.length} 題）</h3>${wrong || (h.wrong.length ? '' : '<p>沒有答錯的題目。</p>')}${loaded ? '' : '<p>有些題目無法載入，請連網後重新開啟。</p>'}
       <button type="button" class="btn danger" data-delete="${h.id}">刪除這份紀錄</button></details>`;
   }).join('');
 }
@@ -1469,8 +1520,9 @@ function numberPadHtml(item, q) {
   if (item.done) return line;
   /** 一個按鍵。 */
   const key = (k, label = k, name = '', cls = '') => `<button type="button" class="key${cls}" data-k="key${k}" data-key="${k}"${name ? ` aria-label="${name}"` : ''}>${label}</button>`;
-  const extra = q.input === 'decimal' ? key('.', '．', '小數點') : q.input === 'fraction' ? key('next', '換格', '換到下一格') : '';
-  return `${line}<div class="keypad${extra ? '' : ' no-extra'}">${['1', '2', '3'].map((k) => key(k)).join('')}${key('back', '⌫', '刪除一個數字', ' side')}${['4', '5', '6'].map((k) => key(k)).join('')}${key('clear', '清除', '', ' side')}${['7', '8', '9'].map((k) => key(k)).join('')}${key('0')}${extra}</div>
+  // 整數題和小數題的鍵盤相同，看鍵盤猜不出答案是不是整數。
+  const extra = q.input === 'fraction' ? key('next', '換格', '換到下一格') : key('.', '．', '小數點');
+  return `${line}<div class="keypad">${['1', '2', '3'].map((k) => key(k)).join('')}${key('back', '⌫', '刪除一個數字', ' side')}${['4', '5', '6'].map((k) => key(k)).join('')}${key('clear', '清除', '', ' side')}${['7', '8', '9'].map((k) => key(k)).join('')}${key('0')}${extra}</div>
     ${canReveal(item) ? '<button type="button" class="btn reveal-btn" data-k="reveal" data-reveal>看答案</button>' : ''}`;
 }
 
@@ -1504,7 +1556,7 @@ function render() {
   }
   els.gameExtra.textContent = mock ? `・已作答 ${s.items.filter((it) => isAnswered(it, lookup(it.id))).length} 題` : '';
   const scope = app.bank.scope(q.subjectId, q.scope);
-  els.topic.textContent = `${scope.icon} ${app.bank.subject(q.subjectId).title}・${scope.title}・${TYPE_LABEL[q.type]}`;
+  els.topic.innerHTML = `${iconHtml(scope.icon)} ${esc(`${app.bank.subject(q.subjectId).title}・${scope.title}・${TYPE_LABEL[q.type]}`)}`;
   renderPassage(q);
   els.material.innerHTML = materialHtml(q.material);
   els.question.innerHTML = rich(q.question, q);
@@ -1572,7 +1624,11 @@ function renderPassage(q) {
  */
 function renderExplain(item, q, fixing) {
   els.explain.hidden = !item.done;
-  if (!item.done) return;
+  // 沒有答完時清空，不留下前一題的詳解。
+  if (!item.done) {
+    els.explainText.innerHTML = '';
+    return;
+  }
   const revealed = q.type === 'number' && judgeNumber(q, entryText(item.entry, q.input) || '') !== 'correct';
   els.explainTitle.innerHTML = `${revealed ? uiIcon('info') : uiIcon('check')}${revealed ? '看看怎麼算' : '答對了！'}`;
   const again = fixing && item.first === 'wrong' ? '<p class="again">這一題等一下會再出現一次，記住怎麼想就能過關。</p>' : '';
@@ -1823,24 +1879,77 @@ function bindEvents() {
   document.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
+/** 下載中或已下載的題庫檔（檔名 → Promise），同一個檔案不重複下載；失敗的移除，下次再試。 */
+const downloads = new Map();
+
 /**
- * 載入各科目的題庫（建置時產生，隨 Service Worker 離線快取）。
+ * 下載一個題庫檔（建置時產生，隨 Service Worker 離線快取）。
+ * @param {string} name `index` 或 `bank-<科目>`。
+ * @returns {Promise<object | null>} 內容；失敗時為 null。
+ */
+function download(name) {
+  if (!downloads.has(name)) {
+    downloads.set(name, fetch(`data/${name}.json`).then((res) => (res.ok ? res.json() : null)).catch(() => null).then((data) => {
+      if (!data) downloads.delete(name);
+      return data;
+    }));
+  }
+  return downloads.get(name);
+}
+
+/**
+ * 指定科目的題目是否都已載入；題庫中沒有的科目略過。
+ * @param {string[]} ids 科目代碼。
+ * @returns {boolean} 都已載入時為 true。
+ */
+function banksReady(ids) {
+  return ids.every((id) => !app.bank.subject(id) || app.bank.has(id));
+}
+
+/**
+ * 載入指定科目的題目；已載入的不重複載入，題庫中沒有的科目略過。
+ * @param {string[]} ids 科目代碼。
+ * @returns {Promise<boolean>} 是否都已載入；連索引都沒有時為 false。
+ */
+async function ensureBanks(ids) {
+  if (!app.bank.subjects.length) return false;
+  if (banksReady(ids)) return true;
+  await Promise.all([...new Set(ids)].filter((id) => app.bank.subject(id) && !app.bank.has(id)).map(async (id) => {
+    const full = await download(`bank-${id}`);
+    if (full) app.bank.add(full);
+  }));
+  return banksReady(ids);
+}
+
+/**
+ * 進行中的評量用到的科目。
+ * @returns {string[]} 科目代碼。
+ */
+function savedSubjects() {
+  return [...new Set((app.state ? app.state.items.map((it) => it.id) : store.savedIds()).map(subjectOf))];
+}
+
+/**
+ * 今天到期的錯題所屬的科目。
+ * @returns {string[]} 科目代碼。
+ */
+function dueSubjects() {
+  const today = dateKey();
+  return [...new Set(Object.entries(store.loadRecord()).filter(([, r]) => isDue(r, today)).map(([id]) => subjectOf(id)))];
+}
+
+/**
+ * 啟動時載入索引，以及進行中的評量與到期錯題用到的科目；其他科目等選了才載入。
  * @returns {Promise<boolean>} 是否載入成功。
  */
 async function loadBank() {
-  /** 下載一個 JSON 檔。 */
-  const get = async (name) => {
-    const res = await fetch(`data/${name}.json`);
-    if (!res.ok) throw new Error('題庫下載失敗');
-    return res.json();
-  };
-  try {
-    const { subjects } = await get('index');
-    app.bank = createBank(await Promise.all(subjects.map((id) => get(`bank-${id}`))));
-    return app.bank.questions.length > 0;
-  } catch {
-    return false;
-  }
+  const needed = [...savedSubjects(), ...dueSubjects()];
+  // 需要的科目和索引同時下載，不必一個等一個。
+  for (const id of new Set(needed)) if (/^[a-z]+$/.test(id)) download(`bank-${id}`);
+  const index = await download('index');
+  if (!index) return false;
+  app.bank = createBank(index.subjects);
+  return ensureBanks(needed);
 }
 
 /** 啟動程式。 */
@@ -1858,8 +1967,8 @@ async function init() {
   const notices = [];
   if (!store.storageAvailable()) notices.push('此瀏覽器無法儲存資料（可能是私密瀏覽模式），關閉後進度會遺失。');
   const loaded = await loadBank();
-  if (!loaded) notices.push('題庫無法載入，請連網後重新開啟。');
-  // 題庫沒載入時無法驗證存檔，保留存檔不刪除。
+  if (!loaded) notices.push('題庫無法完整載入，請連網後重新開啟。進行中的評量和紀錄都還在。');
+  // 存檔用到的題庫沒載入時無法驗證存檔，保留存檔不刪除。
   const saved = loaded ? store.loadSave(lookup) : { status: 'none' };
   if (saved.status === 'corrupt') {
     store.clearSave();

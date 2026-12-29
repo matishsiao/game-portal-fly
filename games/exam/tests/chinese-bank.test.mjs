@@ -2,9 +2,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadBank } from '../games/exam/data/chinese/lib/load.mjs';
-import { badZhuyin, bankErrors, questionErrors, validZhuyin } from '../games/exam/data/chinese/lib/rules.mjs';
-import { refErrors } from '../games/exam/data/chinese/lib/refs.mjs';
+import { loadBank } from '../data/chinese/lib/load.mjs';
+import { badZhuyin, bankErrors, questionErrors, validZhuyin } from '../data/chinese/lib/rules.mjs';
+import { refErrors } from '../data/chinese/lib/refs.mjs';
 
 const bank = loadBank();
 const units = new Map(bank.units.map((u) => [u.id, u]));
