@@ -55,6 +55,11 @@ export const FLOWS = {
     move: "document.querySelector('#hint-btn').click()",
     subpages: [],
   },
+  exam: {
+    start: ["document.querySelector('.category-card').click()", "document.querySelector('#start-btn').click()", "document.querySelector('button.stage-node').click()"],
+    move: "document.querySelector('#hint-btn').click()",
+    subpages: [["document.querySelector('#parent-btn').click()", '#parent', '#parent-back'], ["document.querySelector('.category-card').click()", '#setup', '#setup-back']],
+  },
   writing: {
     start: ["document.querySelector('.difficulty-btn').click()"],
     move: "document.querySelector('#hint-btn').click()",

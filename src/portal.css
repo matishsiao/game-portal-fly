@@ -854,6 +854,7 @@ summary:focus-visible {
 .game-card[data-theme="science"] { --tint: #6bbf2c; }
 .game-card[data-theme="writing"] { --tint: #ef6277; }
 .game-card[data-theme="social"] { --tint: #d9714a; }
+.game-card[data-theme="exam"] { --tint: #e8a91f; }
 .game-card[data-theme="codebreaker"] { --tint: #5d6f94; }
 .game-card[data-theme="calc"] { --tint: #2c4aa0; }
 .game-card[data-theme="recorder"] { --tint: #cf2f9a; }

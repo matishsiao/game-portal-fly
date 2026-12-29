@@ -3,6 +3,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { writeBanks } from '../games/exam/scripts/bank.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 /** 檔案類型。 */
@@ -16,6 +17,8 @@ const LOBBY_DIRS = ['img', 'icons'];
  */
 export async function serveSource() {
   if (process.env.SITE_URL) return { url: process.env.SITE_URL, stop: () => {} };
+  // 評量闖關的題庫不進版本控制，由其他遊戲的題庫產生。
+  writeBanks();
   const server = createServer(async (req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1);
     const [, dir, rest] = path.match(/^([a-z]+)\/(.*)$/) || [];

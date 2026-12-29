@@ -1,0 +1,22 @@
+{
+  "name": "offline-exam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "可離線遊玩的單機評量闖關（Exam Quest）PWA",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "dev:https": "node scripts/serve.mjs --https",
+    "bank": "node scripts/bank.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node scripts/serve.mjs --dist",
+    "preview:https": "node scripts/build.mjs && node scripts/serve.mjs --dist --https",
+    "test": "node --test tests/*.test.mjs",
+    "check:puzzles": "node scripts/check-bank.mjs",
+    "art:map": "node scripts/make-map-art.mjs",
+    "icons": "node scripts/make-icons.mjs"
+  }
+}

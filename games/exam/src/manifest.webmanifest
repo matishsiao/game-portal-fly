@@ -1,0 +1,17 @@
+{
+  "name": "離線評量闖關",
+  "short_name": "評量闖關",
+  "description": "可離線遊玩的評量複習遊戲：選考試範圍、一關一關闖，答錯的題目在訂正關弄懂",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fff6dc",
+  "theme_color": "#0d7168",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

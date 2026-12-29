@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "units": [
+    {
+      "id": "c4-reading",
+      "grade": 4,
+      "group": "閱讀",
+      "title": "短文閱讀",
+      "icon": "📖"
+    },
+    {
+      "id": "c4-words",
+      "grade": 4,
+      "group": "字音字形",
+      "title": "字音",
+      "icon": "🔤"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ const GAMES = [
   { dir: 'science', title: '自然探險', desc: '國小到國中自然科學，預習與複習', tags: [['layers', '低年級到國中'], ['book', '科學卡・複習本']], reward: true },
   { dir: 'writing', title: '作文工坊', desc: '從句子到文章，練習寫作', tags: [['layers', '國小到國中'], ['book', '寫作小卡・選寫']], reward: true },
   { dir: 'social', title: '社會科學', desc: '國小到國中歷史、地理與公民，預習與複習', tags: [['layers', '小三到國中'], ['book', '知識卡・今日複習']], reward: true },
+  { dir: 'exam', title: '評量闖關', desc: '選考試範圍，一關一關闖，答錯再訂正', tags: [['layers', '小一到國三'], ['book', '訂正關・模擬考']], reward: true },
   { dir: 'codebreaker', title: '密碼偵探', desc: '看回饋推理，破解保險箱的顏色密碼', tags: [['layers', '4 種難度'], ['lock', '推理回顧']] },
   { dir: 'calc', title: '計算機', desc: '四則運算、括號與百分比', tags: [['calc', '即時結果'], ['clock', '計算紀錄']], tool: true },
   { dir: 'recorder', title: '錄音程式', desc: '錄音、聲音分析與剪輯，看聲波與分貝', tags: [['mic', '分析・降噪'], ['download', 'WAV・M4A']], tool: true },

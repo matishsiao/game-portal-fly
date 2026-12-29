@@ -1,0 +1,21 @@
+{
+  "v": 1,
+  "units": [
+    {
+      "id": "m4-angle",
+      "grade": 4,
+      "group": "圖形與空間",
+      "title": "角度",
+      "icon": "📐",
+      "semester": "上"
+    },
+    {
+      "id": "m5-fraction",
+      "grade": 5,
+      "group": "數與計算",
+      "title": "分數的加減",
+      "icon": "🍕",
+      "semester": "上"
+    }
+  ]
+}

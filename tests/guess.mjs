@@ -23,6 +23,10 @@ import { generateGame } from '../games/idiom/src/js/idiom/generator.js';
 import * as idiomGame from '../games/idiom/src/js/game.js';
 import { generatePuzzle } from '../games/crossmath/src/js/crossmath/generator.js';
 import * as crossGame from '../games/crossmath/src/js/game.js';
+import { buildBanks } from '../games/exam/scripts/bank.mjs';
+import { createBank as examBank } from '../games/exam/src/js/exam/bank.js';
+import { pickExam } from '../games/exam/src/js/exam/pick.js';
+import * as examGame from '../games/exam/src/js/game.js';
 import { generateRound } from '../games/spelling/src/js/deck.js';
 import { LEVELS, unpackLevel } from '../games/spelling/src/js/lexicon.js';
 import * as spellingGame from '../games/spelling/src/js/game.js';
@@ -87,8 +91,36 @@ const spellById = new Map(spellWords.map((w) => [w.id, w]));
  */
 const socialLookup = (id) => cBank.lookup(id) || questionFromId(id);
 
+const eBank = examBank(buildBanks());
+
 /** 真正的題庫與查詢函式，供其他測試共用。 */
-export const BANKS = { olympiad: oBank, writing: wBank, science: sBank, social: cBank, socialLookup, idioms, spellWords, spellById: (id) => spellById.get(id) };
+export const BANKS = { olympiad: oBank, writing: wBank, science: sBank, social: cBank, socialLookup, idioms, spellWords, spellById: (id) => spellById.get(id), exam: eBank };
+
+/**
+ * 評量闖關：亂猜一份評量，每題猜到答對為止（不做訂正關）。
+ * @param {string} subject 科目代碼。
+ * @param {string[]} scopes 範圍。
+ * @param {number} size 題數。
+ * @param {() => number} rng 亂數。
+ * @returns {{ok: boolean, difficulty: string}[]} 依作答順序，每題第一次是否答對。
+ */
+export function guessExam(subject, scopes, size, rng) {
+  const { ids, stages } = pickExam({ questions: eBank.inScopes(subject, scopes), size, today: '2026-12-25', rng });
+  const s = examGame.createGame({ difficulty: eBank.lookup(ids[0]).difficulty, mode: 'quest', subject, level: '', scopes, size, ids, stages, lookup: eBank.lookup, now: 1, rng });
+  while (s.phase === 'play' && s.index < s.items.length) {
+    const item = examGame.currentItem(s);
+    const q = eBank.lookup(item.id);
+    while (!item.done) {
+      const empty = item.place.findIndex((p) => p < 0);
+      if (q.type === 'choice') examGame.choose(s, any(item.order.map((_, i) => i).filter((i) => !item.picked.includes(i)), rng), q);
+      else if (empty < 0) examGame.check(s, q);
+      else if (q.type === 'order') examGame.placeOrder(s, any(item.order.map((_, i) => i).filter((i) => !item.place.includes(i)), rng));
+      else examGame.placeSort(s, empty, Math.floor(rng() * q.bins.length), q);
+    }
+    examGame.nextQuestion(s, eBank.lookup, rng);
+  }
+  return s.items.map((it) => ({ ok: it.first === 'ok', difficulty: eBank.lookup(it.id).difficulty }));
+}
 
 /** 每款學習遊戲：亂猜玩完一局並回傳成績。 */
 export const GUESSERS = {
@@ -115,6 +147,13 @@ export const GUESSERS = {
     const s = socialGame.createGame({ difficulty, subject: 'all', topics: [], ids, lookup: socialLookup, rng });
     guessQuiz(socialGame, s, socialLookup, rng, true);
     return socialGame.firstTryScore(s);
+  },
+  exam: (difficulty, rng) => {
+    // 任選一個這個難度的年級；累計 10 題判定一次。
+    const levels = eBank.subjects.flatMap((s) => s.levels.map((l) => [s.id, eBank.scopesOf(s.id, l.id).map((x) => x.id)])).filter(([s, scopes]) => eBank.inScopes(s, scopes)[0].difficulty === difficulty);
+    const [subject, scopes] = any(levels, rng);
+    const first = guessExam(subject, scopes, 16, rng).slice(0, 10);
+    return { correct: first.filter((r) => r.ok).length, total: first.length };
   },
   words: (difficulty, rng) => {
     const { boards } = wordsDeck.generateRound(WORDS, { source: wordsDeck.MIX, difficulty, book: {}, recent: [], rng });

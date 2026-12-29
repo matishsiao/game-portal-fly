@@ -19,6 +19,7 @@
 | 自然探險 | <https://matishsiao.github.io/game-portal-fly/science/> |
 | 作文工坊 | <https://matishsiao.github.io/game-portal-fly/writing/> |
 | 社會科學 | <https://matishsiao.github.io/game-portal-fly/social/> |
+| 評量闖關 | <https://matishsiao.github.io/game-portal-fly/exam/> |
 | 口袋地城 | <https://matishsiao.github.io/game-portal-fly/pocketdungeon/> |
 | 計算機（工具） | <https://matishsiao.github.io/game-portal-fly/calc/> |
 | 錄音程式（工具） | <https://matishsiao.github.io/game-portal-fly/recorder/> |
@@ -47,6 +48,7 @@ game-portal/
 │   ├── science/         自然探險（自成一個專案：src/、scripts/、tests/、spec.md；題庫與科學卡在 src/data/）
 │   ├── writing/        作文工坊（國小到國中的寫作練習）
 │   ├── social/          社會科學（自成一個專案：src/、scripts/、tests/、data/、spec.md；審閱定稿在 data/bank/，合併後的題庫與知識卡在 src/data/）
+│   ├── exam/            評量闖關（自成一個專案：src/、scripts/、tests/、spec.md；題庫建置時由自然探險與社會科學產生，不存第二份）
 │   ├── pocketdungeon/   口袋地城（自成一個專案：src/、scripts/、tests/、spec.md）
 │   ├── calc/            計算機（工具程式；src/、scripts/、tests/、spec.md）
 │   └── recorder/        錄音程式（工具程式；src/、scripts/、tests/、spec.md）
@@ -67,6 +69,7 @@ game-portal/
 ├── spelling/     ← games/spelling 的 dist/
 ├── olympiad/     ← games/olympiad 的 dist/
 ├── science/      ← games/science 的 dist/
+├── exam/         ← games/exam 的 dist/
 ├── writing/      ← games/writing 的 dist/
 ├── social/       ← games/social 的 dist/
 ├── pocketdungeon/ ← games/pocketdungeon 的 dist/
@@ -77,7 +80,7 @@ game-portal/
 ## 功能
 
 - 遊戲大廳：依時段的問候、離線就緒標記、「接著玩」（玩到一半的遊戲優先，沒有時顯示剛玩過的，並列出最多 4 個最近玩過的遊戲）、主打遊戲（口袋地城），下方以分頁切換「繼續遊戲」（標示玩到一半的數量）、「獎勵遊戲」、「益智遊戲」、「工具程式」，會記住上次選的分頁（`portal.tab`）；各遊戲主視覺卡片（完成局數、最佳紀錄）與戰績總覽（完成局數、無提示完成、累計遊玩時間）。
-- 獎勵遊戲與益智遊戲：遊戲列表分成兩個分頁：「獎勵遊戲」（學習遊戲：數學填字、成語填字、英文單字連線、英文單字拼圖、奧數挑戰、自然探險、社會科學、作文工坊，過關可拿口袋地城的獎勵禮包與每日入場卷）與「益智遊戲」（過關不送獎勵）。
+- 獎勵遊戲與益智遊戲：遊戲列表分成兩個分頁：「獎勵遊戲」（學習遊戲：數學填字、成語填字、英文單字連線、英文單字拼圖、奧數挑戰、自然探險、社會科學、作文工坊、評量闖關，過關可拿口袋地城的獎勵禮包與每日入場卷）與「益智遊戲」（過關不送獎勵）。
 - 工具程式：獨立的分頁，目前有計算機與錄音程式（錄音、播放、聲波、分貝，下載 WAV／M4A；聲音分析與編輯：雜訊與消波健檢、前景／背景分離、頻譜、聲譜圖、降噪等效果）；同樣可離線使用、受帳號凍結限制，不計入戰績。
 - 遊戲歷程：大廳顯示最新 10 筆遊玩紀錄（開始時間、玩多久、玩哪個遊戲），超過時點「顯示更多」開啟最近 100 筆的列表；由各遊戲記錄在共用的 `games.history`。
 - 凍結帳號：設定凍結時數（小時）與密碼後，大廳與所有遊戲都被凍結畫面蓋住；不論時間是否已到，都要輸入密碼才能解除。遊玩歷程與凍結由共用模組 `src/playlog.js` 處理，各遊戲的 `src/js/playlog.js` 為逐字相同的複本，規格見 [`games/spec.md`「遊玩歷程與帳號凍結」](games/spec.md#遊玩歷程與帳號凍結)。
@@ -104,7 +107,7 @@ game-portal/
 | `npm run test:webkit` | 以 macOS 內建的 WebKit（與 iPhone 的 Safari 相同引擎）驗證大廳插圖、縮圖與遊戲首頁主圖上的字落在字塊中央，以及小房子回大廳的流程；設定 `SITE_URL` 可檢查正式網址；需要 Xcode 指令工具 |
 | `npm run check:puzzles` | 所有遊戲各難度批次出題驗收（口袋地城為地城生成與數值平衡檢查） |
 | `npm run check:banks` | 同上，但不含口袋地城的數值平衡檢查（約需數分鐘） |
-| `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
+| `npm run dev:sudoku`／`npm run dev:crossmath`／`npm run dev:numberlink`／`npm run dev:idiom`／`npm run dev:roll`／`npm run dev:codebreaker`／`npm run dev:spelling`／`npm run dev:olympiad`／`npm run dev:science`／`npm run dev:social`／`npm run dev:writing`／`npm run dev:exam`／`npm run dev:pocketdungeon`／`npm run dev:calc`／`npm run dev:recorder` | 單獨開發某個遊戲（不啟用離線快取） |
 | `npm run preview` | 建置大廳與所有遊戲、組合成 `site/`，以 `http://localhost:5180/` 預覽 |
 | `npm run assemble` | 只建置並組合成 `site/`（加 `-- --no-build` 則不重新建置遊戲） |
 | `npm run build` | 只建置大廳到 `dist/` |
@@ -124,7 +127,7 @@ game-portal/
 
 推送到 `main` 後，`.github/workflows/pages.yml` 會自動執行所有遊戲的單元測試、組合 `site/`，並部署到 GitHub Pages：
 
-- 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
+- 網址：`https://matishsiao.github.io/game-portal-fly/`（大廳），遊戲在 `/sudoku/`、`/crossmath/`、`/numberlink/`、`/idiom/`、`/roll/`、`/codebreaker/`、`/spelling/`、`/olympiad/`、`/science/`、`/social/`、`/writing/`、`/exam/`、`/pocketdungeon/`，工具在 `/calc/`、`/recorder/`。
 - HTTPS 憑證由 GitHub 自動提供與續期。
 - 首次使用需在 repo 的 **Settings → Pages** 把 Source 設為 **GitHub Actions**。公開 repo 使用 GitHub Actions 與 Pages 不需付費。
 - 開 PR 到 `main` 時，`.github/workflows/ci.yml` 會執行 `npm test`、`npm run test:update`、`npm run test:webkit`、`npm run check:puzzles` 的全部內容並組合網站（不部署）；題庫與平衡檢查分成 6 份同時執行，新增部分時要一起加進 `ci.yml`（測試會檢查）；全部通過才合併。

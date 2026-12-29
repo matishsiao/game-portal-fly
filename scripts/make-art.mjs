@@ -26,6 +26,7 @@ const CARDS = {
   science: [`${LOBBY}card-science`, FULL, [396, 85, 905, 905]],
   writing: [`${LOBBY}card-writing`, FULL, [452, 85, 960, 960]],
   social: [`${LOBBY}card-social`, FULL, [452, 56, 960, 960]],
+  exam: [`${LOBBY}card-exam`, FULL, [240, 80, 960, 960]],
   codebreaker: [`${LOBBY}card-codebreaker`, FULL, [410, 0, 960, 960]],
   calc: [`${LOBBY}card-calc`, FULL, [452, 28, 960, 960]],
   recorder: [`${LOBBY}card-recorder`, FULL, [424, 28, 1000, 1000]],

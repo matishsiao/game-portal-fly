@@ -95,7 +95,8 @@ test('統計：改版前完成的局數視為達標，不會重複算第一次�
 test('每款學習遊戲的 recordComplete：沒達標不寫入獎勵，達標才寫入', async () => {
   const store = new Map();
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-  for (const game of GIFT.learning) {
+  // 評量闖關累計 10 題判定一次，另見 tests/exam.test.mjs。
+  for (const game of GIFT.learning.filter((g) => g !== 'exam')) {
     store.clear();
     const s = await import(`../games/${game}/src/js/storage.js`);
     s.recordComplete('easy', 1000, 0, FAIL);

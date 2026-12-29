@@ -26,6 +26,7 @@ const GAMES = {
   science: 'games/science',
   social: 'games/social',
   writing: 'games/writing',
+  exam: 'games/exam',
   pocketdungeon: 'games/pocketdungeon',
   calc: 'games/calc',
   recorder: 'games/recorder',
