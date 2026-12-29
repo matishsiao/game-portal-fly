@@ -45,7 +45,8 @@ export function entryText([main, num, den], input) {
   if (input !== 'fraction') return main && !main.endsWith('.') && !main.startsWith('.') ? main : null;
   if (!num && !den) return main || null;
   if (!num || !den || /^0+$/.test(den)) return null;
-  return `${main ? `${main} ` : ''}${num}/${den}`;
+  // 整數格填 0（0又3/4）和留空相同。
+  return `${main && main !== '0' ? `${main} ` : ''}${num}/${den}`;
 }
 
 /**
@@ -78,7 +79,8 @@ export function pressKey(entry, field, key, input) {
   const old = next[field];
   if (key === 'back') next[field] = old.slice(0, -1);
   else if (key === '.') {
-    if (input !== 'decimal' || old.includes('.')) return null;
+    // 整數題也有小數點鍵，鍵盤才不會透露答案是不是整數。
+    if (input === 'fraction' || old.includes('.')) return null;
     next[field] = `${old || '0'}.`;
   } else {
     if (old.replace('.', '').length >= (input === 'fraction' ? MAX_DIGITS.part : MAX_DIGITS.plain)) return null;
@@ -86,4 +88,14 @@ export function pressKey(entry, field, key, input) {
     next[field] = old === '0' ? key : old + key;
   }
   return next[field] === old ? null : next;
+}
+
+/**
+ * 分數題在實體鍵盤按「/」：依「3/4」「1 3/4」的寫法換格。只填了整數格時，那個數字其實是分子。
+ * @param {string[]} entry 輸入格。
+ * @param {number} field 目前的格子。
+ * @returns {{entry: string[], field: number}} 新的輸入格與格子（分母）。
+ */
+export function pressSlash([main, num, den], field) {
+  return { entry: field === 0 && main && !num ? ['', main, den] : [main, num, den], field: 2 };
 }

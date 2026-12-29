@@ -55,7 +55,8 @@ export function fill(state, bank, right) {
   if (q.type === 'number') {
     G.typeKey(state, 'clear', q);
     const [main, frac] = q.answer.includes('/') ? [q.answer.includes(' ') ? q.answer.split(' ')[0] : '', q.answer.split(' ').at(-1)] : [q.answer, ''];
-    [right ? main : '7', ...(frac ? frac.split('/') : [])].forEach((text, field) => {
+    // 填錯時把整數部分換成別的數。
+    [right ? main : main === '7' ? '8' : '7', ...(frac ? frac.split('/') : [])].forEach((text, field) => {
       if (q.input === 'fraction') G.setField(state, field, q);
       for (const k of text) G.typeKey(state, k, q);
     });

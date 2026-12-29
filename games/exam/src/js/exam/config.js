@@ -12,8 +12,8 @@ export const MIN_SIZE = 5;
 /** 錯題複習至少幾題、最多幾題。 */
 export const REVIEW_SIZE = { min: 3, max: 16 };
 
-/** 每關最多幾題，以及分關時每關大約幾題。 */
-export const STAGE = { max: 8, about: 6 };
+/** 每關最少、最多幾題，以及分關時每關大約幾題（範圍題目不足或全是閱讀題組時可能少於最少題數）。 */
+export const STAGE = { min: 5, max: 8, about: 6 };
 
 /** 排順序題與分類題合計最多佔幾分之幾。 */
 export const INTERACTIVE_SHARE = 1 / 3;

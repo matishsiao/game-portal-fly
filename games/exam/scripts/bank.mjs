@@ -21,6 +21,8 @@ const STAGES = [['easy', '低年級', '小一～小二'], ['medium', '中高年�
 const GRADE_DIFFICULTY = { 3: 'easy', 4: 'easy', 5: 'medium', 6: 'medium', 7: 'hard', 8: 'hard', 9: 'expert' };
 /** 只供題庫自己檢查的欄位，不放進遊戲。 */
 const PRIVATE = ['evidence'];
+/** 國語題庫的難易（`level` 1～3）對應的深淺（`depth`）；數學題庫直接寫 `depth`。 */
+const LEVEL_DEPTH = [undefined, 'basic', 'apply', 'challenge'];
 /** 自己出題的科目（`data/<科目>/`）：題目 id 開頭、名稱、圖示與文字排版方式。 */
 export const EXTRA = { math: { prefix: 'm', title: '數學', icon: '🔢', format: 'math' }, chinese: { prefix: 'c', title: '國語', icon: '📖', format: 'zhuyin' } };
 
@@ -32,14 +34,15 @@ export const EXTRA = { math: { prefix: 'm', title: '數學', icon: '🔢', forma
 const json = (path) => JSON.parse(readFileSync(new URL(path, ROOT), 'utf8'));
 
 /**
- * 只留下有題目的範圍與年級，並加上版本。
+ * 只留下有題目的範圍與年級，並加上版本與題數。
  * @param {object} subject 科目題庫。
  * @returns {object} 科目題庫。
  */
 function finish(subject) {
-  const used = new Set(subject.questions.map((q) => q.scope));
-  const scopes = subject.scopes.filter((s) => used.has(s.id));
-  return { v: 1, passages: {}, figures: {}, ...subject, scopes, levels: subject.levels.filter((l) => scopes.some((s) => s.level === l.id)) };
+  const counts = {};
+  for (const q of subject.questions) counts[q.scope] = (counts[q.scope] || 0) + 1;
+  const scopes = subject.scopes.filter((s) => counts[s.id]).map((s) => ({ ...s, count: counts[s.id] }));
+  return { v: 1, passages: {}, figures: {}, ...subject, count: subject.questions.length, scopes, levels: subject.levels.filter((l) => scopes.some((s) => s.level === l.id)) };
 }
 
 /**
@@ -99,7 +102,11 @@ export function extraBank(id, dir) {
     format: EXTRA[id].format,
     levels: [...new Set(unitGrade.values())].sort((a, b) => a - b).map((g) => ({ id: `g${g}`, label: GRADE[g] })),
     scopes: units.map((u) => ({ id: u.id, level: `g${u.grade}`, group: u.group, title: u.title, icon: u.icon, ...(u.semester && { semester: u.semester }) })),
-    questions: raw.map((q) => ({ ...Object.fromEntries(Object.entries(q).filter(([k]) => !PRIVATE.includes(k))), id: `${id}:${q.id}`, subjectId: id, level: `g${q.grade}`, scope: q.unit, difficulty: GRADE_DIFFICULTY[q.grade] })),
+    questions: raw.map((q) => ({
+      ...Object.fromEntries(Object.entries(q).filter(([k]) => !PRIVATE.includes(k))),
+      ...(LEVEL_DEPTH[q.level] && { depth: LEVEL_DEPTH[q.level] }),
+      id: `${id}:${q.id}`, subjectId: id, level: `g${q.grade}`, scope: q.unit, difficulty: GRADE_DIFFICULTY[q.grade],
+    })),
     passages: Object.fromEntries(passages.map((p) => [p.id, p])),
     figures,
   });
@@ -114,13 +121,22 @@ export function buildBanks() {
 }
 
 /**
+ * 首頁與選範圍畫面用的索引：各科目的名稱、年級、範圍與題數，不含題目；題目等選了科目才載入。
+ * @param {object[]} banks 科目題庫。
+ * @returns {{v: number, subjects: object[]}} 索引。
+ */
+export function bankIndex(banks) {
+  return { v: 2, subjects: banks.map(({ questions, passages, figures, v, ...rest }) => rest) };
+}
+
+/**
  * 產生題庫並寫入 `src/data/`；沒有變動的檔案不重寫。
  * @returns {object[]} 科目題庫。
  */
 export function writeBanks() {
   const banks = buildBanks();
   const files = new Map(banks.map((b) => [`bank-${b.id}.json`, JSON.stringify(b)]));
-  files.set('index.json', JSON.stringify({ v: 1, subjects: banks.map((b) => b.id) }));
+  files.set('index.json', JSON.stringify(bankIndex(banks)));
   mkdirSync(OUT, { recursive: true });
   for (const old of readdirSync(OUT)) if (!files.has(old)) rmSync(new URL(old, OUT));
   for (const [name, text] of files) {

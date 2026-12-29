@@ -48,7 +48,7 @@ game-portal/
 │   ├── science/         自然探險（自成一個專案：src/、scripts/、tests/、spec.md；題庫與科學卡在 src/data/）
 │   ├── writing/        作文工坊（國小到國中的寫作練習）
 │   ├── social/          社會科學（自成一個專案：src/、scripts/、tests/、data/、spec.md；審閱定稿在 data/bank/，合併後的題庫與知識卡在 src/data/）
-│   ├── exam/            評量闖關（自成一個專案：src/、scripts/、tests/、spec.md；題庫建置時由自然探險與社會科學產生，不存第二份）
+│   ├── exam/            評量闖關（自成一個專案：src/、scripts/、tests/、spec.md；data/ 為數學與國語題庫，自然與社會在建置時取自自然探險與社會科學，不存第二份）
 │   ├── pocketdungeon/   口袋地城（自成一個專案：src/、scripts/、tests/、spec.md）
 │   ├── calc/            計算機（工具程式；src/、scripts/、tests/、spec.md）
 │   └── recorder/        錄音程式（工具程式；src/、scripts/、tests/、spec.md）

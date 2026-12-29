@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXTRA } from '../scripts/bank.mjs';
+import { EXTRA, bankIndex, buildBanks } from '../scripts/bank.mjs';
 import { assertExtra, compactSvg } from '../scripts/bank-rules.mjs';
+import { createBank, subjectOf } from '../src/js/exam/bank.js';
 import { FIXTURES, extra, real } from './helpers.mjs';
 
 /**
@@ -26,6 +27,37 @@ test('自然與社會的題目逐字取自來源，數量相同，id 不重複',
     });
   }
   assert.equal(new Set(real.questions.map((q) => q.id)).size, real.questions.length);
+});
+
+test('數學與國語的題目逐字取自來源；國語的 level 換成深淺，只供檢查的依據不放進遊戲', () => {
+  for (const [id, files] of [['math', ['g4-2', 'g4', 'g5-2', 'g5', 'g6-2', 'g6']], ['chinese', ['g4', 'g5', 'g6']]]) {
+    const source = files.flatMap((f) => json(`../data/${id}/${f}.json`).questions);
+    const mine = new Map(real.subject(id).questions.map((q) => [q.id, q]));
+    assert.equal(mine.size, source.length);
+    for (const { evidence, level: hard, ...q } of source) {
+      const { subjectId, level, scope, difficulty, ...rest } = mine.get(`${id}:${q.id}`);
+      assert.deepEqual(rest, { ...q, id: `${id}:${q.id}`, ...(hard && { depth: ['basic', 'apply', 'challenge'][hard - 1] }) });
+      assert.deepEqual([subjectId, level, scope, difficulty], [id, `g${q.grade}`, q.unit, q.grade === 4 ? 'easy' : 'medium']);
+    }
+  }
+  assert.deepEqual(real.subjects.map((s) => s.title), ['數學', '國語', '自然', '社會']);
+});
+
+test('索引：不含題目；依科目載入後查得到題目，題數與實際相同', () => {
+  const banks = buildBanks();
+  const bank = createBank(JSON.parse(JSON.stringify(bankIndex(banks))).subjects);
+  assert.equal(bank.questions.length, 0);
+  assert.equal(bank.lookup('math:m4-001'), null);
+  assert.ok(bank.scope('math', 'm4-angle') && !bank.has('math'));
+  bank.add(banks[0]);
+  bank.add(banks[0]);
+  assert.deepEqual([bank.has('math'), bank.has('chinese'), bank.questions.length], [true, false, banks[0].questions.length]);
+  assert.equal(bank.lookup('math:m4-001').subjectId, 'math');
+  for (const s of real.subjects) {
+    assert.equal(s.count, s.questions.length);
+    for (const x of s.scopes) assert.equal(x.count, real.inScopes(s.id, [x.id]).length, x.id);
+  }
+  assert.ok(real.questions.every((q) => subjectOf(q.id) === q.subjectId));
 });
 
 test('每個年級只有一種難度；自然不推定年級，只用學習階段', () => {

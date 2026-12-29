@@ -94,6 +94,15 @@ export function loadSave(lookup) {
 }
 
 /**
+ * 存檔裡的題目 id，啟動時用來決定先載入哪些科目；沒有存檔或格式不合時為空陣列。
+ * @returns {string[]} 題目 id。
+ */
+export function savedIds() {
+  const items = readJson(KEYS.save)?.items;
+  return Array.isArray(items) ? items.map((it) => it?.id).filter((id) => typeof id === 'string') : [];
+}
+
+/**
  * 寫入存檔；同時把新有結果的題目加入獎勵累計並更新複習狀態（每題只做一次，以 item.counted 記住）。
  * @param {object} state 遊戲狀態（題目的 counted 會被修改）。
  * @param {(id: string) => object | null} lookup 由題目 id 取得題目。
