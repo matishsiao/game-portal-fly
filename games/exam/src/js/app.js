@@ -24,8 +24,8 @@ const LETTERS = ['A', 'B', 'C', 'D'];
 const TYPE_LABEL = { choice: '選擇題', order: '排順序', sort: '分類', number: '填數字' };
 /** 填數字題（分數）三個格子的名稱。 */
 const FIELD_LABEL = ['整數', '分子', '分母'];
-/** 某個範圍第一次答對達到這個比例，結果頁列為「學會了」。 */
-const LEARNED_RATE = 0.8;
+/** 某個範圍第一次答對達到這個比例，結果頁列為「這次答對的範圍」。 */
+const CORRECT_RATE = 0.8;
 /** 闖關地圖每一列的高度（px），與 style.css 的 `.path li` 相同。 */
 const ROW_HEIGHT = 108;
 /** 畫面代碼。 */
@@ -634,15 +634,15 @@ async function finishGame() {
   const scopes = scopeResults(s, lookup);
   /** 列出範圍名稱。 */
   const names = (list) => `<ul class="scope-tags">${scopeNames(list).map((name) => `<li>${esc(name)}</li>`).join('')}</ul>`;
-  const learned = scopes.filter((r) => r.correct / r.total >= LEARNED_RATE);
-  const again = scopes.filter((r) => r.correct / r.total < LEARNED_RATE);
+  const correct = scopes.filter((r) => r.correct / r.total >= CORRECT_RATE);
+  const again = scopes.filter((r) => r.correct / r.total < CORRECT_RATE);
   const choice = await openModal({
     title: fixed ? '全部弄懂了！' : isPerfect(s) ? '太厲害了，全部一次答對！' : '全部答對了！',
     className: 'win',
     html: `${winHead([starsHtml(groups.reduce((a, b) => a + b, 0), groups.length * 3)])}
       ${fixed ? `<p class="stamp"><span>訂正完成</span></p><p class="center">你把 ${fixed} 題答錯的題目都弄懂了。</p>` : ''}
       ${chestHtml(judged, s.difficulty)}
-      ${learned.length ? `<h3 class="result-head">${uiIcon('check')}學會了</h3>${names(learned)}` : ''}
+      ${correct.length ? `<h3 class="result-head">${uiIcon('check')}這次答對的範圍</h3>${names(correct)}` : ''}
       ${again.length ? `<h3 class="result-head">${uiIcon('flag')}下次再練</h3>${names(again)}` : ''}
       <h3 class="result-head">每題結果（點開看詳解）</h3>${itemsHtml(s.items)}`,
     actions: [
