@@ -1,14 +1,15 @@
 // 求知祭壇（純邏輯）：每趟兩座祭壇，答一題換一個只在這趟有效的祝福。
-// 題目由 app.js 以 study.js 或 quiz.js 產生；這裡只管祭壇的進度、抽出的祝福、祝福效果與中途存檔。
+// 題目由 app.js 以 examReview.js、study.js 或 quiz.js 產生；這裡只管祭壇的進度、抽出的祝福、祝福效果與中途存檔。
 
 import { ALTAR, BLESSINGS, FLOORS } from './data.js';
 import { seededRng } from './rules.js';
 import { isValidQuestion } from './quiz.js';
 import { isValidStudy } from './study.js';
+import { isValidExam } from './examReview.js';
 
 /**
  * 建立一趟探險的祭壇進度。
- * @returns {{done: number[], open: number, phase: 'ask' | 'fix' | 'pick', question: object | null, right: boolean, offers: string[], blessings: string[], used: string[], review: {game: string, prompt: string}[], shield: number}}
+ * @returns {{done: number[], open: number, phase: 'ask' | 'fix' | 'pick', question: object | null, right: boolean, offers: string[], blessings: string[], used: string[], review: {game: string, prompt: string, subject?: string}[], shield: number}}
  *   用過的樓層、開啟中的樓層（-1 為沒有）、階段（作答、看解說點正解、選祝福）、題目、是否答對、可選的祝福、
  *   已得到的祝福、這趟出過的題目、結算時提示複習的題目、守護剩下的護盾。
  */
@@ -113,6 +114,7 @@ export function answerAltar(w, k) {
     if (!right) {
       a.phase = 'fix';
       if (q.kind === 'study') a.review.push({ game: q.game, prompt: q.prompt });
+      else if (q.kind === 'exam') a.review.push({ game: 'exam', subject: q.subject, prompt: q.prompt });
       return true;
     }
   } else if (!right) return false;
@@ -207,7 +209,7 @@ export function restoreAltar(w, data) {
   if (data.open !== w.floorIndex || !readyAltar(w) || a.blessings.length >= ALTAR.max) return;
   a.open = data.open;
   a.right = data.right === true;
-  a.question = isValidStudy(data.question) || isValidQuestion(data.question) ? data.question : null;
+  a.question = isValidStudy(data.question) || isValidQuestion(data.question) || isValidExam(data.question) ? data.question : null;
   // 題目損毀：還沒作答就重新出題，已作答就直接選祝福。
   a.phase = data.phase === 'pick' || (data.phase === 'fix' && !a.question) ? 'pick' : data.phase === 'fix' ? 'fix' : 'ask';
   if (a.phase === 'pick') a.offers = drawOffers(w, a.right);

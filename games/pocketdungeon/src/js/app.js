@@ -4,7 +4,7 @@ import * as store from './storage.js';
 import { trackPlay, guardFreeze } from './playlog.js';
 import { watchUpdates } from './updater.js';
 import { CLASSES, CLASS_KEYS, AREAS, AREA_KEYS, RARITIES, LIMITS, EQUIP_SLOTS, ITEM_SLOTS, BAG_EXPAND, EVOLVE, SHARED_SLOTS, REBIRTH, STATUS, GEMS, GEM_RULES, MATERIALS, CRAFT, WEAPON_HANDS, BOSSES, GIFT, TICKET, FLOORS, STONES, BLESSINGS, CODEX, ELEMENTS, MONSTERS, ENHANCE, UPGRADE, VARIANT_STYLE_NAMES } from './pd/data.js';
-import { xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, variantOf } from './pd/rules.js';
+import { seededRng, xpToNext, characterStats, speedProfile, describeStats, sellPrice, enhanceCost, enhanceStones, upgradeTarget, upgradeCost, reforgeCost, levelCap, gemName, gemEffect, parseGem, socketCount, statusText, gemBonus, itemStats, weaponHands, dungeonLevel, variantOf } from './pd/rules.js';
 import { World } from './pd/world.js';
 import { Renderer } from './pd/render.js';
 import { heroDataUrl, monsterDataUrl, itemArt, itemIconName, pickupIconName, SLOT_ICONS } from './pd/sprites.js';
@@ -29,6 +29,9 @@ import { CODEX_TYPES, codexAreas, canRead, stampCount, markRead, returnHome, cod
 import { CODEX_PAGES } from './pd/codexData.js';
 import { sweptText } from './pd/sweep.js';
 import { STUDY_GAMES, studyHistory, pickStudy } from './pd/study.js';
+import { EXAM_SUBJECTS, examSubject, examWrongs, isBattleReady, isShortOptions, pickExamWrong, recentExam, runUsed } from './pd/examReview.js';
+import { dateKey } from './exam/srs.js';
+import { isPunctuation, richText } from './exam/text.js';
 import { skillHint, departHint, markHinted } from './pd/skillHint.js';
 import { pendingTips, tipText, BREAK_TIPS, ELEMENT_TIP, ELEMENT_TEXTS } from './pd/tips.js';
 import { spritesReady } from './pd/spritePack.js';
@@ -152,6 +155,8 @@ const app = {
   hintUntil: 0,
   /** 開啟中的題目卡 {phase, ready, picked}；null 表示沒有（見 openQuiz；altar 為 true 時是求知祭壇，見 openAltarCard；book 為 true 時是樓層的書，見 openBookCard；elem 為 true 時是元素機關房，見 openElementCard）。 */
   quiz: null,
+  /** 已載入、適合戰鬥的評量題目（id → 題目）；題庫只在評量闖關保存一份，見 loadExamBanks。 */
+  examBank: new Map(),
   hudCache: {},
   registration: null,
   modalResolve: null,
@@ -3520,6 +3525,7 @@ function enterWorld(world, ch, paused) {
   // 機關房的預測還沒回答：接著同一題。
   if (world.elem && world.elem.ask) openElementCard('ask');
   loadStudyBank();
+  loadExamBanks();
   app.tutorial = needTutorial(world, app.tipsSeen) ? createTutorial(world) : null;
   renderTutorial();
   if (paused) pauseGame();
@@ -3976,7 +3982,10 @@ function askQuiz() {
   const b = app.world.brk;
   const level = app.settings.quizLevel;
   if (!b.question || (b.question.kind === 'math' && b.question.level !== level)) {
-    b.question = makeQuestion({ level, words: store.loadLearnedWords(), used: b.used });
+    // 每個 Boss 的三題最多換一題評量錯題；剛選完題目等級時先出那個等級的題目。
+    const exam = !b.question && !b.exam && app.quiz.picked !== LEVEL_PICKED ? takeExamWrong(app.world, 3 + b.total) : null;
+    if (exam) b.exam = true;
+    b.question = exam || makeQuestion({ level, words: store.loadLearnedWords(), used: b.used });
     b.used.push(b.question.key);
   }
   app.quiz.phase = 'ask';
@@ -3992,7 +4001,8 @@ function renderQuiz() {
   const { phase, question: q, picked, tip } = app.quiz;
   app.quiz.ready = performance.now() + QUIZ_GUARD_MS;
   const right = phase === 'result' && picked === q.answer;
-  const title = phase === 'level' ? '選擇題目等級' : phase === 'ask' ? '破綻！答對就能重擊' : right ? '答對了！弱點重擊！' : picked < 0 ? '跳過了，看看答案' : '差一點！看看答案';
+  const exam = phase !== 'level' && q.kind === 'exam';
+  const title = phase === 'level' ? '選擇題目等級' : phase === 'ask' ? '破綻！答對就能重擊' : right ? '答對了！弱點重擊！' : picked < 0 ? '跳過了，看看答案' : exam ? '差一點！看看解說' : '差一點！看看答案';
   $('quiz-title').textContent = title;
   $('quiz-note').textContent = tip && phase !== 'result' ? BREAK_TIPS.open.text : phase === 'ask' && picked === LEVEL_PICKED ? '題目等級之後可以在首頁的「設定」更改' : phase === 'ask' ? `第 ${app.world.brk.bar + 1} 條血的題目${q.kind === 'word' ? '：這個英文單字是什麼意思？' : ''}` : '';
   $('quiz-prompt').textContent = phase === 'level' ? '' : phase === 'result' && q.kind === 'math' ? q.prompt.replace('？', q.options[q.answer]) : q.prompt;
@@ -4001,7 +4011,8 @@ function renderQuiz() {
   box.className = `quiz-options${phase === 'level' ? ' levels' : q.kind === 'word' ? ' words' : ''}`;
   $('quiz-prompt').classList.remove('study');
   $('quiz-explain').textContent = '';
-  const labels = phase === 'level' ? levelLabels() : q.options.map(esc);
+  if (exam) renderExam(q, phase === 'result' && !right);
+  const labels = phase === 'level' ? levelLabels() : exam ? examLabels(q) : q.options.map(esc);
   labels.forEach((label, k) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -4014,12 +4025,36 @@ function renderQuiz() {
     b.addEventListener('click', () => pickQuiz(k));
     box.appendChild(b);
   });
-  $('quiz-result').textContent = phase === 'result' && !right ? `正確答案：${q.kind === 'word' ? `${q.prompt} ＝ ` : ''}${q.options[q.answer]}` : '';
+  $('quiz-result').textContent = phase === 'result' && !right && !exam ? `正確答案：${q.kind === 'word' ? `${q.prompt} ＝ ` : ''}${q.options[q.answer]}` : '';
   const next = $('quiz-next');
   next.hidden = right;
   next.textContent = phase === 'result' ? '繼續戰鬥' : '跳過';
   next.className = `quiz-next${phase === 'result' ? ' primary' : ''}`;
   enterCard();
+}
+
+/**
+ * 顯示評量錯題的題幹、科目標示與解說（破綻與祭壇共用；選項由呼叫端放入）。
+ * @param {object} q 題目（見 examReview.js）。
+ * @param {boolean} explain 是否顯示解說。
+ */
+function renderExam(q, explain) {
+  const { title, format } = EXAM_SUBJECTS[q.subject];
+  $('quiz').classList.add('exam');
+  $('quiz-note').insertAdjacentHTML('afterbegin', `<b class="exam-tag">評量複習・${title}</b> `);
+  $('quiz-prompt').classList.add('study');
+  $('quiz-prompt').innerHTML = richText(q.prompt, format);
+  $('quiz-options').className = `quiz-options study${isShortOptions(q.options, format) ? ' short' : ''}${isPunctuation(q.options.map((text) => ({ text }))) ? ' punct' : ''}`;
+  $('quiz-explain').innerHTML = explain ? richText(q.explain, format) : '';
+}
+
+/**
+ * 評量錯題的選項；分數與注音包在同一個元素裡，換行與打勾的位置才正確。
+ * @param {object} q 題目。
+ * @returns {string[]} HTML。
+ */
+function examLabels(q) {
+  return q.options.map((o) => `<span>${richText(o, EXAM_SUBJECTS[q.subject].format)}</span>`);
 }
 
 /**
@@ -4096,6 +4131,43 @@ function closeQuiz() {
   showHintOnce('read');
 }
 
+// ---------- 評量闖關的錯題 ----------
+
+/** 已載入或載入中的科目。 */
+const examLoaded = new Set();
+
+/**
+ * 有錯題時在背景載入那幾科的題庫：先找評量闖關自己的離線快取，沒有才連網。不等待；沒載好或失敗時照原本方式出題，下次進地城再試。
+ * @returns {Promise<void>}
+ */
+async function loadExamBanks() {
+  const { due, rest } = examWrongs(store.loadExamData(), dateKey());
+  for (const subject of new Set([...due, ...rest].map(examSubject))) {
+    if (examLoaded.has(subject)) continue;
+    examLoaded.add(subject);
+    try {
+      const url = new URL(`../exam/data/bank-${subject}.json`, document.baseURI).href;
+      const res = (globalThis.caches && (await caches.match(url).catch(() => null))) || (await fetch(url));
+      for (const q of (await res.json()).questions) if (isBattleReady(q)) app.examBank.set(q.id, q);
+    } catch {
+      examLoaded.delete(subject);
+    }
+  }
+}
+
+/**
+ * 挑一題評量錯題並記下這一趟出過；沒有可出的題目時為 null，也不會用到其他題目的亂數。
+ * @param {World} w 探險。
+ * @param {number} salt 用途（每一次出題各用一個，重新整理也挑到同一題）。
+ * @returns {object | null} 題目。
+ */
+function takeExamWrong(w, salt) {
+  if (!app.examBank.size) return null;
+  const { question, found } = pickExamWrong(app.examBank, examWrongs(store.loadExamData(), dateKey()), { used: runUsed(w), recent: recentExam(store.loadExamTrips(), w.seed) }, seededRng((w.seed + w.floorIndex * 7919 + salt * 15485863 + 41) >>> 0));
+  if (found) store.addExamTrip(w.seed, question?.key);
+  return question;
+}
+
 // ---------- 求知祭壇 ----------
 
 /** 等待短題題庫載入的時間上限（毫秒），超過就改出心算。 */
@@ -4135,11 +4207,16 @@ async function openAltarCard() {
   els.toast.className = 'toast';
   renderAltar();
   if (a.phase === 'ask' && !a.question) {
+    // 兩座祭壇最多一題換成評量錯題；題庫還沒載好就不等。
+    const exam = a.used.some((k) => k.startsWith('exam:')) ? null : takeExamWrong(w, 1);
+    if (exam) setAltarQuestion(w, exam);
+  }
+  if (a.phase === 'ask' && !a.question) {
     // 先找做過的自然與社會題；沒有時改出心算（還沒選過等級時先選）。
     const bank = await Promise.race([loadStudyBank(), new Promise((resolve) => setTimeout(resolve, STUDY_WAIT_MS, null))]);
     // 等待期間離開了地城，或已重新打開。
     if (app.quiz !== z) return;
-    const q = pickStudy(bank, studyHistory(store.loadStudyRecords()), { used: a.used, recent: store.loadAltarRecent() }, altarRng(w, 1));
+    const q = pickStudy(bank, studyHistory(store.loadStudyRecords()), { used: a.used.map((k) => k.replace(/^exam:/, '')), recent: store.loadAltarRecent() }, altarRng(w, 1));
     if (q) {
       setAltarQuestion(w, q);
       store.addAltarRecent(q.key);
@@ -4168,6 +4245,7 @@ function renderAltar() {
   z.ready = phase === 'wait' ? Infinity : performance.now() + QUIZ_GUARD_MS;
   const asking = phase === 'ask' || phase === 'fix' || phase === 'right';
   const study = asking && q.kind === 'study';
+  const exam = asking && q.kind === 'exam';
   $('quiz-title').textContent = { wait: '求知祭壇', level: '選擇題目等級', ask: '求知祭壇', fix: '差一點！看看解說', right: '答對了！', pick: '選一個祝福' }[phase];
   $('quiz-note').textContent = {
     wait: '翻開書頁中…', level: '題目等級之後可以在首頁的「設定」更改', ask: `${study ? `${STUDY_GAMES[q.game]}・你做過的題目。` : ''}慢慢想，答錯也有祝福`,
@@ -4181,7 +4259,7 @@ function renderAltar() {
   box.className = `quiz-options${phase === 'level' ? ' levels' : study ? ' study' : phase === 'pick' ? ` bless${a.offers.length === 2 ? ' two' : ''}` : ''}`;
   const labels = phase === 'level' ? levelLabels()
     : phase === 'pick' ? a.offers.map((id) => `<img src="${iconUrl(`bless-${id}`)}" alt="">${BLESSINGS[id].name}<small>${BLESSINGS[id].text}</small>`)
-      : asking ? q.options.map(esc) : [];
+      : exam ? examLabels(q) : asking ? q.options.map(esc) : [];
   labels.forEach((label, k) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -4196,6 +4274,8 @@ function renderAltar() {
   });
   $('quiz-result').textContent = '';
   $('quiz-explain').textContent = phase === 'fix' && study ? q.explain : '';
+  $('quiz').classList.toggle('exam', exam);
+  if (exam) renderExam(q, phase === 'fix');
   $('quiz-next').hidden = true;
   enterCard();
 }
@@ -4241,12 +4321,18 @@ function pickAltar(k) {
 }
 
 /**
- * 結算時提示可以回去複習的題目（在祭壇答錯的自然與社會題）；沒有時為空字串。
+ * 結算時提示可以回去複習的題目（在祭壇答錯的自然、社會題與評量錯題）；沒有時為空字串。
  * @param {World} w 探險。
  * @returns {string} HTML。
  */
 function reviewHtml(w) {
-  const list = w.altar.review.filter((r) => STUDY_GAMES[r.game]).map((r) => `<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`);
+  /** 一題的來源與題目；認不得的略過。 */
+  const line = (r) => {
+    if (STUDY_GAMES[r.game]) return [`<li><b>${STUDY_GAMES[r.game]}</b>：${esc(r.prompt)}</li>`];
+    const subject = r.game === 'exam' && Object.hasOwn(EXAM_SUBJECTS, r.subject) && EXAM_SUBJECTS[r.subject];
+    return subject ? [`<li><b>評量闖關・${subject.title}</b>：${richText(r.prompt, subject.format)}</li>`] : [];
+  };
+  const list = w.altar.review.flatMap(line);
   const review = list.length ? `<h3>可以回去複習</h3><ul class="review-list">${list.join('')}</ul>` : '';
   const { asked, right } = w.books;
   if (!asked) return review;
@@ -4628,7 +4714,7 @@ function foundHtml(w) {
 function hideQuiz() {
   app.quiz = null;
   $('quiz').hidden = true;
-  $('quiz').classList.remove('elem-ask', 'book');
+  $('quiz').classList.remove('elem-ask', 'book', 'exam');
   $('quiz-alt').hidden = true;
   $('quiz-text').textContent = '';
   if (app.renderer) app.renderer.quizView = false;
@@ -5225,6 +5311,7 @@ function openRules() {
       <li>地上出現<b>紅色範圍</b>或<b>虛線</b>時，代表怪物即將攻擊那裡，趕快閃避！</li>
       <li><b>看破與破綻</b>：在 Boss 的紅色範圍快打到時才閃開，血條下的寶石就會亮一顆；全部亮起時 Boss 會停下 3 秒，答對一題就使出重擊（每場最多 2 次）。不限時，可以跳過，答錯也不會受傷。</li>
       <li><b>求知祭壇</b>：第 1 層與第 3 層各有一座（小地圖上的青色菱形），走到旁邊按「翻開書本」。答一題就能選一個只在這趟有效的祝福：答對 3 選 1，答錯看完解說後 2 選 1。題目來自你在自然探險、社會科學做過的題目，沒有時出心算。不去也沒關係。</li>
+      <li><b>評量複習</b>：在評量闖關答錯過的短題，有時會出現在 Boss 的破綻和求知祭壇，標示「評量複習」。看懂就好，不影響評量闖關的成績和複習日期。</li>
       <li><b>怪物研究冊</b>：前三個地城有 15 種怪物，打倒 1 隻蓋「遇見」章，打倒 ${CODEX.study} 隻蓋「觀察」章，可以讀真實世界的知識與攻略。讀過以後，探險回來會問你一題，答對蓋「理解」章，打那種怪物時傷害 +${CODEX.bonus * 100}%（Boss 層除外）。可以按「稍後」，答錯也沒關係。村莊上方有爪印的書可以打開。</li>
       <li>倒下時保留經驗值與裝備，但會失去一半本趟撿到的金幣。回城卷軸可以帶著全部所得回村。</li>
       <li>擊敗 Boss 後解鎖更深的深度與下一個地城。</li>
